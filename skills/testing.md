@@ -115,11 +115,12 @@ A page is checked twice: in the harness, then on a real server. The harness alon
 
 ### The Harness
 
-`tools/screenshots/` serves the four pages with Stolon and generic sample data, as [documentation.md](documentation.md#screenshots) describes. It loads Jellyfin's real stylesheets in order and mimics the classes Jellyfin's `emby-*` elements add on upgrade. Stolon's CSS alone hides real bugs, such as a field Jellyfin widens or a list Jellyfin's `.card` rule hides.
+`tools/screenshots/` serves the plugin's page and its six tools with Stolon and generic sample data, as [documentation.md](documentation.md#screenshots) describes. It loads Jellyfin's real stylesheets in order and mimics the classes Jellyfin's `emby-*` elements add on upgrade. Stolon's CSS alone hides real bugs, such as a field Jellyfin widens or a list Jellyfin's `.card` rule hides.
 
 Click through like a user.
 
-* Open every tab, every collapsible, and every dialog.
+* Open every tool from the sidebar with `harness.html?tool=<key>&chrome=1`, then every collapsible and every dialog.
+* Select every card on the Dashboard and check that it opens its tool.
 * Type real keystrokes into every picker. Type part of a real name and check that the list opens under the field.
 * Look at each page at 1280 and 375 px wide, and look at every screenshot taken.
 
@@ -127,7 +128,7 @@ Click through like a user.
 
 1. Build the zip with `./build.sh`.
 2. Install it on a Jellyfin 12.4 test server, never on a server people use, and restart it.
-3. Open each changed tab under **Dashboard > Plugins > Live Channels** and hard reload it, since the dashboard caches scripts.
+3. Open each changed tool under **Dashboard > Plugins > Live Channels** and hard reload it, since the dashboard caches scripts.
 4. Use every control the change touched.
 5. Check the page at 375 px wide.
 

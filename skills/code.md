@@ -158,9 +158,10 @@ export function createBlockEditors(options) {
 * Comment every top level function, every function assigned to `shared`, and every exported function.
 * Do not comment the methods inside a returned handle. List them in the Output line instead.
 * Open each file with a header naming the file and saying what it holds in one sentence. Use no `// ====` banners.
-* Each page script imports Stolon by the relative path `./configurationpage?name=livechannels_stolon.js`. `livechannels_placeholder.js` holds the rating and placeholder block Repeaters the Channels and Popular pages share, each card field showing only for the values its Repeater `visible(item)` allows, and the tab list and Save Bar text every page takes from its strings.
+* Each page script imports Stolon by the relative path `./configurationpage?name=livechannels_stolon.js`. `livechannels_placeholder.js` holds the rating and placeholder block Repeaters the Channels and Popular pages share, each card field showing only for the values its Repeater `visible(item)` allows, the tool list, `toolList`, and `createLiveChannelsApp`, which builds the plugin's page from it, the plugin's id, `PLUGIN_ID`, and the Save Bar text every tool takes from its strings.
 * Every word a page shows comes from a key, per [translations.md](translations.md).
-* A new script or page goes in `Web/`, is an `EmbeddedResource` in the csproj, and is a page in `Plugin.GetPages`.
+* A new script or page goes in `Web/`, is an `EmbeddedResource` in the csproj, and is a page in `Plugin.GetPages`. A new tool is also one entry in `toolList`.
+* `livechannels` is the only page with a menu entry. `livechannels.js` calls `createLiveChannelsApp`, and every other page is a tool the tool app swaps in place.
 
 ### HTML
 
@@ -211,7 +212,8 @@ export function createBlockEditors(options) {
 
 ## JavaScript Conventions
 
-* Each config page is an ES module whose default export calls Stolon's `createConfigPage` with the shared `tabList` and its own `tabIndex`.
+* Each tool is an ES module whose default export calls Stolon's `createConfigPage` with the plugin's id. It passes no tabs, since the tool app lists the tools from `toolList`.
+* One tool opens another with Stolon's `openTool(view, key)`, where the key is the tool's `key` in `toolList`.
 * Keep one handle for each Stolon component a page draws. Call `destroy` before drawing it again, and `setValue` when only its numbers change.
 * Drop an answer that arrives after the page moved on. Remember the picked key before the request and compare it when the answer lands.
 * Use `const` and `let`, never `var`. Arrow functions are fine for callbacks.

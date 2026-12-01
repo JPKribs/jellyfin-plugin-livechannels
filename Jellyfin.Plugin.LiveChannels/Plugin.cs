@@ -165,66 +165,27 @@ public class Plugin : PluginBase<Plugin, PluginConfiguration>
     {
         var ns = typeof(Plugin).Namespace;
 
+        // The plugin's settings open livechannels, which holds every tool below in a sidebar and swaps them in place.
         yield return new PluginPageInfo
         {
-            Name = "livechannels_channels",
-            EmbeddedResourcePath = $"{ns}.Web.livechannels_channels.html",
+            Name = "livechannels",
+            EmbeddedResourcePath = $"{ns}.Web.livechannels.html",
             MenuSection = "server",
             DisplayName = "Live Channels",
             EnableInMainMenu = false,
             MenuIcon = "live_tv"
         };
 
-        yield return new PluginPageInfo
+        // Each tool's page and script, and the script the tools share.
+        foreach (var name in new[] { "livechannels.js", "livechannels_dashboard", "livechannels_dashboard.js", "livechannels_channels", "livechannels_channels.js", "livechannels_popular", "livechannels_popular.js", "livechannels_sessions", "livechannels_sessions.js", "livechannels_settings", "livechannels_settings.js", "livechannels_troubleshooting", "livechannels_troubleshooting.js", "livechannels_placeholder.js" })
         {
-            Name = "livechannels_channels.js",
-            EmbeddedResourcePath = $"{ns}.Web.livechannels_channels.js"
-        };
-
-        // Tab 2: Popular channel (the built-in channel 0's own settings).
-        yield return new PluginPageInfo
-        {
-            Name = "livechannels_popular",
-            EmbeddedResourcePath = $"{ns}.Web.livechannels_popular.html"
-        };
-
-        yield return new PluginPageInfo
-        {
-            Name = "livechannels_popular.js",
-            EmbeddedResourcePath = $"{ns}.Web.livechannels_popular.js"
-        };
-
-        // Tab 3: Settings (plugin-wide configuration).
-        yield return new PluginPageInfo
-        {
-            Name = "livechannels_settings",
-            EmbeddedResourcePath = $"{ns}.Web.livechannels_settings.html"
-        };
-
-        yield return new PluginPageInfo
-        {
-            Name = "livechannels_settings.js",
-            EmbeddedResourcePath = $"{ns}.Web.livechannels_settings.js"
-        };
-
-        yield return new PluginPageInfo
-        {
-            Name = "livechannels_sessions",
-            EmbeddedResourcePath = $"{ns}.Web.livechannels_sessions.html"
-        };
-
-        yield return new PluginPageInfo
-        {
-            Name = "livechannels_sessions.js",
-            EmbeddedResourcePath = $"{ns}.Web.livechannels_sessions.js"
-        };
-
-        // The placeholder block editor, shared by the Channels and Popular pages.
-        yield return new PluginPageInfo
-        {
-            Name = "livechannels_placeholder.js",
-            EmbeddedResourcePath = $"{ns}.Web.livechannels_placeholder.js"
-        };
+            var file = name.Contains('.', StringComparison.Ordinal) ? name : name + ".html";
+            yield return new PluginPageInfo
+            {
+                Name = name,
+                EmbeddedResourcePath = $"{ns}.Web.{file}"
+            };
+        }
 
         yield return new PluginPageInfo
         {

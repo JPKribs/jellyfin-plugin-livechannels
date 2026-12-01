@@ -1,0 +1,22 @@
+<!-- livechannels_dashboard.html -->
+<!-- The Dashboard tool, one card each for the channels, the Popular channel, the sessions, and the encoding. A card opens its tool. -->
+
+<div id="LiveChannelsDashboardPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-controller="__plugin/livechannels_dashboard.js">
+    <div data-role="content">
+        <div class="content-primary">
+            <div class="verticalSection verticalSection-extrabottompadding stolon-stack">
+                <div class="fieldDescription" data-str="DashboardIntro">Shows how the channels, the sessions, and the encoding stand. Select a card to open it.</div>
+                <div id="dashboardCards"></div>
+            </div>
+        </div>
+    </div>
+
+    <link rel="stylesheet" href="configurationpage?name=livechannels_stolon.css">
+    <style>
+        /* Keeps a card's title and detail inside the card, so a long line ends in an ellipsis. A card that opens a tool is a button, whose lines otherwise grow as wide as their text. */
+        /* Example: <button class="stolon-status-card stolon-clickable"><span class="stolon-status-card-detail">A long list of names</span></button> */
+        #LiveChannelsDashboardPage .stolon-status-card-title,
+        #LiveChannelsDashboardPage .stolon-status-card-detail { max-width: 100%; }
+    </style>
+</div>

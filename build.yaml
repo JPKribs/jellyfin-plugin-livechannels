@@ -13,7 +13,11 @@ owner: "JPKribs"
 artifacts:
 - "Jellyfin.Plugin.LiveChannels.dll"
 changelog:
+  added:
+  - A Dashboard with a card for the channels, the Popular channel, the sessions, and the encoding
   changed:
+  - The pages are tools in a sidebar, Dashboard, Channels, Popular, Sessions, Settings, and Troubleshooting, in place of tabs
+  - Stress test and Reset are in Troubleshooting, and Apply saves the recommended stream count
   - Every page takes Stolon's look, with an icon tile on each section header
   - A session's ffmpeg log opens in a sidecar at the side of the page
   developer:

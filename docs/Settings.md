@@ -1,8 +1,25 @@
 # Settings
 
-Everything the plugin can be told to do, tab by tab. The configuration lives at **Dashboard → Plugins → Live Channels** and has four tabs: **Channels**, **Popular**, **Sessions**, and **Settings**. Every filter is optional and they combine. Leave a filter empty or zero to ignore it.
+Everything the plugin can be told to do, tool by tool. The plugin is one page at **Dashboard → Plugins → Live Channels**. Its sidebar lists six tools, **Dashboard**, **Channels**, **Popular**, **Sessions**, **Settings**, and **Troubleshooting**, and selecting one opens it in place. Every filter is optional and they combine. Leave a filter empty or zero to ignore it.
 
-## Channels tab
+## Dashboard
+
+Shows how the channels, the sessions, and the encoding stand. It is the tool the plugin opens on. Each card has a pill and a chart, and selecting a card opens its tool. The cards refresh every 10 seconds.
+
+The Dashboard with five channels, every stream in use, and hardware encoding.
+
+![Dashboard](screenshots/Dashboard.png)
+
+| Card | What it shows | Opens |
+| --- | --- | --- |
+| **Channels** | The number of channels, a bar split into **Enabled** and **Disabled**, and the names of the enabled channels. The pill reads **On** while any channel is enabled, and **Off** otherwise. | **Channels** |
+| **Popular Channel** | The Popular Channel's number and name. The pill reads **On** or **Off**. | **Popular** |
+| **Sessions** | The channels encoding against [Maximum concurrent streams](#session-limits), a bar split into **In use** and **Free**, and the names of those channels. The pill reads **Idle**, **Running**, or **Falling behind** when a session encodes under 0.95x. | **Sessions** |
+| **Encoding** | The video codec, the video bitrate, and the hardware accelerator. The pill reads **Hardware** or **Software**, and the dots show whether **Hardware acceleration** and **Copy matching video** are on. | **Settings** |
+
+---
+
+## Channels
 
 ### The channel list
 
@@ -121,9 +138,9 @@ The **Channel settings** section covers playback, guide tags, episode grouping, 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Subtitle burn in** | Bakes a subtitle track into the picture for every viewer. **Never** burns nothing. **Forced only** burns the forced track, switching to a full track in your [Default language](#playback) when the audio is tagged with another language (untagged audio, including `und`, burns nothing extra). **Always** burns a forced track when there is one, else a track in your Default language, else the default or first track. A forced track in a language you don't read is skipped in favour of one you do. Picture subtitles (PGS, VOBSUB) are scaled to the picture, so a cropped Blu-ray encode keeps its captions on screen. Subtitles come from the same extracted file Jellyfin's own transcodes use, so the track's bold, italic, and colour markup carries into the picture and attached fonts are honoured. Appearance is styled once on the [Settings tab](#subtitle-appearance). | Never |
+| **Subtitle burn in** | Bakes a subtitle track into the picture for every viewer. **Never** burns nothing. **Forced only** burns the forced track, switching to a full track in your [Default language](#playback) when the audio is tagged with another language (untagged audio, including `und`, burns nothing extra). **Always** burns a forced track when there is one, else a track in your Default language, else the default or first track. A forced track in a language you don't read is skipped in favour of one you do. Picture subtitles (PGS, VOBSUB) are scaled to the picture, so a cropped Blu-ray encode keeps its captions on screen. Subtitles come from the same extracted file Jellyfin's own transcodes use, so the track's bold, italic, and colour markup carries into the picture and attached fonts are honoured. Appearance is styled once in [Settings](#subtitle-appearance). | Never |
 | **Audio language** | Pick one language, or leave it empty for any. Only content with an audio track in this language airs, and that track is the one that plays. Left empty, each item plays its audio in your [Default language](#playback) when it has it. | any language |
-| **Show Up Next cards** | Plays a 10 second card before each item: its artwork (a movie's poster; for anything else a landscape image, the episode's thumbnail or else the series backdrop, falling back to the series poster; each in a frame shaped like the image, or none), its title, season and episode (season 0 shows **Special**, a double episode shows its first number), episode name or tagline, year, genres, runtime and review score, with the parental rating in the top right (an episode shows its series' rating), a countdown, and a smaller **Then** line naming what airs after it and when (an episode by its series and season and episode). The card is part of the item's slot in the guide, so items still start on schedule; switching it on or off moves the guide by 10 seconds per item from then on but never moves what is airing. Cards render while the previous item plays and are cached in the [Stream File Location](#sessions), and a slot whose card was not ready in time shows black until its item starts. | on |
+| **Show Up Next cards** | Plays a 10 second card before each item: its artwork (a movie's poster; for anything else a landscape image, the episode's thumbnail or else the series backdrop, falling back to the series poster; each in a frame shaped like the image, or none), its title, season and episode (season 0 shows **Special**, a double episode shows its first number), episode name or tagline, year, genres, runtime and review score, with the parental rating in the top right (an episode shows its series' rating), a countdown, and a smaller **Then** line naming what airs after it and when (an episode by its series and season and episode). The card is part of the item's slot in the guide, so items still start on schedule; switching it on or off moves the guide by 10 seconds per item from then on but never moves what is airing. Cards render while the previous item plays and are cached in the [Stream File Location](#session-limits), and a slot whose card was not ready in time shows black until its item starts. | on |
 | **Category** | Tags the whole channel in the guide as **News** or **Sports**. Kids is set per rating block, and the movie tag applies automatically while a movie is playing, so a channel can carry up to three tags at once. | None |
 | **Episodes per block** | Consecutive episodes of one series before moving on. 1 disables grouping. | 1 |
 | **Episode order** | Within a series, **Air order** or **Random**. | Air order |
@@ -141,11 +158,11 @@ The Save Bar sits under the editor: a full width **Save** button with a status l
 
 ---
 
-## Popular tab
+## Popular
 
-Channel 0 is a built-in channel that programs itself: a de-duplicated mix of the server's recently played, recently added, and highest rated movies and shows, measured across every user, with rotating seeded picks so it stays fresh. Its number and its content sources are fixed. Everything else is configurable and behaves exactly like the matching setting on the Channels tab. The tab has a **Channel** section and a **Channel settings** section, with its own Save Bar below them.
+Channel 0 is a built-in channel that programs itself: a de-duplicated mix of the server's recently played, recently added, and highest rated movies and shows, measured across every user, with rotating seeded picks so it stays fresh. Its number and its content sources are fixed. Everything else is configurable and behaves exactly like the matching setting in **Channels**. The tool has a **Channel** section and a **Channel settings** section, with its own Save Bar below them.
 
-The Popular tab with its Channel section open.
+The Popular tool with its Channel section open.
 
 ![Popular](screenshots/Popular.png)
 
@@ -154,12 +171,12 @@ The Popular tab with its Channel section open.
 | **Enable the Popular Channel** | Turns channel 0 on or off. | on |
 | **Name** | The display name. | Popular |
 | **Icon** | A Material Symbols name for the generated logo (this channel always uses the Symbol style). | diversity_1 |
-| **Show channel name on the generated logo** | As on the Channels tab. | on |
-| **Subtitle burn in** | As on the Channels tab. | Never |
-| **Show Up Next cards** | As on the Channels tab. | on |
-| **Age ratings**, **Placeholder blocks**, and **Transition window** | As on the Channels tab. Rating blocks select the population, so the channel keeps the top titles that are valid for the cap. | none |
+| **Show channel name on the generated logo** | As in **Channels**. | on |
+| **Subtitle burn in** | As in **Channels**. | Never |
+| **Show Up Next cards** | As in **Channels**. | on |
+| **Age ratings**, **Placeholder blocks**, and **Transition window** | As in **Channels**. Rating blocks select the population, so the channel keeps the top titles that are valid for the cap. | none |
 | **Category** | News or Sports tag. | None |
-| **Episodes per block**, **Episode order**, **Keep multipart episodes together** | As on the Channels tab. | 4, Air order, on |
+| **Episodes per block**, **Episode order**, **Keep multipart episodes together** | As in **Channels**. | 4, Air order, on |
 | **Content types** | **Episodes**, **Movies**, and **Specials**. | episodes and movies on |
 | **Loop order** | Shuffle, Alphabetical, or Chronological. | Shuffle |
 
@@ -168,7 +185,7 @@ The Popular tab with its Channel section open.
 
 ---
 
-## Sessions tab
+## Sessions
 
 Lists every channel currently encoding, one row per encoder (not per viewer), refreshed every five seconds: logo, name and channel number, start time, how long it has streamed, and the live encode speed as a badge. 1.0x and over is green and **Keeping up**, from 0.95x orange and **Slightly behind**, and under that red and **Falling behind**. A session with no reading yet shows a gray **Waiting** badge. A session with no viewers shows an orange **No viewers. Stopping in ~25s** badge counting down until it stops.
 
@@ -184,13 +201,13 @@ A session's ffmpeg log goes away with the session. When an encoder fails (produc
 
 ---
 
-## Settings tab
+## Settings
 
 Output and playback options that apply to every channel, including the Popular one.
 
 Saving here does not move any channel's schedule. Changing the **Default language** rebuilds the schedules (it chooses each item's audio track), and the rebuild continues from the program on air, so nothing jumps. Encoding changes (resolution, codecs, bitrate) apply to streams started after the save: a stream already playing keeps the format its viewers' players set up for.
 
-The Settings tab with every section collapsed. **Save** sits under the five settings sections, and the **Stress test** and **Reset** sections under **Troubleshooting** below it are not part of the save.
+The Settings tool with every section collapsed. **Save** sits under the five sections and ends the tool.
 
 ![Settings](screenshots/Settings.png)
 
@@ -247,7 +264,7 @@ The **Subtitle appearance** section with a **Custom** text color and the outline
 | **Background** | **As authored**, **Outline**, or **Solid box**. A solid box is the most readable over bright scenes. | As authored |
 | **Bold** | Draws the text bold. | off |
 
-### Sessions
+### Sessions { #session-limits }
 
 The Sessions section caps how many streams encode and where their files go.
 
@@ -259,15 +276,33 @@ The Sessions section caps how many streams encode and where their files go.
 | **Stream time limit (minutes)** | Closes any stream open longer than this once nobody is watching it, a backstop for clients that never send a stop. 0 turns it off. | 0 |
 | **Stream file location** | Where each channel's playlist and rolling stream segments are written while playing, along with everything else the plugin can rebuild (tune-in cards, Up Next cards, generated logos and fonts), taking effect on restart. Blank uses Jellyfin's cache. Schedules and learned item lengths live in Jellyfin's data folder instead, so clearing the cache never moves what is on air. Pick a new or empty folder: the plugin cleans up old stream files inside its folder automatically, so it refuses a directory that already contains other content. Only a short rolling window of segments is kept per channel, so disk use stays small regardless of watch time. | blank |
 
-### Troubleshooting
+---
+
+## Troubleshooting
+
+Measures how many streams the server can encode at once, and rebuilds the channel schedules.
+
+The Troubleshooting tool with the **Stress test** and **Reset** sections.
+
+![Troubleshooting](screenshots/Troubleshooting.png)
+
+### Stress Test
+
+Measures how many concurrent streams the server can sustain, using the real channel pipeline.
 
 The **Stress test** section after a finished run, with a test item picked, each round's result, and the recommendation.
 
 ![Stress Test](screenshots/Stress%20Test.png)
 
-**Stress test.** Measures how many concurrent streams the server can sustain, using the real channel pipeline. Search for one demanding movie or episode in **Test item** (4K or HDR gives the most honest number) and select **Run stress test**. Each round encodes a minute of it with one more simultaneous stream than the last, until a stream drops below 30 fps, the channel's realtime rate. **Cancel test** stops a run. Each round shows a **Passed** or **Failed** badge with its slowest frame rate, and the round in progress a **Running** badge. The last fully passing round is the recommendation, shown in a green banner, **Recommended maximum concurrent streams**, with an **Apply** button that fills in Maximum Concurrent Streams for you. Select **Save** to keep it. When even one stream cannot keep up, a warning banner says so and suggests a lower resolution or bitrate. The test refuses to start while channel streams are active, and a viewer tuning in cancels it, since a real viewer always wins the encoder. Nothing about the test is saved.
+Search for one demanding movie or episode in **Test item** (4K or HDR gives the most honest number) and select **Run stress test**. Each round encodes a minute of it with one more simultaneous stream than the last, until a stream drops below 30 fps, the channel's realtime rate. **Cancel test** stops a run. Each round shows a **Passed** or **Failed** badge with its slowest frame rate, and the round in progress a **Running** badge.
 
-**Reset schedule.** The button in the **Reset** section. Rebuilds everything from the current settings: it clears the cached schedules and buffer cards, then runs Jellyfin's Refresh Guide task (which rebuilds every schedule and the guide) and the **Generate Buffer Cards** task. The program on air keeps its slot. Use it to clear a stale schedule, like after changing a channel's filters.
+The last fully passing round is the recommendation, shown in a green banner, **Recommended maximum concurrent streams**. Its **Apply** button saves that number as [Maximum concurrent streams](#session-limits) right away, and the status line reads "Maximum concurrent streams set to *number*." When even one stream cannot keep up, a warning banner says so and suggests a lower resolution or bitrate.
+
+The test refuses to start while channel streams are active, and a viewer tuning in cancels it, since a real viewer always wins the encoder. The test item and the results are not saved.
+
+### Reset
+
+**Reset schedule.** A row led by a red icon tile, with a **Reset** button. Rebuilds everything from the current settings: it clears the cached schedules and buffer cards, then runs Jellyfin's Refresh Guide task (which rebuilds every schedule and the guide) and the **Generate Buffer Cards** task. The program on air keeps its slot. Use it to clear a stale schedule, like after changing a channel's filters.
 
 **Generate Buffer Cards.** A scheduled task in the Live TV section of Dashboard > Scheduled Tasks. For every enabled channel that does not have current ones, it renders the 10 second tune-in card (the channel's logo and a "Starting in" countdown, shown while the stream starts) and, on channels with Up Next cards, everything those cards share: the animated backdrop, the "Up Next" header, the logo and the chord. The card before each item then only adds the item's text, artwork and ratings. It works from your channel settings rather than the guide. It runs at start-up and after Reset Schedule, and you can run it by hand after changing a logo or the output settings. Tuning in never renders a card: a channel without one opens straight on its content.
 

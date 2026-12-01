@@ -9,7 +9,7 @@ How this plugin shows its text in the viewer's language. Stolon builds the strin
 | Jellyfin's own | `<JellyfinString Include="Key" />` items in `Jellyfin.Plugin.LiveChannels/Jellyfin.Plugin.LiveChannels.csproj` |
 | This plugin's own | `Jellyfin.Plugin.LiveChannels/Localization/en-us.json`, one file per language |
 | The endpoint pages load them from | `GET /livechannels/Translations`, which answers with `StolonTranslations.Serve` |
-| The tab names and the Save Bar's saved line every page shows | `tabList` and `saveBarText` in `Web/livechannels_placeholder.js` |
+| The tool names in the sidebar and the Save Bar's saved line every tool shows | `toolList` and `saveBarText` in `Web/livechannels_placeholder.js` |
 
 ## Rules
 

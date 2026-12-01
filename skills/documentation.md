@@ -55,7 +55,8 @@ Remove compatibility notes for Jellyfin versions the plugin no longer supports. 
 * Write a label exactly as the page shows it, in bold. **Transition window (minutes)**.
 * Labels are in sentence case, mirroring Jellyfin, as [style.md](style.md#casing) says. A heading stays in Title Case, and a label keeps its own case in the body.
 * Write a path through the UI with `>` between the steps, in bold. **Dashboard > Plugins > Live Channels > Settings**.
-* Write a tab as its label, in bold. **Channels**, **Popular**, **Sessions**, **Settings**.
+* Write a tool as its sidebar name, in bold, with no "tab" or "page" after it. **Dashboard**, **Channels**, **Popular**, **Sessions**, **Settings**, **Troubleshooting**.
+* Say "in **Sessions**", never "on the Sessions tab". Say "the Sessions tool" where the name alone is unclear.
 * Quote activity log names and on-screen messages in double quotes. "No channels are streaming right now."
 * Write routes, files, settings keys, and values in code. `POST livechannels/schedule/reset`.
 
@@ -89,12 +90,12 @@ Name classes and files exactly as the code does, in code format. Never link to s
 
 ### Page Templates
 
-A settings section follows this shape.
+A tool's section follows this shape. Its heading is the tool's name.
 
 ```markdown
-## Channels tab
+## Channels
 
-One sentence that says what the tab is for.
+One sentence that says what the tool is for.
 
 ### Section Name
 
@@ -147,7 +148,7 @@ Give every admonition a short title.
 
 ### Links
 
-* Link pages relatively with their `.md` name, such as `[Popular tab](Settings.md#popular-tab)`.
+* Link pages relatively with their `.md` name, such as `[Popular](Settings.md#popular)`.
 * End a Getting Started page with one "Next" line, such as `Next: [How It Works](HowItWorks.md).`
 * Link to Stolon's README for a shared component instead of describing it again.
 
@@ -179,10 +180,10 @@ Use `##` for README headings. Keep the README under 40 lines.
 | File | Does |
 | :--- | :--- |
 | `server.py` | Serves the plugin pages, Stolon from the NuGet cache, the plugin's symbols font, and jellyfin-web, the way Jellyfin's `configurationpage` route does |
-| `harness.html` | Loads jellyfin-web's stylesheets in load order (index.html's two first, the dark theme, then every chunk except those that set another layout's root font), mounts one page, and with `chrome=1` draws the dashboard's drawer and tabs around it |
+| `harness.html` | Loads jellyfin-web's stylesheets in load order (index.html's two first, the dark theme, then every chunk except those that set another layout's root font), then mounts the whole plugin page on one tool with `tool=<key>`, or one tool's page alone with `page=<name>`. With `chrome=1` it draws the dashboard's drawer and header around it |
 | `upgrade.js` | Adds the classes and markup Jellyfin's `emby-*` elements add on upgrade, so the real CSS applies |
 | `stub.js` | A stand-in `ApiClient` with the generic sample data |
-| `chrome.css`, `chrome.js` | The dashboard drawer and header for the full window shots |
+| `chrome.css`, `chrome.js` | The dashboard drawer and header for the full window shots. The header has no tab strip |
 | `livetv.html` | Jellyfin's Live TV channel grid with the channels' generated logos |
 | `shoot.mjs` | Opens each subject, sets it up, and writes every PNG to `docs/screenshots/` |
 
@@ -195,12 +196,14 @@ PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core/index.mjs node shoot.mjs
 
 `node shoot.mjs "Stress Test" Sessions` retakes only the named files. Look at every PNG it writes before committing it. A new subject is one more entry in the `shots` list of `shoot.mjs`, and new sample data goes in `stub.js`.
 
+A full window shot names its tool with `tool`, which opens `harness.html?tool=<key>&chrome=1` and shows the tool inside the tool app. A section shot names one tool's registered page with `page`, which opens `harness.html?page=<name>` and shows that page alone. The **Stress Test** shot comes from the `livechannels_troubleshooting` page.
+
 ### Sizes
 
 | Kind | Size | How |
 | :--- | :--- | :--- |
-| Section or tab | 1428 wide | A 720 px window at 2x, cropped to the 714 px content area from the section header to the end of what it shows |
-| Full window | 1920 wide | A 960 px window at 2x with the dashboard drawer and tabs, for a whole tab |
+| Section | 1428 wide | A 720 px window at 2x with one tool's page alone, cropped to the 714 px content area from the section header to the end of what it shows |
+| Full window | 2560 wide | A 1280 px window at 2x with the dashboard drawer and the plugin's sidebar, for a whole tool. **Dashboard**, **Channels**, **Settings**, and **Troubleshooting** each have one |
 | Sidecar | 1920 wide | A 960 px window at 2x with the sidecar open over its page |
 
 Save every capture as PNG. Keep each file's subject and width when retaking it.
@@ -220,7 +223,7 @@ Save every capture as PNG. Keep each file's subject and width when retaking it.
 
 ### When to Retake
 
-Retake a screenshot in the same commit as any change that alters what it shows, including a label, a tab, a layout, or the Jellyfin version in the header. A new Stolon version changes how every component looks, so retake every screenshot with the kit when it is raised. A screenshot that shows a tab or label the plugin no longer has is a bug. When a subject no longer exists, delete its file and every link to it.
+Retake a screenshot in the same commit as any change that alters what it shows, including a label, a tool, a layout, or the Jellyfin version in the header. A new Stolon version changes how every component looks, so retake every screenshot with the kit when it is raised. A screenshot that shows a tool or label the plugin does not have is a bug. When a subject no longer exists, delete its file and every link to it.
 
 ## Installing a Build by Hand
 

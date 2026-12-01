@@ -1,0 +1,48 @@
+<!-- livechannels_troubleshooting.html -->
+<!-- The Troubleshooting tool: the stress test, and the reset that rebuilds every channel's schedule. -->
+
+<div id="LiveChannelsTroubleshootingPage" data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-input,emby-button"
+     data-controller="__plugin/livechannels_troubleshooting.js">
+    <div data-role="content">
+        <div class="content-primary">
+            <div class="verticalSection verticalSection-extrabottompadding">
+                <div class="fieldDescription" data-str="TroubleshootingIntro">Measures how many streams this server can encode at once, and rebuilds the channel schedules.</div>
+
+                <!-- Stress test -->
+                <h3 class="stolon-subsection-title" data-str="HeaderStressTest">Stress test</h3>
+                <div class="fieldDescription" data-str="HelpStressTest">Finds how many streams this server can encode at once using the real channel pipeline. Each round encodes a minute of the test item with one more stream than the last, until a stream drops below 30 fps. That count is your maximum concurrent streams. It runs for a few minutes, loads the server heavily, and needs all channel streams stopped first.</div>
+                <div class="selectContainer">
+                    <label class="selectLabel" data-str="LabelTestItem">Test item</label>
+                    <div id="stressItemHost"></div>
+                    <div class="fieldDescription" data-str="HelpTestItem">Search for one movie or episode to test with. Something demanding like 4K or HDR gives the most honest number. This choice is not saved.</div>
+                </div>
+                <div class="stolon-button-row">
+                    <button is="emby-button" type="button" id="stressRun" class="raised stolon-button stolon-primary"><span data-str="ButtonRunStressTest">Run stress test</span></button>
+                    <button is="emby-button" type="button" id="stressCancel" class="raised stolon-button stolon-destructive stolon-hidden"><span data-str="ButtonCancelTest">Cancel test</span></button>
+                </div>
+                <span id="stressStatus" class="stolon-status-text" role="status"></span>
+                <div id="stressRounds"></div>
+                <div id="stressSummary"></div>
+
+                <!-- Reset -->
+                <h3 class="stolon-subsection-title" data-str="Reset">Reset</h3>
+                <div class="stolon-reset-group">
+                    <div class="stolon-reset-row stolon-reset-row-nuclear">
+                        <span class="stolon-collapsible-tile stolon-red" aria-hidden="true"><span class="material-icons">restart_alt</span></span>
+                        <div class="stolon-reset-info">
+                            <div data-str="ButtonResetSchedule">Reset schedule</div>
+                            <div class="fieldDescription" data-str="HelpResetSchedule">Rebuilds every channel schedule, the guide, and every channel's buffer cards from your current settings. Use it to clear a stale schedule, like after changing a channel's genres or filters.</div>
+                        </div>
+                        <button is="emby-button" type="button" id="btnResetSchedule" class="raised stolon-button stolon-destructive stolon-small">
+                            <span data-str="Reset">Reset</span>
+                        </button>
+                    </div>
+                </div>
+                <span id="resetStatus" class="stolon-status-text" role="status"></span>
+            </div>
+        </div>
+    </div>
+
+    <link rel="stylesheet" href="configurationpage?name=livechannels_stolon.css">
+</div>

@@ -7,13 +7,22 @@ The agreed name for every concept in this plugin. The UI, the docs, messages, an
 * Never use a word from the **Not** column for the concept.
 * Add a term here before it appears anywhere else. Rename it here first when it changes, then everywhere in the same commit.
 
+## Tools
+
+| Term | Meaning | In Code | Not |
+| :--- | :--- | :--- | :--- |
+| Tool | One entry in the plugin's sidebar, shown in place when selected | `toolList` | Tab, page, screen |
+| Dashboard | The first tool, whose cards sum up the channels, the Popular Channel, the sessions, and the encoding | `livechannels_dashboard` | Overview, home, status |
+| Status card | One summary on the Dashboard, with a pill and a chart, that opens its tool | `createStatusCardGrid` | Tile, widget |
+| Troubleshooting | The tool that holds the stress test and Reset schedule | `livechannels_troubleshooting` | Maintenance, advanced |
+
 ## Channels
 
 | Term | Meaning | In Code | Not |
 | :--- | :--- | :--- | :--- |
 | Channel | A looping virtual TV channel built from the library and served in Live TV | `Channel` | Station, stream, feed |
 | Channel number | A channel's place in the guide. 0 is the Popular Channel | `Channel.Number` | Position, slot |
-| Enabled, Disabled | Whether a channel is served in Live TV. A disabled channel can be a draft. The count cards on the Channels tab total each | `Channel.Enabled` | Active, hidden |
+| Enabled, Disabled | Whether a channel is served in Live TV. A disabled channel can be a draft. The count cards in **Channels** and the Dashboard's Channels card total each | `Channel.Enabled` | Active, hidden |
 | Popular Channel | The built-in channel 0 that programs itself from what the server watches and adds | `PluginConfiguration.PopularChannel`, `ChannelService.Popular` | Trending channel, default channel |
 | Logo | The channel's image in the guide, uploaded through the logo Image Picker or generated | `LogoData`, `DefaultLogoService` | Icon, artwork |
 | Generated logo style | How a channel with no upload draws its logo, as **Number** or **Symbol** | `LogoStyle` | Logo type |
@@ -91,7 +100,7 @@ The agreed name for every concept in this plugin. The UI, the docs, messages, an
 | Stream time limit | Closes a stream open longer than this once nobody watches | `SessionTimeoutMinutes` | Timeout, idle limit |
 | Stress test | Measures how many streams the server can encode at once | `StressTestService` | Benchmark, load test |
 | Test item | The movie or episode a stress test encodes. It is not saved | `POST livechannels/stresstest/{id}` | Sample, benchmark file |
-| Recommendation | The stress test's banner naming the last fully passing round, with **Apply** to fill in Maximum concurrent streams | `StressStatus.Recommended` | Suggestion, result |
+| Recommendation | The stress test's banner naming the last fully passing round, with **Apply** to save it as Maximum concurrent streams | `StressStatus.Recommended` | Suggestion, result |
 | Failure report | The log file written when an encoder fails | `FailureReports` | Crash log, dump |
 | Subtitle burn in | Bakes a subtitle track into the picture, **Never**, **Forced only**, or **Always** | `SubtitleBurnInMode` | Hardcode, embed |
 | As authored, Custom | A subtitle color left as each subtitle has it, or set to one picked color | `SubtitleTextColor`, `SubtitleOutlineColor` | Default, override |

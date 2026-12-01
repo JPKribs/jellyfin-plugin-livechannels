@@ -1,17 +1,13 @@
 <div id="LiveChannelsSessionsPage" data-role="page"
-     class="page type-interior pluginConfigurationPage withTabs"
+     class="page type-interior pluginConfigurationPage"
      data-require="emby-button"
      data-controller="__plugin/livechannels_sessions.js">
     <div data-role="content">
         <div class="content-primary">
             <!-- The form has nothing to submit; it is here because Jellyfin's dashboard styles size a page's form to
-                 the standard content width, and every other tab is laid out inside one. -->
+                 the standard content width, and every other tool is laid out inside one. -->
             <form id="LiveChannelsSessionsForm" onsubmit="return false;">
                 <div class="verticalSection verticalSection-extrabottompadding">
-
-                    <div class="sectionTitleContainer flex align-items-center">
-                        <h1 class="sectionTitle" data-str="HeaderSessions">Sessions</h1>
-                    </div>
 
                     <div class="fieldDescription" data-str="SessionsIntro">Every channel encoding on the server, with how fast it transcodes, where 1.0x keeps up with realtime. Select a session to read or copy its ffmpeg log, or to kill the stream.</div>
 

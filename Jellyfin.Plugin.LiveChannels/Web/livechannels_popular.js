@@ -1,5 +1,5 @@
 import { createConfigPage, createSaveBar, createTranslations, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
-import { TRANSLATIONS_URL, createBlockEditors, loadRatings, migrateRatingBlocks, readError, saveBarText, tabList, withText } from './configurationpage?name=livechannels_placeholder.js';
+import { TRANSLATIONS_URL, createBlockEditors, loadRatings, migrateRatingBlocks, readError, saveBarText, withText } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {
     'use strict';
@@ -10,9 +10,6 @@ export default function (view) {
 
     var page = createConfigPage(view, {
         pluginId: PLUGIN_ID,
-        tabsKey: 'livechannels',
-        tabIndex: 1,
-        tabs: function () { return tabList(t); },
         bind: bind,
         load: load
     });
@@ -85,7 +82,7 @@ export default function (view) {
     // [Promise]: Settles once the save is done.
     function savePopular() {
         if (!blockEditors || !blockEditors.isValid()) return Promise.reject(new Error(t.tr('ErrorFixMarkedFields')));
-        // Read the latest config so settings on the other tabs are preserved, then update just the popular channel.
+        // Read the latest config so settings in the other tools are preserved, then update just the popular channel.
         return Shared.getConfig().then(function (fresh) {
             var pc = fresh.PopularChannel || {};
             pc.Enabled = el('popularEnabled').checked;

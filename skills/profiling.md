@@ -198,7 +198,7 @@ The plugin runs in Jellyfin's process, so attach to that process on the test ser
     dotnet-gcdump collect --process-id <pid> -o ~/Desktop/mid.gcdump
     ```
 
-8. For an ffmpeg run, read its command and its exit summary in the session's log on the **Sessions** tab, or in the failure report in Jellyfin's log folder. Time the same argument list in a `FfmpegHarness` test to compare a change.
+8. For an ffmpeg run, read its command and its exit summary in the session's log in **Sessions**, or in the failure report in Jellyfin's log folder. Time the same argument list in a `FfmpegHarness` test to compare a change.
 
 ## Tier 3: Go Deeper
 

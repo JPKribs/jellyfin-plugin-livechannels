@@ -82,6 +82,7 @@
     <JellyfinString Include="Shuffle" />
     <JellyfinString Include="Sports" />
     <JellyfinString Include="Studios" />
+    <JellyfinString Include="TabDashboard" />
     <JellyfinString Include="TitleHardwareAcceleration" Case="sentence" />
     <JellyfinString Include="TitlePlayback" />
     <JellyfinString Include="Unknown" />

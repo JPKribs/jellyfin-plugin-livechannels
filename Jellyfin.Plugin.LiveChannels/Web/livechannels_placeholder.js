@@ -1,8 +1,8 @@
 // livechannels_placeholder.js
-// The rating and placeholder block editors that the Channels and Popular pages share, the card helpers the
-// Channels page uses for its sources, and the translated text every page gives Stolon's components.
+// The tool list and the tool app, the rating and placeholder block editors that the Channels and Popular tools share,
+// the card helpers the Channels tool uses for its sources, and the translated text every page gives Stolon's components.
 
-import { createRepeater } from './configurationpage?name=livechannels_stolon.js';
+import { createRepeater, createToolApp, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
 
 // The address each page loads its strings from, for loadTranslations.
 export var TRANSLATIONS_URL = 'livechannels/Translations';
@@ -24,21 +24,43 @@ var PLACEHOLDER_STYLES = [
 export var DEFAULT_NAME = '-';
 var MAX_TEXT = 200;
 
-// tabList
-// Names the four tabs every page shows, in the viewer's language once the strings have loaded.
+// PLUGIN_ID
+// The plugin's id, which names its configuration.
+export var PLUGIN_ID = 'ac6940fb-aac6-4de8-b622-55a662e23658';
+
+// toolList
+// Lists the plugin's tools in the order the sidebar shows them, the dashboard first.
 //
 // Inputs
-// t [object]: The translations handle.
+// t [object]: The translations handle, or nothing before the strings have loaded.
 //
 // Output
-// [object[]]: { href, name } for each tab.
-export function tabList(t) {
+// [object[]]: Each tool's key, name, icon, and the registered page it shows.
+export function toolList(t) {
+    function name(key, english) { return t ? t.tr(key, english) : english; }
     return [
-        { href: 'configurationpage?name=livechannels_channels', name: t.tr('Channels', 'Channels') },
-        { href: 'configurationpage?name=livechannels_popular', name: t.tr('TabPopular', 'Popular') },
-        { href: 'configurationpage?name=livechannels_sessions', name: t.tr('HeaderSessions', 'Sessions') },
-        { href: 'configurationpage?name=livechannels_settings', name: t.tr('Settings', 'Settings') }
+        { key: 'dashboard', name: name('TabDashboard', 'Dashboard'), icon: 'dashboard', page: 'livechannels_dashboard' },
+        { key: 'channels', name: name('Channels', 'Channels'), icon: 'live_tv', page: 'livechannels_channels' },
+        { key: 'popular', name: name('TabPopular', 'Popular'), icon: 'trending_up', page: 'livechannels_popular' },
+        { key: 'sessions', name: name('HeaderSessions', 'Sessions'), icon: 'groups', page: 'livechannels_sessions' },
+        { key: 'settings', name: name('Settings', 'Settings'), icon: 'settings', page: 'livechannels_settings' },
+        { key: 'troubleshooting', name: name('HeaderTroubleshooting', 'Troubleshooting'), icon: 'bug_report', page: 'livechannels_troubleshooting' }
     ];
+}
+
+// createLiveChannelsApp
+// Builds the Live Channels page: Stolon's tool app with every tool, which swaps each tool in place. The app is built at once, so it catches the page's first show, and the sidebar names turn to the viewer's language once the strings arrive.
+//
+// Inputs
+// view [HTMLElement]: The host page the dashboard passes to the controller.
+//
+// Output
+// [object]: The tool app's handle.
+export function createLiveChannelsApp(view) {
+    var strings = null;
+    var app = createToolApp(view, { storageKey: 'livechannels', name: 'Live Channels', tools: function () { return toolList(strings); } });
+    loadTranslations(TRANSLATIONS_URL).then(function (t) { strings = t; app.refreshTools(); });
+    return app;
 }
 
 // saveBarText

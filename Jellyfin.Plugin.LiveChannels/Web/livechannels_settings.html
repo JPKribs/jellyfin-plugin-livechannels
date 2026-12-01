@@ -1,15 +1,11 @@
 <div id="LiveChannelsSettingsPage" data-role="page"
-     class="page type-interior pluginConfigurationPage withTabs"
+     class="page type-interior pluginConfigurationPage"
      data-require="emby-input,emby-button,emby-checkbox,emby-select"
      data-controller="__plugin/livechannels_settings.js">
     <div data-role="content">
         <div class="content-primary">
             <form id="LiveChannelsSettingsForm">
                 <div class="verticalSection verticalSection-extrabottompadding">
-
-                    <div class="sectionTitleContainer flex align-items-center">
-                        <h1 class="sectionTitle" data-str="Settings">Settings</h1>
-                    </div>
 
                     <div class="fieldDescription" data-str="SettingsIntro">Output and playback options that apply to every channel, including the Popular one. Set the resolution, codecs, and bitrate, then open a section to adjust hardware, playback, and session limits.</div>
 
@@ -173,48 +169,6 @@
                     </div>
 
                     <div id="settingsSaveBar"></div>
-
-                    <div class="sectionTitleContainer flex align-items-center">
-                        <h1 class="sectionTitle" data-str="HeaderTroubleshooting">Troubleshooting</h1>
-                    </div>
-
-                    <div class="stolon-collapsible-section">
-                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionStress">
-                            <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">speed</span></span>
-                            <span class="stolon-collapsible-title" data-str="HeaderStressTest">Stress test</span>
-                            <span class="stolon-collapsible-icon"></span>
-                        </button>
-                        <div id="sectionStress" class="stolon-collapsible-content stolon-collapsed">
-                            <div class="fieldDescription" data-str="HelpStressTest">Finds how many streams this server can encode at once using the real channel pipeline. Each round encodes a minute of the test item with one more stream than the last, until a stream drops below 30 fps. That count is your maximum concurrent streams. It runs for a few minutes, loads the server heavily, and needs all channel streams stopped first.</div>
-                            <div class="selectContainer">
-                                <label class="selectLabel" data-str="LabelTestItem">Test item</label>
-                                <div id="stressItemHost"></div>
-                                <div class="fieldDescription" data-str="HelpTestItem">Search for one movie or episode to test with. Something demanding like 4K or HDR gives the most honest number. This choice is not saved.</div>
-                            </div>
-                            <div class="stolon-button-row">
-                                <button is="emby-button" type="button" id="stressRun" class="raised stolon-button stolon-primary"><span data-str="ButtonRunStressTest">Run stress test</span></button>
-                                <button is="emby-button" type="button" id="stressCancel" class="raised stolon-button stolon-destructive stolon-hidden"><span data-str="ButtonCancelTest">Cancel test</span></button>
-                            </div>
-                            <span id="stressStatus" class="stolon-status-text"></span>
-                            <div id="stressRounds"></div>
-                            <div id="stressSummary"></div>
-                        </div>
-                    </div>
-
-                    <div class="stolon-collapsible-section">
-                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionReset">
-                            <span class="stolon-collapsible-tile stolon-red" aria-hidden="true"><span class="material-icons">restart_alt</span></span>
-                            <span class="stolon-collapsible-title" data-str="Reset">Reset</span>
-                            <span class="stolon-collapsible-icon"></span>
-                        </button>
-                        <div id="sectionReset" class="stolon-collapsible-content stolon-collapsed">
-                            <div class="fieldDescription" data-str="HelpResetSchedule">Rebuilds every channel schedule, the guide, and every channel's buffer cards from your current settings. Use it to clear a stale schedule, like after changing a channel's genres or filters.</div>
-                            <button is="emby-button" type="button" id="btnResetSchedule" class="raised stolon-button stolon-destructive stolon-fill">
-                                <span data-str="ButtonResetSchedule">Reset schedule</span>
-                            </button>
-                            <span id="resetStatus" class="stolon-status-text"></span>
-                        </div>
-                    </div>
 
                 </div>
             </form>

@@ -1,5 +1,5 @@
 import { createConfigPage, createList, createLogViewer, createMediaCard, createTranslations, loadTranslations, openSidecar } from './configurationpage?name=livechannels_stolon.js';
-import { TRANSLATIONS_URL, tabList } from './configurationpage?name=livechannels_placeholder.js';
+import { TRANSLATIONS_URL } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {
     'use strict';
@@ -10,9 +10,6 @@ export default function (view) {
 
     var page = createConfigPage(view, {
         pluginId: PLUGIN_ID,
-        tabsKey: 'livechannels',
-        tabIndex: 2,
-        tabs: function () { return tabList(t); },
         load: function () {
             loadTranslations(TRANSLATIONS_URL).then(function (loaded) {
                 t = loaded;

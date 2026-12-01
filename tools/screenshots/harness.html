@@ -25,9 +25,12 @@ window.__styles = fetch('/stylesheets.json').then(function (r) { return r.json()
 <script type="module">
 await window.__styles;
 var params = new URLSearchParams(location.search);
-var page = params.get('page') || 'livechannels_channels';
+// tool opens the whole plugin page on one tool, and page loads one tool's page alone, for the section shots.
+var tool = params.get('tool');
+var page = tool ? 'livechannels' : (params.get('page') || 'livechannels_channels');
+if (tool) history.replaceState(null, '', location.pathname + location.search + '#/configurationpage?name=livechannels&tool=' + tool);
 if (params.get('stress')) window.__stress = window.__STRESS_DONE;
-if (params.get('chrome')) { document.body.classList.add('withChrome'); (await import('./chrome.js')).drawChrome(page); }
+if (params.get('chrome')) { document.body.classList.add('withChrome'); (await import('./chrome.js')).drawChrome(); }
 await document.fonts.load('40px "LiveChannelsSymbols"');
 var html = await (await fetch('/configurationpage?name=' + page)).text();
 var host = document.getElementById('host');

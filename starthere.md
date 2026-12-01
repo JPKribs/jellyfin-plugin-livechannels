@@ -67,7 +67,7 @@ Explain what you would change, why, and what it risks. Wait for an answer before
 | `Jellyfin.Plugin.LiveChannels/Api/` | `LiveChannelsController`, the `livechannels` routes the pages call. |
 | `Jellyfin.Plugin.LiveChannels/Localization/` | The plugin's own strings, one file per language, with `en-us.json` holding every key. |
 | `Jellyfin.Plugin.LiveChannels/Configuration/` | `PluginConfiguration`. |
-| `Jellyfin.Plugin.LiveChannels/Web/` | The dashboard pages, as HTML and JS. |
+| `Jellyfin.Plugin.LiveChannels/Web/` | The plugin's page and its tools, as HTML and JS. |
 | `Jellyfin.Plugin.LiveChannels/Services/` | The Live TV service, schedules, streams, sessions, cards, and recording. |
 | `Jellyfin.Plugin.LiveChannels/Tasks/` | The scheduled tasks. |
 | `Jellyfin.Plugin.LiveChannels/Utilities/` | Pure helpers, such as ffmpeg arguments, schedule math, and card layout. |

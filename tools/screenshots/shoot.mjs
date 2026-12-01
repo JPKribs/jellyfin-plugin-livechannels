@@ -9,7 +9,8 @@ const ROOT = 'http://127.0.0.1:8831/';
 const PAD = 12;
 const section = (id) => ({ open: [id], top: `[data-target="${id}"]`, bottom: `#${id}` });
 const shots = [
-  { file: 'Channels', page: 'livechannels_channels', chrome: true, w: 960, h: 944 },
+  { file: 'Dashboard', tool: 'dashboard', chrome: true, w: 1280, h: 820 },
+  { file: 'Channels', tool: 'channels', chrome: true, w: 1280, h: 944 },
   { file: 'Channel Identity', page: 'livechannels_channels', idx: 1, ...section('sectionChannel') },
   { file: 'Channel Content', page: 'livechannels_channels', h: 2400, idx: 0, focus: '#librarySources .stolon-repeater-card input', ...section('sectionContent') },
   { file: 'Channel Filters', page: 'livechannels_channels', idx: 0, ...section('sectionFilters') },
@@ -17,20 +18,21 @@ const shots = [
   { file: 'Popular', page: 'livechannels_popular', open: ['popularSectionChannel'], top: 'form', bottom: '#popularSaveBar' },
   { file: 'Sessions', page: 'livechannels_sessions', top: 'form', bottom: '#sessionList' },
   { file: 'Session Log', page: 'livechannels_sessions', w: 960, h: 720, click: '#sessionList .stolon-media-card' },
-  { file: 'Settings', page: 'livechannels_settings', chrome: true, w: 960, h: 967 },
+  { file: 'Settings', tool: 'settings', chrome: true, w: 1280, h: 967 },
   { file: 'Encoding', page: 'livechannels_settings', ...section('sectionEncoding') },
   { file: 'Hardware Acceleration', page: 'livechannels_settings', ...section('sectionHardware') },
   { file: 'Playback', page: 'livechannels_settings', ...section('sectionPlayback') },
   { file: 'Subtitle Appearance', page: 'livechannels_settings', ...section('sectionSubtitles') },
   { file: 'Session Limits', page: 'livechannels_settings', ...section('sectionSessions') },
-  { file: 'Stress Test', page: 'livechannels_settings', stress: true, pick: 'Midnight', ...section('sectionStress') },
+  { file: 'Troubleshooting', tool: 'troubleshooting', chrome: true, w: 1280, h: 820 },
+  { file: 'Stress Test', page: 'livechannels_troubleshooting', stress: true, pick: 'Midnight', top: '.stolon-subsection-title', bottom: '#stressSummary' },
   { file: 'Live TV Channels', url: 'livetv.html', w: 960, h: 360 }
 ];
 const only = process.argv.slice(2);
 for (const s of shots) {
   if (only.length && !only.includes(s.file)) continue;
   const p = await b.newPage({ viewport: { width: s.w || 720, height: s.h || 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
-  await p.goto(ROOT + (s.url || `harness.html?page=${s.page}${s.chrome ? '&chrome=1' : ''}${s.stress ? '&stress=1' : ''}`));
+  await p.goto(ROOT + (s.url || `harness.html?${s.tool ? 'tool=' + s.tool : 'page=' + s.page}${s.chrome ? '&chrome=1' : ''}${s.stress ? '&stress=1' : ''}`));
   await p.waitForFunction(() => window.__ready); await p.waitForTimeout(900);
   if (s.idx !== undefined) await p.evaluate((i) => { const e = document.querySelector('#selectChannel'); e.value = String(i); e.dispatchEvent(new Event('change', { bubbles: true })); }, s.idx);
   for (const id of s.open || []) await p.click(`[data-target="${id}"]`);

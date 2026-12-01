@@ -1,5 +1,5 @@
 import { createChipSelect, createConfigPage, createImagePicker, createMediaPicker, createRepeater, createSaveBar, createSliderField, createTranslations, confirmDialog, downloadJson, loadTranslations, pickJsonFile } from './configurationpage?name=livechannels_stolon.js';
-import { TRANSLATIONS_URL, createBlockEditors, loadRatings, migrateRatingBlocks, ratingInfo, readError, saveBarText, tabList, withText } from './configurationpage?name=livechannels_placeholder.js';
+import { TRANSLATIONS_URL, createBlockEditors, loadRatings, migrateRatingBlocks, ratingInfo, readError, saveBarText, withText } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {
     'use strict';
@@ -10,9 +10,6 @@ export default function (view) {
 
     var page = createConfigPage(view, {
         pluginId: PLUGIN_ID,
-        tabsKey: 'livechannels',
-        tabIndex: 0,
-        tabs: function () { return tabList(t); },
         bind: bind,
         load: load
     });

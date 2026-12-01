@@ -22,7 +22,7 @@ These rules apply to every string a user can see. That includes HTML, JS, C# mes
 * **No semicolons.** Split the sentence.
 * **Avoid colons.** Never end a label with one. In a sentence, rewrite it. "How fast files move: downloads and uploads." becomes "Sets how fast files move in each direction."
 * **One sentence.** Two only when the second gives the fix or the consequence.
-* **End every sentence with a period.** Labels, buttons, titles, tabs, and table cells are not sentences and take no period.
+* **End every sentence with a period.** Labels, buttons, titles, tool names, and table cells are not sentences and take no period.
 * **No "please", "successfully", "simply", or "just".**
 * **No exclamation marks.**
 * **No ALL CAPS for emphasis.** Say why it matters instead.
@@ -38,7 +38,7 @@ Every string is in sentence case, mirroring Jellyfin, such as "Allow media playb
 
 | Text | Example |
 | :--- | :--- |
-| Tab | Channels |
+| Tool name | Channels |
 | Section and collapsible title | Channel settings |
 | Field label | Episodes per block |
 | Checkbox label | Show Up Next cards |
@@ -228,17 +228,15 @@ A color means the same thing on every page and in every plugin.
 
 ### Shell
 
-Every config page uses Jellyfin's page shell.
+Every tool's page uses Jellyfin's page shell. The tool app takes the page's view out of its markup and shows it beside the sidebar, and draws the heading that names it.
 
 ```html
-<div data-role="page" class="page type-interior pluginConfigurationPage withTabs"
-     data-require="emby-input,emby-button,emby-select,emby-checkbox">
-    <div>
+<div data-role="page" class="page type-interior pluginConfigurationPage"
+     data-require="emby-input,emby-button,emby-select,emby-checkbox"
+     data-controller="__plugin/livechannels_sessions.js">
+    <div data-role="content">
         <div class="content-primary">
             <div class="verticalSection">
-                <div class="sectionTitleContainer flex align-items-center">
-                    <h2 class="sectionTitle">Sessions</h2>
-                </div>
                 <div class="fieldDescription">Every channel encoding on the server.</div>
             </div>
         </div>
@@ -247,15 +245,28 @@ Every config page uses Jellyfin's page shell.
 </div>
 ```
 
+* A tool opens with one intro line, a `fieldDescription` of one or two sentences. It has no `h1` and no title of its own, since the tool app draws the heading.
 * List `data-require` in the order `emby-input,emby-button,emby-select,emby-checkbox`, dropping any the page does not use.
 * Use no inline `style` attributes. Add a class to the plugin CSS, or to Stolon when it is reusable.
 
-### Tabs
+### Sidebar
 
-* One registered page per tab, wired with `createConfigPage` and `setTabs`.
-* Tab names are one word.
-* The tab list is `tabList` in `livechannels_placeholder.js`, which every page script passes to `createConfigPage` with its own `tabIndex`.
-* Order tabs from what is used most to what is set once. Live Channels is **Channels**, **Popular**, **Sessions**, **Settings**.
+* Live Channels is one menu page, `livechannels`, built by `createLiveChannelsApp` with Stolon's tool app, `createToolApp`. Each sidebar entry is a tool, with its own registered page and script, wired with `createConfigPage`, and swapped in place. A tool sets no Jellyfin tabs.
+* The Dashboard is the first entry. Its cards sum up the channels, the Popular Channel, the sessions, and the encoding. A card opens the tool behind it with `openTool`.
+* Entry names are one word, each with a Material icon. No two entries share an icon.
+* Keep the list in one place, `toolList` in `livechannels_placeholder.js`, never copied into each page.
+* Order entries from what is used most to what is set once. Live Channels is **Dashboard**, **Channels**, **Popular**, **Sessions**, **Settings**, **Troubleshooting**.
+* **Settings** holds what a Save Bar saves and ends with it. **Troubleshooting** holds what acts at once, the **Stress test** and the **Reset** rows.
+* Say "tool" for a sidebar entry, never "tab".
+
+### Dashboard
+
+* The cards come from `createStatusCardGrid`, one card for each thing the Dashboard sums up.
+* Every card has a pill and a chart, never an icon and a number alone. The pill is `status` with `statusColor`, and the chart is `segments` for a bar or `dots` for states.
+* The pill's color follows [Meaning](#meaning).
+* A card's `detail` is one line, such as the names of the channels it counts.
+* A card whose read failed says so on that card, and the other cards still draw.
+* The Dashboard only reads. It reads again every 10 seconds through the page's poller.
 
 ### Sections
 
@@ -285,7 +296,7 @@ Every save looks the same.
 * No divider line sits above a Save Bar.
 * Wire `setDirty` from the page's change tracking, and have `onSave` return the save promise. The channel editor tracks changes with `createChangeTracker` and asks before discarding edits.
 * An editor sidecar closes with **Save** in `openEditorSidecar`.
-* Read the config fresh before a save, change only what the page owns, and save it, so another tab's settings survive. The Channels page also refuses a save when the stored channels changed since it loaded.
+* Read the config fresh before a save, change only what the page owns, and save it, so another tool's settings survive. The Channels page also refuses a save when the stored channels changed since it loaded.
 
 ## Components
 
@@ -355,7 +366,7 @@ grep -o "export function create[A-Za-z]*" ~/.nuget/packages/siphonophore.stolon/
 * Never build a Save button by hand.
 * Icons are `<span class="material-icons" aria-hidden="true">name</span>`.
 * A sidecar's close button is a `stolon-row-btn stolon-dialog-close` holding the `close` icon, at the end of its header. Never "✕", `&times;`, or another glyph. A confirmation dialog has no close button.
-* Every collapsible section header leads with an icon tile, `<span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">icon</span></span>` before the title. No two sections on a page share an icon, and the **Reset** section's tile takes `stolon-red`.
+* Every collapsible section header leads with an icon tile, `<span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">icon</span></span>` before the title. No two sections on a tool share an icon. A reset row holds the same tile before its `stolon-reset-info`, and the tile takes `stolon-red`.
 
 | Action | Icon |
 | :--- | :--- |
@@ -402,7 +413,8 @@ grep -o "export function create[A-Za-z]*" ~/.nuget/packages/siphonophore.stolon/
 | A notice in the page | `stolon-info`, `stolon-success`, `stolon-warn`, `stolon-error`, `stolon-neutral` |
 | Raw failure text | `stolon-error-message` |
 | The result of an action | `shared.setStatus` |
-| A row of reset actions | `stolon-reset-group` with `stolon-reset-row` |
+| A row of reset actions | `stolon-reset-group` with `stolon-reset-row`, led by a red icon tile |
+| What a tool holds, on the Dashboard | `createStatusCardGrid`, one card per subject, with `onClick` opening its tool through `openTool` |
 
 * Count cards in one row each take their own color, and no two neighbours match.
 * Never use `Dashboard.alert` for a result. It blocks the page. Use `setStatus`.
@@ -483,6 +495,7 @@ Every control on the pages is a Stolon component, with nothing built around one.
 * The generated logo is the Image Picker's `fallback`, swapped with `setFallback`.
 * A save rejects with an Error, and the Save Bar shows its message.
 * A button that belongs to a Banner is one of its `actions`.
+* A Status Card that opens a tool is a button, whose title and detail grow as wide as their text. The Dashboard's page holds both to the card's width, so a long line ends in an ellipsis. Stolon lacks this on the card itself.
 
 ## Checklist
 

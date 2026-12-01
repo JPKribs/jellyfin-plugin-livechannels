@@ -38,7 +38,7 @@ A feature release is cut on `unstable`, then **Sync Branches** with `promote` mo
     .github/scripts/test-in-jellyfin.sh jellyfin/jellyfin:12.4
     ```
 
-5. **Pages.** Install the zip from `./build.sh` on a test server and open each tab, per [testing.md](testing.md#config-pages).
+5. **Pages.** Install the zip from `./build.sh` on a test server and open each tool, per [testing.md](testing.md#config-pages).
 
     Every check must run on the commit that is released. Run them again after any later change.
 
@@ -88,7 +88,7 @@ git push
     git pull
     ```
 
-6. **Verify.** On a test server, add the repository URL, install the release from the catalog, restart, and open each tab after a hard reload.
+6. **Verify.** On a test server, add the repository URL, install the release from the catalog, restart, and open each tool after a hard reload.
 
 ## When a Release Is Wrong
 
@@ -102,7 +102,7 @@ git push
 * [ ] Stolon is released and referenced, with local copies deleted.
 * [ ] Stored schedules and exports from the last release still load or rebuild cleanly.
 * [ ] `dotnet build`, `dotnet test` with jellyfin-ffmpeg, and `test-in-jellyfin.sh` pass on the released commit.
-* [ ] Every tab was opened on a test server with the release zip.
+* [ ] Every tool was opened on a test server with the release zip.
 * [ ] Docs, screenshots, Versioning, and How It Works describe this release.
 * [ ] `mkdocs build --strict` passes.
 * [ ] The changelog lists only this release, in the four keys.
