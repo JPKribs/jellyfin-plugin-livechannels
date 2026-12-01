@@ -1,4 +1,4 @@
-import { createConfigPage, createList, createLogViewer, createMediaCard, createTranslations, loadTranslations, openDialog } from './configurationpage?name=livechannels_jpkribs_shared.js';
+import { createConfigPage, createList, createLogViewer, createMediaCard, createTranslations, loadTranslations, openSidecar } from './configurationpage?name=livechannels_stolon.js';
 import { TRANSLATIONS_URL, tabList } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {
@@ -163,7 +163,7 @@ export default function (view) {
     }
 
     // openLog
-    // Opens the log dialog for one session.
+    // Opens the log sidecar for one session.
     //
     // Inputs
     // id [string]: The session id.
@@ -178,19 +178,19 @@ export default function (view) {
             label: t.tr('LabelFfmpegLog'),
             failedText: t.tr('ErrorCopyFailed')
         });
-        openDialog({
+        openSidecar({
             title: name || t.tr('LabelSession'),
             body: logViewer.element,
             size: 'large',
             // The log closes when the page hides, so its Escape and focus handlers do not outlive the page.
             page: page,
             buttons: [
-                { text: t.tr('ButtonKill'), className: 'base-button destructive', action: function (close) {
+                { text: t.tr('ButtonKill'), className: 'stolon-button stolon-destructive', action: function (close) {
                     var target = _logSessionId;
                     close();
                     if (target) { killSession(target); }
                 } },
-                { text: t.tr('Refresh'), className: 'base-button primary', action: function () { loadLog(); } }
+                { text: t.tr('Refresh'), className: 'stolon-button stolon-primary', action: function () { loadLog(); } }
             ],
             onClose: function () {
                 _logSessionId = null;

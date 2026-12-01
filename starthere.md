@@ -26,7 +26,7 @@ Read [How It Works](docs/HowItWorks.md) and the summary on `PluginPaths` before 
 
 ## Ground Rules
 
-* **Base comes first.** Anything reusable lives in [JPKribs.Jellyfin.Base](https://github.com/JPKribs/jellyfin-plugin-base). Search it before you build anything, use what it has, and never copy or override it locally.
+* **Stolon comes first.** Anything reusable lives in [Siphonophore.Stolon](https://github.com/siphonophore-org/stolon). Search it before you build anything, use what it has, and never copy or override it locally.
 * **Describe the current release only.** Docs, labels, and comments say what the plugin does today. Release notes are the only place for what changed.
 * **Keep it short.** Every label, message, and comment is as brief as it can be while staying clear.
 * **One word per concept.** Use the term in the glossary, everywhere.
@@ -52,7 +52,7 @@ Stop and ask before any of these, even when the task seems to call for it.
 * **The export file.** A change to the `livechannels-export` format that an older export or an older server could misread.
 * **Data loss.** Anything that deletes or replaces media, recordings, or files the plugin did not write, including the **Stream file location** clean up, a recording's **Keep up to** limit, or the rule that refuses a folder holding other content.
 * **Security.** A change to who may call the `livechannels` routes, the `RequiresElevation` policy, how the session logo is fetched, how user text reaches an ffmpeg argument, or which titles the Popular Channel may air to every Live TV user.
-* **Base.** Any change to Base, since every plugin takes it.
+* **Stolon.** Any change to Stolon, since every plugin takes it.
 * **Settings.** Renaming, removing, or changing the default of a setting users already have, in `PluginConfiguration` or on a channel.
 * **Releases.** Raising the version, publishing, or pushing to `master`.
 * **The rules.** Any case where following a guide would make the result worse.
@@ -80,4 +80,4 @@ Explain what you would change, why, and what it risks. Wait for an answer before
 | `build.yaml` | The version, the artifacts, and the release notes. |
 | `build.sh` | Builds the plugin zip into `dist/`. |
 | `skills/` | The guides. |
-| `../Shared/jellyfin-plugin-base/` | A local checkout of Base, when present. Read it, and never change it from work on this plugin. |
+| `../Siphonophore/stolon/` | A local checkout of Stolon, when present. Read it, and never change it from work on this plugin. |

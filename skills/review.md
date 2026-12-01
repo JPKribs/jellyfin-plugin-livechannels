@@ -25,13 +25,13 @@ The check to run on your own changes before you call them done. People and AI as
 * [ ] Nothing is left half done, such as a setting with no UI, a route with no caller, or a script that is not an `EmbeddedResource`.
 * [ ] Nothing on the [stop and ask](../starthere.md#stop-and-ask) list changed without approval.
 
-## Base
+## Stolon
 
-* [ ] Base's typings and source were searched for each new list, row editor, chart, picker, and helper.
-* [ ] Nothing duplicates a Base component, helper, or style.
-* [ ] No `base-` class is overridden, apart from a marked stopgap for a reported Base defect.
-* [ ] Every local copy the current Base version replaces is deleted, with its tests and styles.
-* [ ] Anything another plugin could use went to Base, per [code.md](code.md#move-code-into-base).
+* [ ] Stolon's typings and source were searched for each new list, row editor, chart, picker, and helper.
+* [ ] Nothing duplicates a Stolon component, helper, or style.
+* [ ] No `stolon-` class is overridden, apart from a marked stopgap for a reported Stolon defect.
+* [ ] Every local copy the current Stolon version replaces is deleted, with its tests and styles.
+* [ ] Anything another plugin could use went to Stolon, per [code.md](code.md#move-code-into-stolon).
 
 ## Words
 
@@ -42,10 +42,10 @@ The check to run on your own changes before you call them done. People and AI as
 ## UI
 
 * [ ] Each component is the one [style.md](style.md#components) names for the need.
-* [ ] Colors come from Base tokens and keep their [meaning](style.md#meaning).
+* [ ] Colors come from Stolon tokens and keep their [meaning](style.md#meaning).
 * [ ] The page works at 375 px wide.
 * [ ] Every changed page was clicked through in the harness, then opened on a test server and looked at, after a hard reload. A harness run alone does not count.
-* [ ] Every changed page script passes `node --check` as an `.mjs` copy, and every name it imports from Base exists in `assets/jpkribs_shared.d.ts`.
+* [ ] Every changed page script passes `node --check` as an `.mjs` copy, and every name it imports from Stolon exists in `assets/stolon.d.ts`.
 * [ ] Every top level group on a page has the same header, and a section with nothing to show is hidden.
 * [ ] Results use `setStatus`, confirms use `confirmDialog`, and nothing uses `Dashboard.alert` or `window.confirm`.
 
@@ -56,7 +56,7 @@ The check to run on your own changes before you call them done. People and AI as
 * [ ] No commented out code, TODO, or debug output.
 * [ ] The [security](code.md#security) rules hold.
 * [ ] `dotnet build` shows no warnings.
-* [ ] `git grep -n "jpk-"` finds nothing but the `livechannels_jpkribs_shared` file names.
+* [ ] `git grep -n "jpk-"` finds nothing but the `livechannels_stolon` file names.
 * [ ] Every activity entry and server log line passes the [logging checklist](logging.md#checklist).
 
 ## Tests

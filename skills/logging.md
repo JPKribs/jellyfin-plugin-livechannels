@@ -6,7 +6,7 @@ The activity log is for the admin. It says what happened, to whom, in one short 
 
 ## Activity Log
 
-Write every entry through Base's `ActivityLogger`, or `ActivitySummary` for events that come in bursts. Every name and overview comes from a key in `Localization/`, per [translations.md](translations.md).
+Write every entry through Stolon's `ActivityLogger`, or `ActivitySummary` for events that come in bursts. Every name and overview comes from a key in `Localization/`, per [translations.md](translations.md).
 
 ### When to Write One
 

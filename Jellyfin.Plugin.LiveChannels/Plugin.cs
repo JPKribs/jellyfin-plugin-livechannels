@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 using Jellyfin.Plugin.LiveChannels.Configuration;
 using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Services;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Model.Plugins;
@@ -74,7 +74,7 @@ public class Plugin : PluginBase<Plugin, PluginConfiguration>
     /// <param name="stored">The configuration currently in effect.</param>
     protected override void OnConfigurationSaving(PluginConfiguration incoming, PluginConfiguration stored)
     {
-        ConfigurationValidator.Validate(incoming, stored, BaseTranslations.ServerLanguage(_serverConfig));
+        ConfigurationValidator.Validate(incoming, stored, StolonTranslations.ServerLanguage(_serverConfig));
 
         // A save that changes the channels re-anchors the time-of-day schedule chain (the cache below is dropped
         // anyway, so the reshuffle this causes coincides with the rebuild the user already expects from saving).

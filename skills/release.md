@@ -20,7 +20,7 @@ A feature release is cut on `unstable`, then **Sync Branches** with `promote` mo
 
 ## Before the Release
 
-1. **Base.** When the release needs a Base change, release Base first with its **Release** workflow, then raise `JPKribs.Jellyfin.Base` in `Jellyfin.Plugin.LiveChannels/Jellyfin.Plugin.LiveChannels.csproj` and delete any local copy Base replaces. Wait until NuGet serves the version, and never release against a local package. Raise Base on a branch, and merge it once every check below has passed on it.
+1. **Stolon.** When the release needs a Stolon change, release Stolon first with its **Release** workflow, then raise `Siphonophore.Stolon` in `Jellyfin.Plugin.LiveChannels/Jellyfin.Plugin.LiveChannels.csproj` and delete any local copy Stolon replaces. Wait until GitHub Packages serves the version, and never release against a local package. Raise Stolon on a branch, and merge it once every check below has passed on it.
 2. **Stored state.** When the schedule cache or the export file changed shape, make sure an older file still loads, or rebuilds cleanly, and say so in `changed`.
 3. **Build.**
 
@@ -42,7 +42,7 @@ A feature release is cut on `unstable`, then **Sync Branches** with `promote` mo
 
     Every check must run on the commit that is released. Run them again after any later change.
 
-6. **Docs.** Every page describes this release. Retake any screenshot whose subject changed, and all of them when the Base version changed. Update [Versioning](../docs/Versioning.md) when the Jellyfin target or the upgrade path changed, and [How It Works](../docs/HowItWorks.md) when the parts or their connections changed.
+6. **Docs.** Every page describes this release. Retake any screenshot whose subject changed, and all of them when the Stolon version changed. Update [Versioning](../docs/Versioning.md) when the Jellyfin target or the upgrade path changed, and [How It Works](../docs/HowItWorks.md) when the parts or their connections changed.
 
     ```bash
     mkdocs build --strict
@@ -63,7 +63,7 @@ Then edit `build.yaml`.
 
 1. Set `version` to the new version.
 2. Replace the whole `changelog` with this release's entries. Each release lists only its own changes. See [documentation.md](documentation.md#release-notes) for how to write them.
-3. Name the Base version in `developer` when it changed, such as "Uses JPKribs.Jellyfin.Base 12.4.2", with what it replaced locally.
+3. Name the Stolon version in `developer` when it changed, such as "Uses Siphonophore.Stolon 12.4.33", with what it replaced locally.
 4. Keep `description` and `overview` true for this release. `manifest.json` takes its own description, so update both together.
 
 Commit it on its own.
@@ -99,7 +99,7 @@ git push
 ## Checklist
 
 * [ ] The version follows `JJ.JJ.F.B`, and later parts are `0`.
-* [ ] Base is released and referenced, with local copies deleted.
+* [ ] Stolon is released and referenced, with local copies deleted.
 * [ ] Stored schedules and exports from the last release still load or rebuild cleanly.
 * [ ] `dotnet build`, `dotnet test` with jellyfin-ffmpeg, and `test-in-jellyfin.sh` pass on the released commit.
 * [ ] Every tab was opened on a test server with the release zip.

@@ -20,18 +20,19 @@
                     <div class="fieldDescription" data-str="HelpEnablePopular">Disable to hide it without affecting your own channels.</div>
 
                     <!-- Channel -->
-                    <div class="base-collapsible-section">
-                        <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="popularSectionChannel">
-                            <span class="base-collapsible-title" data-str="Channel">Channel</span>
-                            <span class="base-collapsible-icon">&#9660;</span>
+                    <div class="stolon-collapsible-section">
+                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="popularSectionChannel">
+                            <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">live_tv</span></span>
+                            <span class="stolon-collapsible-title" data-str="Channel">Channel</span>
+                            <span class="stolon-collapsible-icon"></span>
                         </button>
-                        <div id="popularSectionChannel" class="base-collapsible-content collapsed">
-                            <h3 class="base-subsection-title" data-str="HeaderIdentity">Identity</h3>
+                        <div id="popularSectionChannel" class="stolon-collapsible-content stolon-collapsed">
+                            <h3 class="stolon-subsection-title" data-str="HeaderIdentity">Identity</h3>
                             <div class="inputContainer">
                                 <label for="popularName" data-str="Name">Name</label>
                                 <input is="emby-input" type="text" id="popularName" autocomplete="off" />
                             </div>
-                            <h3 class="base-subsection-title" data-str="Logo">Logo</h3>
+                            <h3 class="stolon-subsection-title" data-str="Logo">Logo</h3>
                             <div class="inputContainer">
                                 <label for="popularIcon" data-str="LabelIcon">Icon</label>
                                 <input is="emby-input" type="text" id="popularIcon" autocomplete="off" placeholder="diversity_1" />
@@ -47,13 +48,14 @@
                     </div>
 
                     <!-- Channel settings -->
-                    <div class="base-collapsible-section">
-                        <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="popularSectionSettings">
-                            <span class="base-collapsible-title" data-str="HeaderChannelSettings">Channel settings</span>
-                            <span class="base-collapsible-icon">&#9660;</span>
+                    <div class="stolon-collapsible-section">
+                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="popularSectionSettings">
+                            <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">settings</span></span>
+                            <span class="stolon-collapsible-title" data-str="HeaderChannelSettings">Channel settings</span>
+                            <span class="stolon-collapsible-icon"></span>
                         </button>
-                        <div id="popularSectionSettings" class="base-collapsible-content collapsed">
-                            <h3 class="base-subsection-title" data-str="TitlePlayback">Playback</h3>
+                        <div id="popularSectionSettings" class="stolon-collapsible-content stolon-collapsed">
+                            <h3 class="stolon-subsection-title" data-str="TitlePlayback">Playback</h3>
                             <div class="selectContainer">
                                 <label class="selectLabel" for="popularSubtitle" data-str="LabelSubtitleBurnIn">Subtitle burn in</label>
                                 <select is="emby-select" id="popularSubtitle">
@@ -70,10 +72,10 @@
                                 </label>
                                 <div class="fieldDescription" data-str="HelpShowUpNextCards">Plays a 10 second card before each item showing its artwork, title, episode and rating. The card is part of the item's time in the guide, so the item still starts on schedule.</div>
                             </div>
-                            <h3 class="base-subsection-title" data-str="HeaderAgeRatings">Age ratings</h3>
+                            <h3 class="stolon-subsection-title" data-str="HeaderAgeRatings">Age ratings</h3>
                             <div id="popularRatingBlocks"></div>
                             <div class="fieldDescription" data-str="HelpPopularRatingBlocks">Limit which ratings air, optionally by time of day. No blocks means anything airs. On overlap, the lowest min and max win. The top titles are picked from what the rating allows.</div>
-                            <h3 class="base-subsection-title" data-str="HeaderPlaceholderBlocks">Placeholder blocks</h3>
+                            <h3 class="stolon-subsection-title" data-str="HeaderPlaceholderBlocks">Placeholder blocks</h3>
                             <div id="popularPlaceholderBlocks"></div>
                             <div class="fieldDescription" data-str="HelpPlaceholderBlocks">A placeholder block takes the channel off air for its window. The guide shows one program by the block's guide name and the channel loops a card with your message. Whatever is airing when the window opens is cut there, and the loop goes on when it ends.</div>
                             <div class="fieldDescription" data-str="HelpPlaceholderCustom">The Custom style plays an image, GIF, or video from a path on the server. A GIF or video loops cleanly when it is exactly 10 seconds and ends where it starts, and its sound is not played. In the message, {time} becomes the time the channel resumes and {contentName} what it resumes with. Leave the title or message empty to leave it off.</div>
@@ -82,7 +84,7 @@
                                 <input is="emby-input" type="number" id="popularTransitionWindow" min="0" max="1440" step="1" autocomplete="off" placeholder="0" />
                                 <div class="fieldDescription" data-str="HelpTransitionWindow">Items starting this close to a window change must fit both windows. Set it to your longest content. 0 turns it off.</div>
                             </div>
-                            <h3 class="base-subsection-title" data-str="Guide">Guide</h3>
+                            <h3 class="stolon-subsection-title" data-str="Guide">Guide</h3>
                             <div class="selectContainer">
                                 <label class="selectLabel" for="popularCategory" data-str="LabelCategory">Category</label>
                                 <select is="emby-select" id="popularCategory">
@@ -92,7 +94,7 @@
                                 </select>
                                 <div class="fieldDescription" data-str="HelpCategory">Tags the whole channel in the guide. Kids is set per rating block, and the movie tag is applied automatically while a movie is playing.</div>
                             </div>
-                            <h3 class="base-subsection-title" data-str="Episodes">Episodes</h3>
+                            <h3 class="stolon-subsection-title" data-str="Episodes">Episodes</h3>
                             <div class="inputContainer">
                                 <label for="popularEpisodesPerBlock" data-str="LabelEpisodesPerBlock">Episodes per block</label>
                                 <input is="emby-input" type="number" id="popularEpisodesPerBlock" min="1" step="1" autocomplete="off" />
@@ -112,7 +114,7 @@
                                 </label>
                                 <div class="fieldDescription" data-str="HelpKeepMultipart">Keeps two part episodes together across a block boundary.</div>
                             </div>
-                            <h3 class="base-subsection-title" data-str="HeaderContentTypes">Content types</h3>
+                            <h3 class="stolon-subsection-title" data-str="HeaderContentTypes">Content types</h3>
                             <div class="checkboxContainer">
                                 <label class="emby-checkbox-label">
                                     <input type="checkbox" is="emby-checkbox" id="popularIncludeEpisodes" />
@@ -133,7 +135,7 @@
                                 </label>
                                 <div class="fieldDescription" data-str="HelpIncludeSpecials">Season 0 specials.</div>
                             </div>
-                            <h3 class="base-subsection-title" data-str="HeaderLoop">Loop</h3>
+                            <h3 class="stolon-subsection-title" data-str="HeaderLoop">Loop</h3>
                             <div class="selectContainer">
                                 <label class="selectLabel" for="popularLoopMode" data-str="LabelLoopOrder">Loop order</label>
                                 <select is="emby-select" id="popularLoopMode">
@@ -154,5 +156,5 @@
     </div>
 
 
-    <link rel="stylesheet" href="configurationpage?name=livechannels_jpkribs_shared.css">
+    <link rel="stylesheet" href="configurationpage?name=livechannels_stolon.css">
 </div>

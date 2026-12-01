@@ -1,14 +1,15 @@
-"""Live Channels screenshot server: serves the plugin pages, Base and jellyfin-web the way Jellyfin does.
+"""Live Channels screenshot server: serves the plugin pages, Stolon and jellyfin-web the way Jellyfin does.
 
 Usage: python3 -I server.py 8831
-BASEVER picks the Base package (default 12.4.3), JELLYFIN_WEB the jellyfin-web folder.
+STOLONVER picks the Stolon package (default the csproj's), JELLYFIN_WEB the jellyfin-web folder.
 """
 import http.server, json, os, re, sys, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..', 'Jellyfin.Plugin.LiveChannels')
 JF = os.environ.get('JELLYFIN_WEB', '/Applications/Jellyfin.app/Contents/Resources/jellyfin-web')
-PACKAGE = os.path.expanduser('~/.nuget/packages/jpkribs.jellyfin.base/%s' % os.environ.get('BASEVER', '12.4.3'))
-BASE = os.path.join(PACKAGE, 'assets')
+VERSION = re.search(r'Include="Siphonophore\.Stolon"\s+Version="([^"]+)"', open(os.path.join(REPO, 'Jellyfin.Plugin.LiveChannels.csproj')).read()).group(1)
+PACKAGE = os.path.expanduser('~/.nuget/packages/siphonophore.stolon/%s' % os.environ.get('STOLONVER', VERSION))
+STOLON = os.path.join(PACKAGE, 'assets')
 TYPES = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml',
          '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.png': 'image/png'}
 
@@ -34,8 +35,8 @@ def sentence(text):
 
 
 def translations():
-    """What the plugin's translations route serves in US English, as BaseTranslations.Serve answers: the strings, with
-    Base's own and the Jellyfin strings Base and the project declare, and the local ones, and the casing list."""
+    """What the plugin's translations route serves in US English, as StolonTranslations.Serve answers: the strings, with
+    Stolon's own and the Jellyfin strings Stolon and the project declare, and the local ones, and the casing list."""
     strings = json.load(open(os.path.join(PACKAGE, 'strings', 'en-us.json'), encoding='utf-8'))
     project = open(os.path.join(REPO, 'Jellyfin.Plugin.LiveChannels.csproj')).read()
     jellyfin = {}
@@ -72,10 +73,10 @@ class H(http.server.BaseHTTPRequestHandler):
             return
         if u.path.endswith('/configurationpage'):
             n = q['name'][0]
-            if n == 'livechannels_jpkribs_shared.js':
-                path = os.path.join(BASE, 'jpkribs_shared.js')
-            elif n == 'livechannels_jpkribs_shared.css':
-                path = os.path.join(BASE, 'jpkribs_shared.css')
+            if n == 'livechannels_stolon.js':
+                path = os.path.join(STOLON, 'stolon.js')
+            elif n == 'livechannels_stolon.css':
+                path = os.path.join(STOLON, 'stolon.css')
             elif n == 'livechannels_symbols.ttf':
                 path = os.path.join(REPO, 'Assets', 'MaterialSymbolsOutlined.ttf')
             elif os.path.splitext(n)[1] in ('.js', '.css'):

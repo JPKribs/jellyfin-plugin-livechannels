@@ -149,7 +149,7 @@ Give every admonition a short title.
 
 * Link pages relatively with their `.md` name, such as `[Popular tab](Settings.md#popular-tab)`.
 * End a Getting Started page with one "Next" line, such as `Next: [How It Works](HowItWorks.md).`
-* Link to Base's README for a shared component instead of describing it again.
+* Link to Stolon's README for a shared component instead of describing it again.
 
 ## README
 
@@ -178,7 +178,7 @@ Use `##` for README headings. Keep the README under 40 lines.
 
 | File | Does |
 | :--- | :--- |
-| `server.py` | Serves the plugin pages, Base from the NuGet cache, the plugin's symbols font, and jellyfin-web, the way Jellyfin's `configurationpage` route does |
+| `server.py` | Serves the plugin pages, Stolon from the NuGet cache, the plugin's symbols font, and jellyfin-web, the way Jellyfin's `configurationpage` route does |
 | `harness.html` | Loads jellyfin-web's stylesheets in load order (index.html's two first, the dark theme, then every chunk except those that set another layout's root font), mounts one page, and with `chrome=1` draws the dashboard's drawer and tabs around it |
 | `upgrade.js` | Adds the classes and markup Jellyfin's `emby-*` elements add on upgrade, so the real CSS applies |
 | `stub.js` | A stand-in `ApiClient` with the generic sample data |
@@ -186,7 +186,7 @@ Use `##` for README headings. Keep the README under 40 lines.
 | `livetv.html` | Jellyfin's Live TV channel grid with the channels' generated logos |
 | `shoot.mjs` | Opens each subject, sets it up, and writes every PNG to `docs/screenshots/` |
 
-Run it from the kit's folder. Set `BASEVER` to the Base version the plugin references, `JELLYFIN_WEB` to a jellyfin-web folder other than the macOS app's, `PLAYWRIGHT_CORE` to playwright-core's `index.mjs`, and `CHROMIUM` to a Chromium binary when the defaults do not fit. The kit serves the pages their US English strings from `Localization/en-us.json` and the Jellyfin strings the project declares.
+Run it from the kit's folder. Set `STOLONVER` to the Stolon version the plugin references, `JELLYFIN_WEB` to a jellyfin-web folder other than the macOS app's, `PLAYWRIGHT_CORE` to playwright-core's `index.mjs`, and `CHROMIUM` to a Chromium binary when the defaults do not fit. The kit serves the pages their US English strings from `Localization/en-us.json` and the Jellyfin strings the project declares.
 
 ```bash
 python3 -I server.py 8831 &
@@ -201,7 +201,7 @@ PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core/index.mjs node shoot.mjs
 | :--- | :--- | :--- |
 | Section or tab | 1428 wide | A 720 px window at 2x, cropped to the 714 px content area from the section header to the end of what it shows |
 | Full window | 1920 wide | A 960 px window at 2x with the dashboard drawer and tabs, for a whole tab |
-| Dialog | 1920 wide | A 960 px window at 2x with the dialog open over its page |
+| Sidecar | 1920 wide | A 960 px window at 2x with the sidecar open over its page |
 
 Save every capture as PNG. Keep each file's subject and width when retaking it.
 
@@ -220,7 +220,7 @@ Save every capture as PNG. Keep each file's subject and width when retaking it.
 
 ### When to Retake
 
-Retake a screenshot in the same commit as any change that alters what it shows, including a label, a tab, a layout, or the Jellyfin version in the header. A new Base version changes how every component looks, so retake every screenshot with the kit when it is raised. A screenshot that shows a tab or label the plugin no longer has is a bug. When a subject no longer exists, delete its file and every link to it.
+Retake a screenshot in the same commit as any change that alters what it shows, including a label, a tab, a layout, or the Jellyfin version in the header. A new Stolon version changes how every component looks, so retake every screenshot with the kit when it is raised. A screenshot that shows a tab or label the plugin no longer has is a bug. When a subject no longer exists, delete its file and every link to it.
 
 ## Installing a Build by Hand
 
@@ -270,7 +270,7 @@ changelog:
 * Write full sentences with no closing period.
 * Write one entry per change a user would notice. Fold internal steps into the change they serve.
 * Name UI labels exactly as the page shows them, without bold or backticks.
-* Name the Base version in `developer`, with what it replaced locally.
+* Name the Stolon version in `developer`, with what it replaced locally.
 * Give a new or changed `livechannels` route a `developer` line.
 
 ## Commit Messages

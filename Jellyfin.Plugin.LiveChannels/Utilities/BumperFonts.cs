@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 
 namespace Jellyfin.Plugin.LiveChannels.Utilities;
 

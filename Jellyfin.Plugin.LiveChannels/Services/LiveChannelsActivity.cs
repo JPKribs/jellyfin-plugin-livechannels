@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 using MediaBrowser.Controller.Configuration;
 
 namespace Jellyfin.Plugin.LiveChannels.Services;
@@ -26,7 +26,7 @@ public sealed class LiveChannelsActivity : IDisposable
     /// <param name="logger">The activity log writer.</param>
     /// <param name="config">The server configuration, whose display language the entries use, or <c>null</c> for US English.</param>
     public LiveChannelsActivity(ActivityLogger logger, IServerConfigurationManager? config = null)
-        : this(logger, new ActivitySummary(logger, language: () => config is null ? null : BaseTranslations.ServerLanguage(config)), config)
+        : this(logger, new ActivitySummary(logger, language: () => config is null ? null : StolonTranslations.ServerLanguage(config)), config)
     {
     }
 
@@ -83,10 +83,10 @@ public sealed class LiveChannelsActivity : IDisposable
     {
         // The overview starts with the user's name as it is written, so it is not passed through ActivityText.Sentence.
         var overview = string.IsNullOrEmpty(userName)
-            ? BaseTranslations.Format(TranslationKeys.ActivityStreamKilled, Language, channelName)
-            : BaseTranslations.Format(TranslationKeys.ActivityStreamKilledBy, Language, userName, channelName);
+            ? StolonTranslations.Format(TranslationKeys.ActivityStreamKilled, Language, channelName)
+            : StolonTranslations.Format(TranslationKeys.ActivityStreamKilledBy, Language, userName, channelName);
         Logger.Log(
-            BaseTranslations.Get(TranslationKeys.ActivityNameChannelStoppedOne, Language),
+            StolonTranslations.Get(TranslationKeys.ActivityNameChannelStoppedOne, Language),
             "LiveChannels.ChannelStopped",
             overview,
             userId: userId);
@@ -99,11 +99,11 @@ public sealed class LiveChannelsActivity : IDisposable
     public void Dispose() => _summary.Dispose();
 
     // The server's display language, or US English with no server configuration.
-    private string? Language => _config is null ? null : BaseTranslations.ServerLanguage(_config);
+    private string? Language => _config is null ? null : StolonTranslations.ServerLanguage(_config);
 
     // The overview of a summed entry, which names each channel or recording once.
     private static string Listed(ActivityTally tally, string language, string key)
-        => BaseTranslations.Format(key, language, NamedList(tally.Sources));
+        => StolonTranslations.Format(key, language, NamedList(tally.Sources));
 
     /// <summary>
     /// Lists names, the most frequent first, with a count in brackets only for a name seen more than once,

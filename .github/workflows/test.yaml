@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   # The full suite, ffmpeg integration tests included, inside the Jellyfin image the plugin targets, so the tests
@@ -28,4 +29,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Test against Jellyfin 12.4's ffmpeg
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: .github/scripts/test-in-jellyfin.sh jellyfin/jellyfin:12.4

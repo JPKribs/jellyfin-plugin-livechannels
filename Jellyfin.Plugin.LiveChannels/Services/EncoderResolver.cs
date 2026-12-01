@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using Jellyfin.Plugin.LiveChannels.Models;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Model.Configuration;

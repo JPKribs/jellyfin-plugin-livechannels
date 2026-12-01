@@ -11,7 +11,7 @@ How to write, comment, and test code in this plugin. It covers C#, JavaScript, H
 | `Api/` | `LiveChannelsController`. | `.Api` |
 | `Configuration/` | `PluginConfiguration` only. No web files. | `.Configuration` |
 | `Web/` | Every page, script, and style served to the browser, named `livechannels_<page>`. | embedded |
-| `Localization/` | The plugin's own strings, one file per language. Base checks them and builds them in. See [translations.md](translations.md). | n/a |
+| `Localization/` | The plugin's own strings, one file per language. Stolon checks them and builds them in. See [translations.md](translations.md). | n/a |
 | `Assets/` | The logo, the fonts in `Assets/Fonts/`, and the Material Symbols font and codepoints. | n/a |
 | `Models/` | Channel settings, enums, and records. | `.Models` |
 | `Services/` | The Live TV service, streams, sessions, cards, recording, and the stress test. | `.Services` |
@@ -20,26 +20,27 @@ How to write, comment, and test code in this plugin. It covers C#, JavaScript, H
 
 Development tools that never ship live in `tools/`. The tests sit flat in `Jellyfin.Plugin.LiveChannels.Tests/`.
 
-## Base First
+## Stolon First
 
-[JPKribs.Jellyfin.Base](https://github.com/JPKribs/jellyfin-plugin-base) holds everything two plugins could share. Its README lists every component and helper. Read it before you write anything new.
+[Siphonophore.Stolon](https://github.com/siphonophore-org/stolon) holds everything two plugins could share. Its README lists every component and helper. Read it before you write anything new.
 
-### Use What Base Has
+### Use What Stolon Has
 
-* Use the Base type or component when one fits. Never write a local version, a wrapper that renames it, or a CSS override of a `base-` class.
-* When Base almost fits, change Base. Never patch around it locally.
-* Delete a local copy as soon as Base offers the same thing. Do it in the commit that moves to that Base version.
-* Never shadow a Base name. A local `FormatUtilities` beside Base's `FormatUtilities` is ambiguous.
-* Read Base from the package this plugin builds against. The C# source is in `~/.nuget/packages/jpkribs.jellyfin.base/<version>/src/`, and the JS typings are in `assets/jpkribs_shared.d.ts` beside it.
-* Treat the local Base checkout as read only. Base has its own owner and its own release, so report a gap and wait for the version that closes it.
-* When Base differs from the local code it replaces, keep the local behavior in a small step around the Base call, and cover it with a test. `LiveChannelsTvService.WriteFileAtomicAsync` writes through `AtomicFile` and lets a writer that loses a race stand down.
+* Use the Stolon type or component when one fits. Never write a local version, a wrapper that renames it, or a CSS override of a `stolon-` class.
+* When Stolon almost fits, change Stolon. Never patch around it locally.
+* Delete a local copy as soon as Stolon offers the same thing. Do it in the commit that moves to that Stolon version.
+* Never shadow a Stolon name. A local `FormatUtilities` beside Stolon's `FormatUtilities` is ambiguous.
+* Stolon comes from the organization's GitHub Packages feed, named in `nuget.config`. A restore needs `GITHUB_TOKEN` set to a token with the `read:packages` scope and `GITHUB_ACTOR` to its user, unless NuGet already cached that Stolon version.
+* Read Stolon from the package this plugin builds against. The C# source is in `~/.nuget/packages/siphonophore.stolon/<version>/src/`, and the JS typings are in `assets/stolon.d.ts` beside it.
+* Treat the local Stolon checkout as read only. Stolon has its own owner and its own release, so report a gap and wait for the version that closes it.
+* When Stolon differs from the local code it replaces, keep the local behavior in a small step around the Stolon call, and cover it with a test. `LiveChannelsTvService.WriteFileAtomicAsync` writes through `AtomicFile` and lets a writer that loses a race stand down.
 
-| Need | Use from Base |
+| Need | Use from Stolon |
 | :--- | :--- |
 | Plugin class and config lock | `PluginBase<TPlugin, TConfiguration>` |
 | Scheduled task | `PluginScheduledTask` |
-| Outbound HTTP | `BaseHttp` and `HttpResult` |
-| HTTP handlers | `BaseRetryHandler` with `BaseRetryOptions`, and `RedirectRefusingHandler` |
+| Outbound HTTP | `StolonHttp` and `HttpResult` |
+| HTTP handlers | `StolonRetryHandler` with `StolonRetryOptions`, and `RedirectRefusingHandler` |
 | Addresses another server or a user supplied | `SsrfGuard`, with `requireHttpsForPublic: true` |
 | Retry and backoff | `RetryPolicy`, `BackoffPolicy`, `CircuitBreaker` |
 | Parallel work | `ConcurrentTaskRunner` |
@@ -62,20 +63,20 @@ Development tools that never ship live in `tools/`. The tests sit flat in `Jelly
 | Pickers | `createChipSelect`, `createMediaPicker`, `createUserSelector` |
 | Logs | `createLogViewer` |
 | Charts | `createPieChart`, `createUsageMeter`, `createBarChart` |
-| Dialogs | `openDialog`, `confirmDialog`, `promptDialog`, `openEditorDialog`, `bindDialog` |
+| Dialogs and sidecars | `confirmDialog` and `openDialog` for a confirmation, `promptSidecar`, `openSidecar`, `openEditorSidecar`, and `bindSidecar` for inputs and editors |
 
-### Move Code Into Base
+### Move Code Into Stolon
 
-Code belongs in Base when another plugin could use it unchanged. A helper with no Live Channels types in its signature is a candidate.
+Code belongs in Stolon when another plugin could use it unchanged. A helper with no Live Channels types in its signature is a candidate.
 
-1. Add it to `../Shared/jellyfin-plugin-base/src/`, one file per component, following Base's [code guide](https://github.com/JPKribs/jellyfin-plugin-base/blob/main/skills/code.md).
-2. Add tests in `JPKribs.Jellyfin.Base.Tests/`, and JS tests in `JPKribs.Jellyfin.Base.Tests/js/`.
-3. Document it in Base's docs site inventory.
+1. Add it to `../Siphonophore/stolon/src/`, one file per component, following Stolon's [code guide](https://github.com/siphonophore-org/stolon/blob/main/skills/code.md).
+2. Add tests in `Siphonophore.Stolon.Tests/`, and JS tests in `Siphonophore.Stolon.Tests/js/`.
+3. Document it in Stolon's docs site inventory.
 4. Pack it locally with `scripts/pack.sh` and build this plugin against it with `-p:RestoreAdditionalProjectSources=<base>/nupkg`.
-5. Commit and push to Base, then run Base's **Release** workflow.
-6. Raise the `JPKribs.Jellyfin.Base` version in this plugin's csproj, delete the local copy, and add a `developer` changelog line naming the Base version.
+5. Commit and push to Stolon, then run Stolon's **Release** workflow.
+6. Raise the `Siphonophore.Stolon` version in this plugin's csproj, delete the local copy, and add a `developer` changelog line naming the Stolon version.
 
-Never commit this plugin against an unreleased Base package.
+Never commit this plugin against an unreleased Stolon package.
 
 ## Comments
 
@@ -157,7 +158,7 @@ export function createBlockEditors(options) {
 * Comment every top level function, every function assigned to `shared`, and every exported function.
 * Do not comment the methods inside a returned handle. List them in the Output line instead.
 * Open each file with a header naming the file and saying what it holds in one sentence. Use no `// ====` banners.
-* Each page script imports Base by the relative path `./configurationpage?name=livechannels_jpkribs_shared.js`. `livechannels_placeholder.js` holds the rating and placeholder block Repeaters the Channels and Popular pages share, each card field showing only for the values its Repeater `visible(item)` allows, and the tab list and Save Bar text every page takes from its strings.
+* Each page script imports Stolon by the relative path `./configurationpage?name=livechannels_stolon.js`. `livechannels_placeholder.js` holds the rating and placeholder block Repeaters the Channels and Popular pages share, each card field showing only for the values its Repeater `visible(item)` allows, and the tab list and Save Bar text every page takes from its strings.
 * Every word a page shows comes from a key, per [translations.md](translations.md).
 * A new script or page goes in `Web/`, is an `EmbeddedResource` in the csproj, and is a page in `Plugin.GetPages`.
 
@@ -178,12 +179,12 @@ export function createBlockEditors(options) {
 /* lc-guide-row */
 /* A guide row with a fixed time column and the program filling the rest. */
 /* Example: <div class="lc-guide-row"><span>8:00</span><span>Pilot</span></div> */
-.lc-guide-row { display: grid; grid-template-columns: 5rem 1fr; gap: var(--base-gap-wide); }
+.lc-guide-row { display: grid; grid-template-columns: 5rem 1fr; gap: var(--stolon-gap-wide); }
 ```
 
 * Three lines above each component, the name, what it looks like, and one example.
-* Prefix every class with `lc-` in kebab case. `base-` is reserved for Base.
-* Use Base tokens such as `--base-border` and `--base-fg` for colors. Never write a hex value for something Base already colors.
+* Prefix every class with `lc-` in kebab case. `stolon-` is reserved for Stolon.
+* Use Stolon tokens such as `--stolon-border` and `--stolon-fg` for colors. Never write a hex value for something Stolon already colors.
 
 ### Shell and YAML
 
@@ -210,8 +211,8 @@ export function createBlockEditors(options) {
 
 ## JavaScript Conventions
 
-* Each config page is an ES module whose default export calls Base's `createConfigPage` with the shared `tabList` and its own `tabIndex`.
-* Keep one handle for each Base component a page draws. Call `destroy` before drawing it again, and `setValue` when only its numbers change.
+* Each config page is an ES module whose default export calls Stolon's `createConfigPage` with the shared `tabList` and its own `tabIndex`.
+* Keep one handle for each Stolon component a page draws. Call `destroy` before drawing it again, and `setValue` when only its numbers change.
 * Drop an answer that arrives after the page moved on. Remember the picked key before the request and compare it when the answer lands.
 * Use `const` and `let`, never `var`. Arrow functions are fine for callbacks.
 * Escape every value placed in HTML with `escapeHtml`.
@@ -236,7 +237,7 @@ Every change has tests. See [testing.md](testing.md) for each layer, how to writ
 
 ## Checklist
 
-* [ ] Base's source and typings were searched, nothing here duplicates Base, and anything reusable went to Base first.
+* [ ] Stolon's source and typings were searched, nothing here duplicates Stolon, and anything reusable went to Stolon first.
 * [ ] Every class, method, function, and component has a header.
 * [ ] Inline comments appear only above branches, and say why.
 * [ ] Every change has tests that pass, per [testing.md](testing.md).

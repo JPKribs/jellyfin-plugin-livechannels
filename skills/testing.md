@@ -26,7 +26,7 @@ Test each behavior at the lowest layer that can prove it. Go up a layer only for
 | Anything that depends on the jellyfin-ffmpeg build | Jellyfin image |
 | A config page script or its HTML | Config pages |
 
-The repository has no JavaScript test runner. Check every page script with `node --check` on a copy named `.mjs`, and confirm every name it imports from Base exists in `assets/jpkribs_shared.d.ts`, as [review.md](review.md) says.
+The repository has no JavaScript test runner. Check every page script with `node --check` on a copy named `.mjs`, and confirm every name it imports from Stolon exists in `assets/stolon.d.ts`, as [review.md](review.md) says.
 
 ## Layout
 
@@ -115,7 +115,7 @@ A page is checked twice: in the harness, then on a real server. The harness alon
 
 ### The Harness
 
-`tools/screenshots/` serves the four pages with Base and generic sample data, as [documentation.md](documentation.md#screenshots) describes. It loads Jellyfin's real stylesheets in order and mimics the classes Jellyfin's `emby-*` elements add on upgrade. Base's CSS alone hides real bugs, such as a field Jellyfin widens or a list Jellyfin's `.card` rule hides.
+`tools/screenshots/` serves the four pages with Stolon and generic sample data, as [documentation.md](documentation.md#screenshots) describes. It loads Jellyfin's real stylesheets in order and mimics the classes Jellyfin's `emby-*` elements add on upgrade. Stolon's CSS alone hides real bugs, such as a field Jellyfin widens or a list Jellyfin's `.card` rule hides.
 
 Click through like a user.
 
@@ -137,6 +137,6 @@ Click through like a user.
 * [ ] Edges are covered, including null, empty, cancelled, and a failing ffmpeg.
 * [ ] `dotnet test` passes, and the report says whether jellyfin-ffmpeg was found.
 * [ ] `.github/scripts/test-in-jellyfin.sh` passes for a change to the pipeline, and before a release.
-* [ ] Every changed page script passes `node --check`, and its Base imports exist.
+* [ ] Every changed page script passes `node --check`, and its Stolon imports exist.
 * [ ] Every changed page was clicked through in the harness at 1280 and 375 px, with real keystrokes in every picker.
 * [ ] Every changed page was opened on a test server after a hard reload.

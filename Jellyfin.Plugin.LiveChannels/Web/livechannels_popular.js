@@ -1,4 +1,4 @@
-import { createConfigPage, createSaveBar, createTranslations, loadTranslations } from './configurationpage?name=livechannels_jpkribs_shared.js';
+import { createConfigPage, createSaveBar, createTranslations, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
 import { TRANSLATIONS_URL, createBlockEditors, loadRatings, migrateRatingBlocks, readError, saveBarText, tabList, withText } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {

@@ -17,6 +17,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  packages: read
 
 # One draft build at a time. A push and a manual start that overlap would each build their own zip,
 # and the later upload would replace the zip the release was checked and published with.
@@ -97,6 +98,9 @@ jobs:
           git push
 
       - name: Build Plugin
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x build.sh
           ./build.sh

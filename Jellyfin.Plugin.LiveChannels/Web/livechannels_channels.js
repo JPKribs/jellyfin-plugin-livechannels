@@ -1,4 +1,4 @@
-import { createChipSelect, createConfigPage, createImagePicker, createMediaPicker, createRepeater, createSaveBar, createSliderField, createTranslations, confirmDialog, downloadJson, loadTranslations, pickJsonFile } from './configurationpage?name=livechannels_jpkribs_shared.js';
+import { createChipSelect, createConfigPage, createImagePicker, createMediaPicker, createRepeater, createSaveBar, createSliderField, createTranslations, confirmDialog, downloadJson, loadTranslations, pickJsonFile } from './configurationpage?name=livechannels_stolon.js';
 import { TRANSLATIONS_URL, createBlockEditors, loadRatings, migrateRatingBlocks, ratingInfo, readError, saveBarText, tabList, withText } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {
@@ -143,8 +143,8 @@ export default function (view) {
 
     function setEnableVisual(enabled) {
         var btn = el('btnEnable');
-        btn.classList.toggle('primary', enabled);
-        btn.classList.toggle('secondary', !enabled);
+        btn.classList.toggle('stolon-primary', enabled);
+        btn.classList.toggle('stolon-secondary', !enabled);
         el('enableLabel').textContent = enabled ? t.tr('Enabled') : t.tr('Disabled');
         btn.querySelector('.material-icons').textContent = enabled ? 'visibility' : 'visibility_off';
     }
@@ -356,11 +356,11 @@ export default function (view) {
     }
 
     // sourcePart
-    // Wraps a Base control as a custom Repeater field, and remembers it so the card it sits in can reach it.
+    // Wraps a Stolon control as a custom Repeater field, and remembers it so the card it sits in can reach it.
     //
     // Inputs
     // key [string]: The field key.
-    // handle [object]: The Base control handle.
+    // handle [object]: The Stolon control handle.
     // read [function]: Returns the field value.
     // write [function]: Sets the field value.
     //
@@ -458,7 +458,7 @@ export default function (view) {
     // syncSources
     // Keeps each source card's pickers on its library.
     function syncSources() {
-        var cards = sourceList.element.querySelectorAll('.base-repeater-card');
+        var cards = sourceList.element.querySelectorAll('.stolon-repeater-card');
         var values = sourceList.getValue();
         if (cards.length !== values.length) return;
         for (var i = 0; i < cards.length; i++) followLibrary(cards[i], values[i].LibraryId || '');
@@ -501,7 +501,7 @@ export default function (view) {
     }
 
     // ensureEditorParts
-    // Creates the editor's Base controls once and mounts them: the filter Chip Selects, the logo Image Picker, the
+    // Creates the editor's Stolon controls once and mounts them: the filter Chip Selects, the logo Image Picker, the
     // rating Sliders, the source cards, the block cards, and the Save Bar.
     function ensureEditorParts() {
         if (!studioPicker) {
@@ -626,8 +626,8 @@ export default function (view) {
     // Favouring only applies to a shuffled loop, so the favor block is nested under Shuffle and revealed with it;
     // the strength is nested under the type and revealed once a type other than None is chosen.
     function updateFavorControls() {
-        el('favorGroup').classList.toggle('hidden', el('loopMode').value !== 'Shuffle');
-        el('favorStrengthGroup').classList.toggle('hidden', el('favorKind').value === 'None');
+        el('favorGroup').classList.toggle('stolon-hidden', el('loopMode').value !== 'Shuffle');
+        el('favorStrengthGroup').classList.toggle('stolon-hidden', el('favorKind').value === 'None');
     }
 
     // MARK: Editor load / save

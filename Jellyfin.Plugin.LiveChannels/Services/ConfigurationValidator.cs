@@ -5,7 +5,7 @@ using System.Linq;
 using Jellyfin.Plugin.LiveChannels.Configuration;
 using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Utilities;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 
 namespace Jellyfin.Plugin.LiveChannels.Services;
 
@@ -378,11 +378,11 @@ public static class ConfigurationValidator
             .Any(x => RatingSchedule.Spans(b.StartMinutes, b.EndMinutes).Any(y => x.From < y.To && y.From < x.To));
 
     private static string Describe(Channel channel, string? language)
-        => string.IsNullOrWhiteSpace(channel.Name) ? BaseTranslations.Format(TranslationKeys.ValueChannelNumber, language, channel.Number) : channel.Name;
+        => string.IsNullOrWhiteSpace(channel.Name) ? StolonTranslations.Format(TranslationKeys.ValueChannelNumber, language, channel.Number) : channel.Name;
 
     // The refusal a save shows, in the language it is shown in.
     private static ArgumentException Reject(string? language, string key, params object?[] args)
-        => new(BaseTranslations.Format(key, language, args));
+        => new(StolonTranslations.Format(key, language, args));
 
     private static void ValidateLogo(Channel channel, bool unchanged, string? language)
     {

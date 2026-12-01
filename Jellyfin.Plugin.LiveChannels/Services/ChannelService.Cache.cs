@@ -8,7 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Utilities;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 using MediaBrowser.Common.Configuration;
 using Microsoft.Extensions.Logging;
 

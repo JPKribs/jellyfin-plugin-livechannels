@@ -174,7 +174,7 @@ Lists every channel currently encoding, one row per encoder (not per viewer), re
 
 ![Sessions](screenshots/Sessions.png)
 
-Selecting a session opens its ffmpeg log in a dialog titled with the channel name: every command the session ran, with each process's output. **Auto scroll** follows new lines, **Clear** empties the view, **Copy all** copies the whole log, **Refresh** reads it again, and **Kill** stops the stream and closes the dialog.
+Selecting a session opens its ffmpeg log in a sidecar titled with the channel name: every command the session ran, with each process's output. **Auto scroll** follows new lines, **Clear** empties the view, **Copy all** copies the whole log, **Refresh** reads it again, and **Kill** stops the stream and closes the sidecar.
 
 ![Session Log](screenshots/Session%20Log.png)
 

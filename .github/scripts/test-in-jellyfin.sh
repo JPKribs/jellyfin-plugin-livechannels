@@ -3,6 +3,8 @@
 # (sync, colour, seams, standby) exercise that release's own jellyfin-ffmpeg instead of returning early for want
 # of one. LIVECHANNELS_REQUIRE_FFMPEG makes a missing ffmpeg fail the run rather than pass it silently.
 #
+# GITHUB_ACTOR and GITHUB_TOKEN pass through, since restoring Siphonophore.Stolon from GitHub Packages needs them.
+#
 # Usage: .github/scripts/test-in-jellyfin.sh [jellyfin image]   (needs Docker; run from the repository root)
 set -euo pipefail
 
@@ -19,6 +21,7 @@ docker run --rm --entrypoint bash \
   -v "${SDK_VOLUME}:/opt/dotnet:ro" \
   -v "$(pwd):/repo:ro" \
   -e LIVECHANNELS_REQUIRE_FFMPEG=1 \
+  -e GITHUB_ACTOR -e GITHUB_TOKEN \
   "${IMAGE}" -c '
     set -euo pipefail
     /usr/lib/jellyfin-ffmpeg/ffmpeg -hide_banner -version | head -1
@@ -26,6 +29,6 @@ docker run --rm --entrypoint bash \
     cp -a /repo /home/tester/src
     rm -rf /home/tester/src/*/bin /home/tester/src/*/obj
     chown -R tester /home/tester/src
-    su tester -c "export DOTNET_ROOT=/opt/dotnet PATH=/opt/dotnet:\$PATH DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 LIVECHANNELS_REQUIRE_FFMPEG=1
+    su tester -c "export DOTNET_ROOT=/opt/dotnet PATH=/opt/dotnet:\$PATH DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 LIVECHANNELS_REQUIRE_FFMPEG=1 GITHUB_ACTOR=\"\${GITHUB_ACTOR:-}\" GITHUB_TOKEN=\"\${GITHUB_TOKEN:-}\"
       cd /home/tester/src && dotnet test --configuration Release --logger \"console;verbosity=minimal\""
   '

@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Jellyfin.Plugin.LiveChannels.Configuration;
 using Jellyfin.Plugin.LiveChannels.Services;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 using Xunit;
 
 namespace Jellyfin.Plugin.LiveChannels.Tests;
@@ -69,8 +69,8 @@ public class TranslationKeysTests
     [Fact]
     public void UnknownLanguage_FallsBackToUsEnglish()
     {
-        Assert.Equal("Generate Buffer Cards", BaseTranslations.Get(TranslationKeys.TaskGenerateBufferCards, "xx"));
-        Assert.Equal("Settings", BaseTranslations.Get(TranslationKeys.Settings, "xx"));
+        Assert.Equal("Generate Buffer Cards", StolonTranslations.Get(TranslationKeys.TaskGenerateBufferCards, "xx"));
+        Assert.Equal("Settings", StolonTranslations.Get(TranslationKeys.Settings, "xx"));
     }
 
     private static HashSet<string> LocalKeys(string project)

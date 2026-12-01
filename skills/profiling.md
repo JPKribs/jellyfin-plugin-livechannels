@@ -222,7 +222,7 @@ Try these in order. Each is cheaper and safer than the next.
 1. **Do less.** Skip a schedule or a card whose inputs have not changed. Stop a pass at the first answer.
 2. **Do it once.** Hoist work out of a loop. Cache a result for the length of one run, never across runs unless it is invalidated.
 3. **Do it in bulk.** One query for a set, not one per row. One transaction for a batch of writes. One page, not the whole table.
-4. **Do it together.** Run independent work with `ConcurrentTaskRunner` from Base, with a limit that leaves the server room to play.
+4. **Do it together.** Run independent work with `ConcurrentTaskRunner` from Stolon, with a limit that leaves the server room to play.
 5. **Allocate less.** Use `Span<T>`, `StringBuilder`, pooled buffers, and `static` lambdas where a trace shows allocation pressure. Never do this without a number.
 6. **Stream, never buffer.** Read a file or a response as a stream. Never load a large file into memory.
 

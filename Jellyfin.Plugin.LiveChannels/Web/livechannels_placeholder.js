@@ -1,8 +1,8 @@
 // livechannels_placeholder.js
 // The rating and placeholder block editors that the Channels and Popular pages share, the card helpers the
-// Channels page uses for its sources, and the translated text every page gives Base's components.
+// Channels page uses for its sources, and the translated text every page gives Stolon's components.
 
-import { createRepeater } from './configurationpage?name=livechannels_jpkribs_shared.js';
+import { createRepeater } from './configurationpage?name=livechannels_stolon.js';
 
 // The address each page loads its strings from, for loadTranslations.
 export var TRANSLATIONS_URL = 'livechannels/Translations';

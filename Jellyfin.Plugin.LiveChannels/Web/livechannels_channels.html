@@ -20,48 +20,49 @@
 
                     <div class="fieldDescription" data-str="ChannelsIntro">Build and manage looping virtual channels from your own library. Choose each channel's content, appearance, and loop behaviour, then save to add it to Live TV. Resolution, codecs, and bitrate live on the Settings tab and apply to every channel.</div>
 
-                    <div id="channelCounts" class="base-cards"></div>
+                    <div id="channelCounts" class="stolon-cards"></div>
 
                     <!-- Channel selector -->
-                    <div class="base-selector">
+                    <div class="stolon-selector">
                         <div class="selectContainer">
                             <label class="selectLabel" for="selectChannel" data-str="Channel">Channel</label>
-                            <select id="selectChannel" class="base-selector-dropdown"></select>
+                            <select id="selectChannel" class="stolon-selector-dropdown"></select>
                         </div>
-                        <div class="base-selector-actions">
-                            <button is="emby-button" type="button" id="btnNewChannel" class="raised base-button primary" title="New channel" data-str-title="TitleNewChannel">
+                        <div class="stolon-selector-actions">
+                            <button is="emby-button" type="button" id="btnNewChannel" class="raised stolon-button stolon-primary" title="New channel" data-str-title="TitleNewChannel">
                                 <span class="material-icons" aria-hidden="true">add</span><span data-str="New">New</span>
                             </button>
-                            <button is="emby-button" type="button" id="btnEnable" class="raised base-button secondary" title="Toggle enabled" data-str-title="TitleToggleEnabled">
+                            <button is="emby-button" type="button" id="btnEnable" class="raised stolon-button stolon-secondary" title="Toggle enabled" data-str-title="TitleToggleEnabled">
                                 <span class="material-icons" aria-hidden="true">visibility</span><span id="enableLabel" data-str="Enabled">Enabled</span>
                             </button>
-                            <button is="emby-button" type="button" id="btnDeleteChannel" class="raised base-button destructive" title="Delete channel" data-str-title="HeaderDeleteChannel">
+                            <button is="emby-button" type="button" id="btnDeleteChannel" class="raised stolon-button stolon-destructive" title="Delete channel" data-str-title="HeaderDeleteChannel">
                                 <span class="material-icons" aria-hidden="true">delete</span><span data-str="Delete">Delete</span>
                             </button>
-                            <button is="emby-button" type="button" id="btnExportChannels" class="raised base-button secondary" title="Export all channels to a file" data-str-title="TitleExportChannels">
+                            <button is="emby-button" type="button" id="btnExportChannels" class="raised stolon-button stolon-secondary" title="Export all channels to a file" data-str-title="TitleExportChannels">
                                 <span class="material-icons" aria-hidden="true">download</span><span data-str="Export">Export</span>
                             </button>
-                            <button is="emby-button" type="button" id="btnImportChannels" class="raised base-button secondary" title="Import channels from a file" data-str-title="TitleImportChannels">
+                            <button is="emby-button" type="button" id="btnImportChannels" class="raised stolon-button stolon-secondary" title="Import channels from a file" data-str-title="TitleImportChannels">
                                 <span class="material-icons" aria-hidden="true">upload</span><span data-str="Import">Import</span>
                             </button>
                         </div>
                     </div>
 
-                    <span id="ioStatus" class="base-status-text"></span>
+                    <span id="ioStatus" class="stolon-status-text"></span>
 
-                    <div id="emptyState" class="base-empty-section hidden" data-str="EmptyChannels">No channels yet. Select New to add one.</div>
+                    <div id="emptyState" class="stolon-empty-section stolon-hidden" data-str="EmptyChannels">No channels yet. Select New to add one.</div>
 
                     <!-- Channel editor -->
-                    <div id="channelEditor" class="hidden">
+                    <div id="channelEditor" class="stolon-hidden">
 
                         <!-- Channel basics -->
-                        <div class="base-collapsible-section">
-                            <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionChannel">
-                                <span class="base-collapsible-title" data-str="Channel">Channel</span>
-                                <span class="base-collapsible-icon">&#9660;</span>
+                        <div class="stolon-collapsible-section">
+                            <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionChannel">
+                                <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">live_tv</span></span>
+                                <span class="stolon-collapsible-title" data-str="Channel">Channel</span>
+                                <span class="stolon-collapsible-icon"></span>
                             </button>
-                            <div id="sectionChannel" class="base-collapsible-content collapsed">
-                                <h3 class="base-subsection-title" data-str="HeaderIdentity">Identity</h3>
+                            <div id="sectionChannel" class="stolon-collapsible-content stolon-collapsed">
+                                <h3 class="stolon-subsection-title" data-str="HeaderIdentity">Identity</h3>
                                 <div class="inputContainer">
                                     <label for="channelName" data-str="Name">Name</label>
                                     <input is="emby-input" type="text" id="channelName" autocomplete="off" />
@@ -70,7 +71,7 @@
                                     <label for="channelNumber" data-str="ChannelNumber">Channel number</label>
                                     <input is="emby-input" type="number" id="channelNumber" min="1" step="1" autocomplete="off" />
                                 </div>
-                                <h3 class="base-subsection-title" data-str="Logo">Logo</h3>
+                                <h3 class="stolon-subsection-title" data-str="Logo">Logo</h3>
                                 <div id="logoPickerHost" class="selectContainer"></div>
                                 <div class="selectContainer">
                                     <label class="selectLabel" for="logoStyle" data-str="LabelGeneratedLogoStyle">Generated logo style</label>
@@ -95,12 +96,13 @@
                         </div>
 
                         <!-- Content -->
-                        <div class="base-collapsible-section">
-                            <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionContent">
-                                <span class="base-collapsible-title" data-str="HeaderContent">Content</span>
-                                <span class="base-collapsible-icon">&#9660;</span>
+                        <div class="stolon-collapsible-section">
+                            <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionContent">
+                                <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">video_library</span></span>
+                                <span class="stolon-collapsible-title" data-str="HeaderContent">Content</span>
+                                <span class="stolon-collapsible-icon"></span>
                             </button>
-                            <div id="sectionContent" class="base-collapsible-content collapsed">
+                            <div id="sectionContent" class="stolon-collapsible-content stolon-collapsed">
                                 <div class="fieldDescription" data-str="HelpContent">This channel will contain content from the libraries configured below.</div>
                                 <div id="librarySources"></div>
                                 <div class="fieldDescription" data-str="HelpSources">A Collection source plays every item in the collection, with series expanded to their episodes. Whitelist plays only the picked items and Blacklist plays everything else. Search a show, movie, episode, music video, or home video by name to pick it.</div>
@@ -108,16 +110,17 @@
                         </div>
 
                         <!-- Channel settings -->
-                        <div class="base-collapsible-section">
-                            <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionFilters">
-                                <span class="base-collapsible-title" data-str="Filters">Filters</span>
-                                <span class="base-collapsible-icon">&#9660;</span>
+                        <div class="stolon-collapsible-section">
+                            <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionFilters">
+                                <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">filter_list</span></span>
+                                <span class="stolon-collapsible-title" data-str="Filters">Filters</span>
+                                <span class="stolon-collapsible-icon"></span>
                             </button>
-                            <div id="sectionFilters" class="base-collapsible-content collapsed">
-                                <h3 class="base-subsection-title" data-str="HeaderAgeRatings">Age ratings</h3>
+                            <div id="sectionFilters" class="stolon-collapsible-content stolon-collapsed">
+                                <h3 class="stolon-subsection-title" data-str="HeaderAgeRatings">Age ratings</h3>
                                 <div id="ratingBlocks"></div>
                                 <div class="fieldDescription" data-str="HelpRatingBlocks">Limit which ratings air, optionally by time of day. No blocks means anything airs. On overlap, the lowest min and max win.</div>
-                                <h3 class="base-subsection-title" data-str="HeaderPlaceholderBlocks">Placeholder blocks</h3>
+                                <h3 class="stolon-subsection-title" data-str="HeaderPlaceholderBlocks">Placeholder blocks</h3>
                                 <div id="placeholderBlocks"></div>
                                 <div class="fieldDescription" data-str="HelpPlaceholderBlocks">A placeholder block takes the channel off air for its window. The guide shows one program by the block's guide name and the channel loops a card with your message. Whatever is airing when the window opens is cut there, and the loop goes on when it ends.</div>
                                 <div class="fieldDescription" data-str="HelpPlaceholderCustom">The Custom style plays an image, GIF, or video from a path on the server. A GIF or video loops cleanly when it is exactly 10 seconds and ends where it starts, and its sound is not played. In the message, {time} becomes the time the channel resumes and {contentName} what it resumes with. Leave the title or message empty to leave it off.</div>
@@ -127,7 +130,7 @@
                                     <div class="fieldDescription" data-str="HelpTransitionWindow">Items starting this close to a window change must fit both windows. Set it to your longest content. 0 turns it off.</div>
                                 </div>
 
-                                <h3 class="base-subsection-title" data-str="HeaderReviewScores">Review scores</h3>
+                                <h3 class="stolon-subsection-title" data-str="HeaderReviewScores">Review scores</h3>
                                 <div class="selectContainer">
                                     <label class="selectLabel" data-str="LabelMinCommunityRating">Minimum community rating</label>
                                     <div id="minCommunityRatingHost"></div>
@@ -139,7 +142,7 @@
                                     <div class="fieldDescription" data-str="HelpMinCriticRating">Only include content with at least this critic score, on a 0 to 100 scale. 0 allows everything. Content with no critic rating is dropped.</div>
                                 </div>
 
-                                <h3 class="base-subsection-title" data-str="LabelMetadata">Metadata</h3>
+                                <h3 class="stolon-subsection-title" data-str="LabelMetadata">Metadata</h3>
                                 <div class="inputContainer">
                                     <label for="years" data-str="HeaderYears">Years</label>
                                     <input is="emby-input" type="text" id="years" autocomplete="off" placeholder="Any year" data-str-placeholder="PlaceholderAnyYear" />
@@ -158,13 +161,14 @@
                             </div>
                         </div>
 
-                        <div class="base-collapsible-section">
-                            <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionSettings">
-                                <span class="base-collapsible-title" data-str="HeaderChannelSettings">Channel settings</span>
-                                <span class="base-collapsible-icon">&#9660;</span>
+                        <div class="stolon-collapsible-section">
+                            <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionSettings">
+                                <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">settings</span></span>
+                                <span class="stolon-collapsible-title" data-str="HeaderChannelSettings">Channel settings</span>
+                                <span class="stolon-collapsible-icon"></span>
                             </button>
-                            <div id="sectionSettings" class="base-collapsible-content collapsed">
-                                <h3 class="base-subsection-title" data-str="TitlePlayback">Playback</h3>
+                            <div id="sectionSettings" class="stolon-collapsible-content stolon-collapsed">
+                                <h3 class="stolon-subsection-title" data-str="TitlePlayback">Playback</h3>
                                 <div class="selectContainer">
                                     <label class="selectLabel" for="subtitleBurnIn" data-str="LabelSubtitleBurnIn">Subtitle burn in</label>
                                     <select is="emby-select" id="subtitleBurnIn">
@@ -186,7 +190,7 @@
                                     </label>
                                     <div class="fieldDescription" data-str="HelpShowUpNextCards">Plays a 10 second card before each item showing its artwork, title, episode and rating. The card is part of the item's time in the guide, so the item still starts on schedule.</div>
                                 </div>
-                                <h3 class="base-subsection-title" data-str="Guide">Guide</h3>
+                                <h3 class="stolon-subsection-title" data-str="Guide">Guide</h3>
                                 <div class="selectContainer">
                                     <label class="selectLabel" for="category" data-str="LabelCategory">Category</label>
                                     <select is="emby-select" id="category">
@@ -196,7 +200,7 @@
                                     </select>
                                     <div class="fieldDescription" data-str="HelpCategory">Tags the whole channel in the guide. Kids is set per rating block, and the movie tag is applied automatically while a movie is playing.</div>
                                 </div>
-                                <h3 class="base-subsection-title" data-str="Episodes">Episodes</h3>
+                                <h3 class="stolon-subsection-title" data-str="Episodes">Episodes</h3>
                                 <div class="inputContainer">
                                     <label for="episodesPerBlock" data-str="LabelEpisodesPerBlock">Episodes per block</label>
                                     <input is="emby-input" type="number" id="episodesPerBlock" min="1" step="1" autocomplete="off" />
@@ -216,7 +220,7 @@
                                     </label>
                                     <div class="fieldDescription" data-str="HelpKeepMultipart">Keeps two part episodes together across a block boundary.</div>
                                 </div>
-                                <h3 class="base-subsection-title" data-str="HeaderContentTypes">Content types</h3>
+                                <h3 class="stolon-subsection-title" data-str="HeaderContentTypes">Content types</h3>
                                 <div class="checkboxContainer">
                                     <label class="emby-checkbox-label">
                                         <input type="checkbox" is="emby-checkbox" id="includeEpisodes" />
@@ -250,7 +254,7 @@
                                     </label>
                                     <div class="fieldDescription" data-str="HelpIncludeHomeVideos">Home and unassigned videos.</div>
                                 </div>
-                                <h3 class="base-subsection-title" data-str="HeaderLoop">Loop</h3>
+                                <h3 class="stolon-subsection-title" data-str="HeaderLoop">Loop</h3>
                                 <div class="selectContainer">
                                     <label class="selectLabel" for="loopMode" data-str="LabelLoopOrder">Loop order</label>
                                     <select is="emby-select" id="loopMode">
@@ -260,7 +264,7 @@
                                     </select>
                                     <div class="fieldDescription" data-str="HelpLoopOrder">How the channel arranges its content. Chronological plays oldest to newest by release date.</div>
                                 </div>
-                                <div id="favorGroup" class="hidden">
+                                <div id="favorGroup" class="stolon-hidden">
                                     <div class="selectContainer">
                                         <label class="selectLabel" for="favorKind" data-str="LabelFavorContentType">Favor content type</label>
                                         <select is="emby-select" id="favorKind">
@@ -271,7 +275,7 @@
                                         </select>
                                         <div class="fieldDescription" data-str="HelpFavorContentType">Weights one type more heavily in the loop, repeating it to fill the share if needed.</div>
                                     </div>
-                                    <div id="favorStrengthGroup" class="base-indent hidden">
+                                    <div id="favorStrengthGroup" class="stolon-indent stolon-hidden">
                                         <div class="selectContainer">
                                             <label class="selectLabel" for="favorStrength" data-str="LabelFavorStrength">Favor strength</label>
                                             <select is="emby-select" id="favorStrength">
@@ -293,5 +297,5 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="configurationpage?name=livechannels_jpkribs_shared.css">
+    <link rel="stylesheet" href="configurationpage?name=livechannels_stolon.css">
 </div>

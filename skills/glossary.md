@@ -85,7 +85,7 @@ The agreed name for every concept in this plugin. The UI, the docs, messages, an
 | Encoder | The ffmpeg process that makes a session's stream | Producer | Transcoder, worker |
 | Speed | How fast a session encodes. 1.0x keeps up with realtime | `ActiveSession.Speed` | FPS, rate |
 | Kill | Stops a session at once, even with viewers | `DELETE livechannels/sessions/{id}` | End, terminate |
-| Session log | A session's ffmpeg log, opened in a dialog by selecting the session | `GET livechannels/sessions/{id}/log` | Debug log, console |
+| Session log | A session's ffmpeg log, opened in a sidecar by selecting the session | `GET livechannels/sessions/{id}/log` | Debug log, console |
 | Stream file location | Where streams and rebuildable files are written | `StreamDirectory`, `PluginPaths` | Cache folder, temp folder |
 | Maximum concurrent streams | The most channels that may encode at once | `MaxConcurrentSessions` | Session cap, max sessions |
 | Stream time limit | Closes a stream open longer than this once nobody watches | `SessionTimeoutMinutes` | Timeout, idle limit |

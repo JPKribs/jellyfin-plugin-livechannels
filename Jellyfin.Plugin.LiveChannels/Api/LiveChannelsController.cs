@@ -3,7 +3,7 @@ using System.IO;
 using System.Security.Claims;
 using Jellyfin.Plugin.LiveChannels.Services;
 using Jellyfin.Plugin.LiveChannels.Tasks;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Model.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -61,7 +61,7 @@ public class LiveChannelsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status304NotModified)]
     public IActionResult Translations([FromQuery] string? language)
-        => BaseTranslations.Serve(language, Request, Response);
+        => StolonTranslations.Serve(language, Request, Response);
 
     /// <summary>
     /// Resets every channel from scratch: clears the cached schedules and buffer cards, then starts Jellyfin's
@@ -103,11 +103,11 @@ public class LiveChannelsController : ControllerBase
     {
         if (_tv.GetActiveSessions().Count > 0)
         {
-            return Conflict(BaseTranslations.Get(TranslationKeys.ErrorStopStreamsFirst, Language));
+            return Conflict(StolonTranslations.Get(TranslationKeys.ErrorStopStreamsFirst, Language));
         }
 
         var error = _stress.TryStart(itemId);
-        return error is null ? Accepted() : Conflict(BaseTranslations.Get(error, Language));
+        return error is null ? Accepted() : Conflict(StolonTranslations.Get(error, Language));
     }
 
     /// <summary>Reports the stress test's progress and, once finished, its recommendation.</summary>
@@ -117,7 +117,7 @@ public class LiveChannelsController : ControllerBase
     public ActionResult StressTestStatus()
     {
         var status = _stress.GetStatus();
-        return new JsonResult(status.Error is null ? status : status with { Error = BaseTranslations.Get(status.Error, Language) });
+        return new JsonResult(status.Error is null ? status : status with { Error = StolonTranslations.Get(status.Error, Language) });
     }
 
     /// <summary>Cancels a running stress test.</summary>
@@ -140,7 +140,7 @@ public class LiveChannelsController : ControllerBase
     public ActionResult Encoders()
     {
         var (label, hardware) = _encoders.DescribeAcceleration();
-        return new JsonResult(new { acceleration = hardware ? label : BaseTranslations.Get(label, Language), hardware });
+        return new JsonResult(new { acceleration = hardware ? label : StolonTranslations.Get(label, Language), hardware });
     }
 
     /// <summary>
@@ -226,7 +226,7 @@ public class LiveChannelsController : ControllerBase
     }
 
     // The page's language, which every message this controller returns is in.
-    private string Language => BaseTranslations.RequestLanguage(Request);
+    private string Language => StolonTranslations.RequestLanguage(Request);
 
     // The id of the signed-in user, or empty for a request with no user, such as one made with an API key.
     private static Guid UserIdOf(ClaimsPrincipal? user)

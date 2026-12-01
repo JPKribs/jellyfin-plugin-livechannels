@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.LiveChannels.Services;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Model.Tasks;
 
@@ -38,13 +38,13 @@ public sealed class GenerateBufferCardsTask : PluginScheduledTask
     }
 
     /// <inheritdoc />
-    public override string Name => BaseTranslations.Get(TranslationKeys.TaskGenerateBufferCards, BaseTranslations.ServerLanguage(_config));
+    public override string Name => StolonTranslations.Get(TranslationKeys.TaskGenerateBufferCards, StolonTranslations.ServerLanguage(_config));
 
     /// <inheritdoc />
     public override string Key => TaskKey;
 
     /// <inheritdoc />
-    public override string Description => BaseTranslations.Get(TranslationKeys.TaskGenerateBufferCardsDescription, BaseTranslations.ServerLanguage(_config));
+    public override string Description => StolonTranslations.Get(TranslationKeys.TaskGenerateBufferCardsDescription, StolonTranslations.ServerLanguage(_config));
 
     /// <inheritdoc />
     public override string Category => "Live TV";

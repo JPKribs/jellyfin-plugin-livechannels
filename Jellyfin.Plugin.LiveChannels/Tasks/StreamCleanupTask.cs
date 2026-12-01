@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.LiveChannels.Services;
-using JPKribs.Jellyfin.Base;
+using Siphonophore.Stolon;
 using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Model.Tasks;
 
@@ -33,13 +33,13 @@ public sealed class StreamCleanupTask : PluginScheduledTask
     }
 
     /// <inheritdoc />
-    public override string Name => BaseTranslations.Get(TranslationKeys.TaskCleanChannelsDirectory, BaseTranslations.ServerLanguage(_config));
+    public override string Name => StolonTranslations.Get(TranslationKeys.TaskCleanChannelsDirectory, StolonTranslations.ServerLanguage(_config));
 
     /// <inheritdoc />
     public override string Key => "LiveChannelsStreamCleanup";
 
     /// <inheritdoc />
-    public override string Description => BaseTranslations.Get(TranslationKeys.TaskCleanChannelsDirectoryDescription, BaseTranslations.ServerLanguage(_config));
+    public override string Description => StolonTranslations.Get(TranslationKeys.TaskCleanChannelsDirectoryDescription, StolonTranslations.ServerLanguage(_config));
 
     /// <inheritdoc />
     public override string Category => "Live TV";

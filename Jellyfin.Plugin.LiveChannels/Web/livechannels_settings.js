@@ -1,4 +1,4 @@
-import { createBanner, createChipSelect, createColorPicker, createConfigPage, createDefinitionList, createInheritField, createMediaPicker, createSaveBar, createSliderField, createTranslations, loadTranslations } from './configurationpage?name=livechannels_jpkribs_shared.js';
+import { createBanner, createChipSelect, createColorPicker, createConfigPage, createDefinitionList, createInheritField, createMediaPicker, createSaveBar, createSliderField, createTranslations, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
 import { TRANSLATIONS_URL, readError, saveBarText, tabList, withText } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {
@@ -69,7 +69,7 @@ export default function (view) {
     }
 
     // ensureParts
-    // Creates the page's Base components once, with the page's strings, and mounts them.
+    // Creates the page's Stolon components once, with the page's strings, and mounts them.
     function ensureParts() {
         if (saveBar) return;
         accelList = createDefinitionList({ items: [{ label: t.tr('TitleHardwareAcceleration'), value: t.tr('MessageChecking'), mono: true }] });

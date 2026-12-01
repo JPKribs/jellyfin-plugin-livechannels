@@ -13,12 +13,13 @@
 
                     <div class="fieldDescription" data-str="SettingsIntro">Output and playback options that apply to every channel, including the Popular one. Set the resolution, codecs, and bitrate, then open a section to adjust hardware, playback, and session limits.</div>
 
-                    <div class="base-collapsible-section">
-                        <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionEncoding">
-                            <span class="base-collapsible-title" data-str="HeaderEncoding">Encoding</span>
-                            <span class="base-collapsible-icon">&#9660;</span>
+                    <div class="stolon-collapsible-section">
+                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionEncoding">
+                            <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">tune</span></span>
+                            <span class="stolon-collapsible-title" data-str="HeaderEncoding">Encoding</span>
+                            <span class="stolon-collapsible-icon"></span>
                         </button>
-                        <div id="sectionEncoding" class="base-collapsible-content collapsed">
+                        <div id="sectionEncoding" class="stolon-collapsible-content stolon-collapsed">
                             <div class="selectContainer">
                                 <label class="selectLabel" for="resolution" data-str="MediaInfoResolution">Resolution</label>
                                 <select is="emby-select" id="resolution">
@@ -56,12 +57,13 @@
                         </div>
                     </div>
 
-                    <div class="base-collapsible-section">
-                        <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionHardware">
-                            <span class="base-collapsible-title" data-str="TitleHardwareAcceleration">Hardware acceleration</span>
-                            <span class="base-collapsible-icon">&#9660;</span>
+                    <div class="stolon-collapsible-section">
+                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionHardware">
+                            <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">memory</span></span>
+                            <span class="stolon-collapsible-title" data-str="TitleHardwareAcceleration">Hardware acceleration</span>
+                            <span class="stolon-collapsible-icon"></span>
                         </button>
-                        <div id="sectionHardware" class="base-collapsible-content collapsed">
+                        <div id="sectionHardware" class="stolon-collapsible-content stolon-collapsed">
                             <div id="accelHost"></div>
 
                             <label class="emby-checkbox-label">
@@ -78,12 +80,13 @@
                         </div>
                     </div>
 
-                    <div class="base-collapsible-section">
-                        <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionPlayback">
-                            <span class="base-collapsible-title" data-str="TitlePlayback">Playback</span>
-                            <span class="base-collapsible-icon">&#9660;</span>
+                    <div class="stolon-collapsible-section">
+                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionPlayback">
+                            <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">play_circle</span></span>
+                            <span class="stolon-collapsible-title" data-str="TitlePlayback">Playback</span>
+                            <span class="stolon-collapsible-icon"></span>
                         </button>
-                        <div id="sectionPlayback" class="base-collapsible-content collapsed">
+                        <div id="sectionPlayback" class="stolon-collapsible-content stolon-collapsed">
                             <div class="selectContainer">
                                 <label class="selectLabel" data-str="LabelDefaultLanguage">Default language</label>
                                 <div id="subLanguageHost"></div>
@@ -92,12 +95,13 @@
                         </div>
                     </div>
 
-                    <div class="base-collapsible-section">
-                        <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionSubtitles">
-                            <span class="base-collapsible-title" data-str="HeaderSubtitleAppearance">Subtitle appearance</span>
-                            <span class="base-collapsible-icon">&#9660;</span>
+                    <div class="stolon-collapsible-section">
+                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionSubtitles">
+                            <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">subtitles</span></span>
+                            <span class="stolon-collapsible-title" data-str="HeaderSubtitleAppearance">Subtitle appearance</span>
+                            <span class="stolon-collapsible-icon"></span>
                         </button>
-                        <div id="sectionSubtitles" class="base-collapsible-content collapsed">
+                        <div id="sectionSubtitles" class="stolon-collapsible-content stolon-collapsed">
                             <div class="fieldDescription" data-str="HelpSubtitleAppearance">How burned-in subtitles look on every channel. Leave everything untouched to render each subtitle as it was authored, with its own bold, italic, and color tags.</div>
 
                             <div class="inputContainer">
@@ -141,12 +145,13 @@
                         </div>
                     </div>
 
-                    <div class="base-collapsible-section">
-                        <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionSessions">
-                            <span class="base-collapsible-title" data-str="HeaderSessions">Sessions</span>
-                            <span class="base-collapsible-icon">&#9660;</span>
+                    <div class="stolon-collapsible-section">
+                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionSessions">
+                            <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">groups</span></span>
+                            <span class="stolon-collapsible-title" data-str="HeaderSessions">Sessions</span>
+                            <span class="stolon-collapsible-icon"></span>
                         </button>
-                        <div id="sectionSessions" class="base-collapsible-content collapsed">
+                        <div id="sectionSessions" class="stolon-collapsible-content stolon-collapsed">
                             <div class="inputContainer">
                                 <label for="maxSessions" data-str="LabelMaxConcurrentStreams">Maximum concurrent streams</label>
                                 <input is="emby-input" type="number" id="maxSessions" min="0" step="1" autocomplete="off" />
@@ -173,39 +178,41 @@
                         <h1 class="sectionTitle" data-str="HeaderTroubleshooting">Troubleshooting</h1>
                     </div>
 
-                    <div class="base-collapsible-section">
-                        <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionStress">
-                            <span class="base-collapsible-title" data-str="HeaderStressTest">Stress test</span>
-                            <span class="base-collapsible-icon">&#9660;</span>
+                    <div class="stolon-collapsible-section">
+                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionStress">
+                            <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">speed</span></span>
+                            <span class="stolon-collapsible-title" data-str="HeaderStressTest">Stress test</span>
+                            <span class="stolon-collapsible-icon"></span>
                         </button>
-                        <div id="sectionStress" class="base-collapsible-content collapsed">
+                        <div id="sectionStress" class="stolon-collapsible-content stolon-collapsed">
                             <div class="fieldDescription" data-str="HelpStressTest">Finds how many streams this server can encode at once using the real channel pipeline. Each round encodes a minute of the test item with one more stream than the last, until a stream drops below 30 fps. That count is your maximum concurrent streams. It runs for a few minutes, loads the server heavily, and needs all channel streams stopped first.</div>
                             <div class="selectContainer">
                                 <label class="selectLabel" data-str="LabelTestItem">Test item</label>
                                 <div id="stressItemHost"></div>
                                 <div class="fieldDescription" data-str="HelpTestItem">Search for one movie or episode to test with. Something demanding like 4K or HDR gives the most honest number. This choice is not saved.</div>
                             </div>
-                            <div class="base-button-row">
-                                <button is="emby-button" type="button" id="stressRun" class="raised base-button primary"><span data-str="ButtonRunStressTest">Run stress test</span></button>
-                                <button is="emby-button" type="button" id="stressCancel" class="raised base-button destructive hidden"><span data-str="ButtonCancelTest">Cancel test</span></button>
+                            <div class="stolon-button-row">
+                                <button is="emby-button" type="button" id="stressRun" class="raised stolon-button stolon-primary"><span data-str="ButtonRunStressTest">Run stress test</span></button>
+                                <button is="emby-button" type="button" id="stressCancel" class="raised stolon-button stolon-destructive stolon-hidden"><span data-str="ButtonCancelTest">Cancel test</span></button>
                             </div>
-                            <span id="stressStatus" class="base-status-text"></span>
+                            <span id="stressStatus" class="stolon-status-text"></span>
                             <div id="stressRounds"></div>
                             <div id="stressSummary"></div>
                         </div>
                     </div>
 
-                    <div class="base-collapsible-section">
-                        <button type="button" class="base-collapsible-header collapsed" aria-expanded="false" data-target="sectionReset">
-                            <span class="base-collapsible-title" data-str="Reset">Reset</span>
-                            <span class="base-collapsible-icon">&#9660;</span>
+                    <div class="stolon-collapsible-section">
+                        <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionReset">
+                            <span class="stolon-collapsible-tile stolon-red" aria-hidden="true"><span class="material-icons">restart_alt</span></span>
+                            <span class="stolon-collapsible-title" data-str="Reset">Reset</span>
+                            <span class="stolon-collapsible-icon"></span>
                         </button>
-                        <div id="sectionReset" class="base-collapsible-content collapsed">
+                        <div id="sectionReset" class="stolon-collapsible-content stolon-collapsed">
                             <div class="fieldDescription" data-str="HelpResetSchedule">Rebuilds every channel schedule, the guide, and every channel's buffer cards from your current settings. Use it to clear a stale schedule, like after changing a channel's genres or filters.</div>
-                            <button is="emby-button" type="button" id="btnResetSchedule" class="raised base-button destructive fill">
+                            <button is="emby-button" type="button" id="btnResetSchedule" class="raised stolon-button stolon-destructive stolon-fill">
                                 <span data-str="ButtonResetSchedule">Reset schedule</span>
                             </button>
-                            <span id="resetStatus" class="base-status-text"></span>
+                            <span id="resetStatus" class="stolon-status-text"></span>
                         </div>
                     </div>
 
@@ -214,5 +221,5 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="configurationpage?name=livechannels_jpkribs_shared.css">
+    <link rel="stylesheet" href="configurationpage?name=livechannels_stolon.css">
 </div>
