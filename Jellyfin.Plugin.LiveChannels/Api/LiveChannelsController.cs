@@ -137,14 +137,13 @@ public class LiveChannelsController : ControllerBase
     /// Reports the hardware acceleration the channel encoder will use, as configured in Jellyfin's Playback
     /// settings. Used by the settings page to confirm whether streams are hardware-accelerated.
     /// </summary>
-    /// <returns>A small JSON object with the acceleration label, whether it is hardware, and the audio codec and bitrate.</returns>
+    /// <returns>A small JSON object with the acceleration label and whether it is hardware.</returns>
     [HttpGet("encoders")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public ActionResult Encoders()
     {
         var (label, hardware) = _encoders.DescribeAcceleration();
-        var (audio, audioKbps) = EncoderResolver.ResolveAudio(Plugin.Instance?.ReadConfiguration(c => c.AudioCodec) ?? default);
-        return new JsonResult(new { acceleration = hardware ? label : StolonTranslations.Get(label, Language), hardware, audioCodec = audio, audioBitrateKbps = audioKbps });
+        return new JsonResult(new { acceleration = hardware ? label : StolonTranslations.Get(label, Language), hardware });
     }
 
     /// <summary>

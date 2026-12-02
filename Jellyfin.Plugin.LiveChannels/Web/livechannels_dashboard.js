@@ -98,31 +98,46 @@ export function sessionsCard(t, sessions, config) {
     return Object.assign(card, { status: t.tr('StatusIdle'), statusColor: 'gray' });
 }
 
+// averageSpeed
+// Averages the encode speed of the sessions that have a reading.
+//
+// Inputs
+// sessions [object[]]: The encoding sessions.
+//
+// Output
+// [number]: The average speed, 0 when nothing encodes, or null when no session has a reading yet.
+export function averageSpeed(sessions) {
+    if (!sessions.length) return 0;
+    var speeds = sessions.map(function (s) { return s.Speed; }).filter(function (speed) { return typeof speed === 'number' && speed > 0; });
+    if (!speeds.length) return null;
+    return speeds.reduce(function (sum, speed) { return sum + speed; }, 0) / speeds.length;
+}
+
 // encodingCard
-// Sums up the encoding: the video codec and the accelerator, as one bar split into the video and audio bitrates.
+// Sums up the encoding: the average encode speed across the running sessions, as a line of its recent readings.
 //
 // Inputs
 // t [object]: The translations handle.
 // config [object]: The plugin's configuration, or null when it could not be read.
 // encoders [object]: The server's encoder report, or null when it could not be read.
+// sessions [object[]]: The encoding sessions, or null when they could not be read.
+// history [number[]]: The recent average speeds, oldest first.
 //
 // Output
 // [object]: The status card's options.
-export function encodingCard(t, config, encoders) {
+export function encodingCard(t, config, encoders, sessions, history) {
     var card = { icon: 'tune', title: t.tr('HeaderEncoding'), tool: 'settings' };
-    if (!config || !encoders) return failedCard(t, card);
-    var hardware = !!encoders.hardware;
-    return Object.assign(card, {
-        value: String(config.VideoCodec || 'H264').toUpperCase(),
-        valueLabel: hardware ? encoders.acceleration : '',
-        status: hardware ? t.tr('StatusHardware') : t.tr('StatusSoftware'),
-        statusColor: hardware ? 'green' : 'gray',
-        legend: true,
-        segments: [
-            { label: t.tr('LabelVideoKbps'), value: config.TranscodeVideoBitrateKbps || 4000, color: 'blue' },
-            { label: t.tr('LabelAudioKbps'), value: encoders.audioBitrateKbps || 0, color: 'teal' }
-        ]
-    });
+    if (!config || !sessions) return failedCard(t, card);
+    var codec = String(config.VideoCodec || 'H264').toUpperCase();
+    card.valueLabel = encoders && encoders.hardware ? codec + ', ' + encoders.acceleration : codec;
+    card.sparkline = history;
+    var speed = averageSpeed(sessions);
+    if (!sessions.length) return Object.assign(card, { value: '—', status: t.tr('StatusIdle'), statusColor: 'gray', sparklineColor: 'gray' });
+    if (speed === null) return Object.assign(card, { value: '—', status: t.tr('StatusWaiting'), statusColor: 'gray', sparklineColor: 'gray' });
+    card.value = t.format('ValueSpeed', speed.toFixed(2));
+    if (speed >= 1.0) return Object.assign(card, { status: t.tr('StatusKeepingUp'), statusColor: 'green', sparklineColor: 'green' });
+    if (speed >= 0.95) return Object.assign(card, { status: t.tr('StatusSlightlyBehind'), statusColor: 'orange', sparklineColor: 'orange' });
+    return Object.assign(card, { status: t.tr('StatusFallingBehind'), statusColor: 'red', sparklineColor: 'red' });
 }
 
 export default function (view) {
@@ -131,6 +146,8 @@ export default function (view) {
     // The page's strings, empty until load reads them, so the markup keeps its English until then.
     var t = createTranslations({});
     var grid = null;
+    // The average encode speed at each read, oldest first, for the Encoding card's line. Five minutes of readings.
+    var speeds = [];
 
     var page = createConfigPage(view, {
         pluginId: PLUGIN_ID,
@@ -165,11 +182,19 @@ export default function (view) {
             quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/encoders', { language: t.language })))
         ]).then(function (results) {
             var config = results[0];
+            var sessions = results[1];
+            var speed = sessions ? averageSpeed(sessions) : null;
+            if (speed !== null) {
+                // The first reading is drawn twice, so the line shows from the first read.
+                if (!speeds.length) speeds.push(speed);
+                speeds.push(speed);
+                if (speeds.length > 30) speeds.shift();
+            }
             var cards = [
                 channelsCard(t, config),
                 popularCard(t, config, results[2]),
-                sessionsCard(t, results[1], config),
-                encodingCard(t, config, results[3])
+                sessionsCard(t, sessions, config),
+                encodingCard(t, config, results[3], sessions, speeds.slice())
             ].map(function (card) {
                 var key = card.tool;
                 card.onClick = function () { openTool(view, key); };

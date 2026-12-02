@@ -190,7 +190,7 @@ function route(o) {
     if (m) { var s = SESSION_LOGOS[m[1]]; return dataBlob(generatedLogo(s[1], s[0], s[2])).then(function (b) { return new Response(b); }); }
     if (/livechannels\/sessions\/[^/]+\/log/.test(url)) return Promise.resolve(new Response(LOG));
     if (/livechannels\/sessions/.test(url) && type === 'GET') return json(SESSIONS);
-    if (/livechannels\/encoders/.test(url)) return json({ acceleration: 'QSV (Intel Quick Sync)', hardware: true, audioCodec: 'aac', audioBitrateKbps: 192 });
+    if (/livechannels\/encoders/.test(url)) return json({ acceleration: 'QSV (Intel Quick Sync)', hardware: true });
     if (/livechannels\/popular/.test(url)) return json({ movies: 25, episodes: 142 });
     if (/livechannels\/stresstest/.test(url)) return json(window.__stress);
     if (/Library\/VirtualFolders/.test(url)) return json(LIBRARIES);

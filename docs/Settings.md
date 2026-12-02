@@ -15,7 +15,7 @@ The Dashboard with five channels, every stream in use, and hardware encoding.
 | **Channels** | The number of channels, and a bar split into **Enabled** and **Disabled**. The pill reads **On** while any channel is enabled, and **Off** otherwise. | **Channels** |
 | **Popular Channel** | The number of titles in the Popular Channel's loop, and a bar split into **Movies** and **Episodes**. The pill reads **On** or **Off**. | **Popular** |
 | **Sessions** | The channels encoding against [Maximum concurrent streams](#session-limits), and a bar split into **In use** and **Free**. The pill reads **Idle**, **Running**, or **Falling behind** when a session encodes under 0.95x. | **Sessions** |
-| **Encoding** | The video codec, the hardware accelerator, and a bar split into **Video kbps** and **Audio kbps**. The pill reads **Hardware** or **Software**. | **Settings** |
+| **Encoding** | The average encode speed across the running sessions, beside the video codec and the hardware accelerator, and a line of the speed since the Dashboard opened, up to the last five minutes. The pill reads **Keeping up**, **Slightly behind**, **Falling behind**, **Waiting**, or **Idle**. | **Settings** |
 
 ---
 
