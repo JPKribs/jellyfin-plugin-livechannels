@@ -14,7 +14,7 @@ import { PLUGIN_ID, TRANSLATIONS_URL } from './configurationpage?name=livechanne
 // Output
 // [object]: The status card's options.
 function failedCard(t, card) {
-    return Object.assign(card, { value: '—', status: t.tr('HeaderError'), statusColor: 'red', detail: t.tr('DashboardLoadFailed'), segments: [] });
+    return Object.assign(card, { value: '—', status: t.tr('HeaderError'), statusColor: 'red', segments: [] });
 }
 
 // channelsCard
@@ -35,7 +35,6 @@ export function channelsCard(t, config) {
         value: channels.length,
         status: enabled.length ? t.tr('StatusOn') : t.tr('StatusOff'),
         statusColor: enabled.length ? 'green' : 'gray',
-        detail: enabled.length ? enabled.map(function (ch) { return ch.Name; }).filter(Boolean).join(', ') : t.tr('DashboardNoChannels'),
         legend: true,
         segments: [
             { label: t.tr('Enabled'), value: enabled.length, color: 'green' },
@@ -62,7 +61,6 @@ export function popularCard(t, config) {
         value: t.format('ValueChannelNumber', popular.Number || 0),
         status: on ? t.tr('StatusOn') : t.tr('StatusOff'),
         statusColor: on ? 'green' : 'gray',
-        detail: popular.Name || '',
         dots: [{ color: on ? 'green' : 'gray', label: on ? t.tr('Enabled') : t.tr('Disabled') }]
     });
 }
@@ -89,10 +87,9 @@ export function sessionsCard(t, sessions, config) {
         { label: t.tr('LabelInUse'), value: sessions.length, color: behind ? 'red' : 'blue' },
         { label: t.tr('LabelFree'), value: Math.max(0, max - sessions.length), color: 'gray' }
     ];
-    var names = sessions.map(function (s) { return s.Name; }).filter(Boolean).join(', ');
-    if (behind) return Object.assign(card, { status: t.tr('StatusFallingBehind'), statusColor: 'red', detail: names });
-    if (sessions.length) return Object.assign(card, { status: t.tr('StatusRunning'), statusColor: 'blue', detail: names });
-    return Object.assign(card, { status: t.tr('StatusIdle'), statusColor: 'gray', detail: t.tr('DashboardNoSessions') });
+    if (behind) return Object.assign(card, { status: t.tr('StatusFallingBehind'), statusColor: 'red' });
+    if (sessions.length) return Object.assign(card, { status: t.tr('StatusRunning'), statusColor: 'blue' });
+    return Object.assign(card, { status: t.tr('StatusIdle'), statusColor: 'gray' });
 }
 
 // encodingCard
@@ -101,11 +98,10 @@ export function sessionsCard(t, sessions, config) {
 // Inputs
 // t [object]: The translations handle.
 // config [object]: The plugin's configuration, or null when it could not be read.
-// encoders [object]: The server's encoder report, or null when it could not be read.
 //
 // Output
 // [object]: The status card's options.
-export function encodingCard(t, config, encoders) {
+export function encodingCard(t, config) {
     var card = { icon: 'tune', title: t.tr('HeaderEncoding'), tool: 'settings' };
     if (!config) return failedCard(t, card);
     var hardware = !config.DisableHardwareAcceleration;
@@ -114,7 +110,6 @@ export function encodingCard(t, config, encoders) {
         valueLabel: t.format('ValueKbps', config.TranscodeVideoBitrateKbps || 4000),
         status: hardware ? t.tr('StatusHardware') : t.tr('StatusSoftware'),
         statusColor: hardware ? 'green' : 'gray',
-        detail: (encoders && encoders.acceleration) || t.tr('Unknown'),
         dots: [
             { color: hardware ? 'green' : 'gray', label: t.tr('TitleHardwareAcceleration') },
             { color: config.CopyMatchingVideo ? 'green' : 'gray', label: t.tr('LabelCopyMatchingVideo') }
@@ -157,15 +152,14 @@ export default function (view) {
     function render() {
         return Promise.all([
             quiet(Shared.getConfig()),
-            quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/sessions'))),
-            quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/encoders', { language: t.language })))
+            quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/sessions')))
         ]).then(function (results) {
             var config = results[0];
             var cards = [
                 channelsCard(t, config),
                 popularCard(t, config),
                 sessionsCard(t, results[1], config),
-                encodingCard(t, config, results[2])
+                encodingCard(t, config)
             ].map(function (card) {
                 var key = card.tool;
                 card.onClick = function () { openTool(view, key); };

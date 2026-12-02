@@ -12,10 +12,10 @@ The Dashboard with five channels, every stream in use, and hardware encoding.
 
 | Card | What it shows | Opens |
 | --- | --- | --- |
-| **Channels** | The number of channels, a bar split into **Enabled** and **Disabled**, and the names of the enabled channels. The pill reads **On** while any channel is enabled, and **Off** otherwise. | **Channels** |
-| **Popular Channel** | The Popular Channel's number and name. The pill reads **On** or **Off**. | **Popular** |
-| **Sessions** | The channels encoding against [Maximum concurrent streams](#session-limits), a bar split into **In use** and **Free**, and the names of those channels. The pill reads **Idle**, **Running**, or **Falling behind** when a session encodes under 0.95x. | **Sessions** |
-| **Encoding** | The video codec, the video bitrate, and the hardware accelerator. The pill reads **Hardware** or **Software**, and the dots show whether **Hardware acceleration** and **Copy matching video** are on. | **Settings** |
+| **Channels** | The number of channels, and a bar split into **Enabled** and **Disabled**. The pill reads **On** while any channel is enabled, and **Off** otherwise. | **Channels** |
+| **Popular Channel** | The Popular Channel's number. The pill reads **On** or **Off**. | **Popular** |
+| **Sessions** | The channels encoding against [Maximum concurrent streams](#session-limits), and a bar split into **In use** and **Free**. The pill reads **Idle**, **Running**, or **Falling behind** when a session encodes under 0.95x. | **Sessions** |
+| **Encoding** | The video codec and the video bitrate. The pill reads **Hardware** or **Software**, and the dots show whether **Hardware acceleration** and **Copy matching video** are on. | **Settings** |
 
 ---
 

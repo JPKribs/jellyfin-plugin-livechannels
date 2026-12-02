@@ -264,7 +264,7 @@ Every tool's page uses Jellyfin's page shell. The tool app takes the page's view
 * The cards come from `createStatusCardGrid`, one card for each thing the Dashboard sums up.
 * Every card has a pill and a chart, never an icon and a number alone. The pill is `status` with `statusColor`, and the chart is `segments` for a bar or `dots` for states.
 * The pill's color follows [Meaning](#meaning).
-* A card's `detail` is one line, such as the names of the channels it counts.
+* A card has no `detail` line. The pill, the number, and the chart say it all.
 * A card whose read failed says so on that card, and the other cards still draw.
 * The Dashboard only reads. It reads again every 10 seconds through the page's poller.
 
@@ -495,7 +495,6 @@ Every control on the pages is a Stolon component, with nothing built around one.
 * The generated logo is the Image Picker's `fallback`, swapped with `setFallback`.
 * A save rejects with an Error, and the Save Bar shows its message.
 * A button that belongs to a Banner is one of its `actions`.
-* A Status Card that opens a tool is a button, whose title and detail grow as wide as their text. The Dashboard's page holds both to the card's width, so a long line ends in an ellipsis. Stolon lacks this on the card itself.
 
 ## Checklist
 
