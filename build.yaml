@@ -14,12 +14,14 @@ artifacts:
 - "Jellyfin.Plugin.LiveChannels.dll"
 changelog:
   added:
-  - A Dashboard with a card for the channels, the Popular channel, the sessions, and the encoding
+  - A Dashboard with a card for the channels, the titles in the Popular Channel, the sessions, and the live encode speed
   changed:
   - The pages are tools in a sidebar, Dashboard, Channels, Popular, Sessions, Settings, and Troubleshooting, in place of tabs
   - Stress test and Reset are in Troubleshooting, and Apply saves the recommended stream count
+  - The Popular Channel turns on and off with a large checkbox at the top of Popular
   - Every page takes Stolon's look, with an icon tile on each section header
   - A session's ffmpeg log opens in a sidecar at the side of the page
   developer:
   - Uses Siphonophore.Stolon 12.4.33 in place of JPKribs.Jellyfin.Base, restored from GitHub Packages through nuget.config
   - The Build, Test, and CodeQL workflows run their own jobs, which pass the token the Stolon restore needs
+  - GET livechannels/popular counts the movies and episodes in the Popular Channel's loop
