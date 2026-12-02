@@ -168,7 +168,7 @@ The Popular tool with its Channel section open.
 
 | Setting | Notes | Default |
 | --- | --- | --- |
-| **Enabled** | The button at the top turns channel 0 on or off, and reads **Disabled** while it is off. | on |
+| **Enable the Popular Channel** | The large checkbox at the top turns channel 0 on or off. | on |
 | **Name** | The display name. | Popular |
 | **Icon** | A Material Symbols name for the generated logo (this channel always uses the Symbol style). | diversity_1 |
 | **Show channel name on the generated logo** | As in **Channels**. | on |

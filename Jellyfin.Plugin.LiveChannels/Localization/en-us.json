@@ -167,6 +167,7 @@
     "LabelCopyMatchingVideo": "Copy matching video",
     "LabelDefaultLanguage": "Default language",
     "LabelDisableHardwareAcceleration": "Disable hardware acceleration",
+    "LabelEnablePopular": "Enable the Popular Channel",
     "LabelEpisodeOrder": "Episode order",
     "LabelEpisodesPerBlock": "Episodes per block",
     "LabelExcludeGenres": "Exclude genres",

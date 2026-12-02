@@ -1,4 +1,4 @@
-import { createConfigPage, createSaveBar, createTranslations, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
+import { createCheckbox, createConfigPage, createSaveBar, createTranslations, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
 import { TRANSLATIONS_URL, createBlockEditors, loadRatings, migrateRatingBlocks, readError, saveBarText, withText } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {
@@ -20,8 +20,7 @@ export default function (view) {
 
     function el(id) { return view.querySelector('#' + id); }
 
-    // Whether the Popular channel is on, as the button shows it.
-    var enabled = true;
+    var enableBox = null;      // the large checkbox that turns the channel on and off
 
     // markDirty
     // Shows the Save Bar's unsaved line.
@@ -39,25 +38,16 @@ export default function (view) {
         if (blockEditors) return;
         saveBar = createSaveBar(withText({ fill: true, onSave: savePopular }, saveBarText(t)));
         el('popularSaveBar').appendChild(saveBar.element);
+        enableBox = createCheckbox({ size: 'large', label: t.tr('LabelEnablePopular'), description: t.tr('HelpEnablePopular'), checked: true, onChange: markDirty });
+        el('popularEnableTile').appendChild(enableBox.element);
         blockEditors = createBlockEditors({ ratings: ratings, t: t, onChange: markDirty });
         el('popularRatingBlocks').appendChild(blockEditors.ratingElement);
         el('popularPlaceholderBlocks').appendChild(blockEditors.placeholderElement);
     }
 
-    // setEnabled
-    // Turns the channel on or off on the page, and shows it on the button.
-    function setEnabled(on) {
-        enabled = on;
-        var btn = el('btnPopularEnable');
-        btn.classList.toggle('stolon-primary', on);
-        btn.classList.toggle('stolon-secondary', !on);
-        el('popularEnableLabel').textContent = on ? t.tr('Enabled') : t.tr('Disabled');
-        btn.querySelector('.material-icons').textContent = on ? 'visibility' : 'visibility_off';
-    }
-
     function loadPopular(config) {
         var pc = config.PopularChannel || {};
-        setEnabled(pc.Enabled !== false);
+        enableBox.setValue(pc.Enabled !== false);
         el('popularName').value = pc.Name || t.tr('TabPopular');
         el('popularIcon').value = pc.LogoSymbol || '';
         el('popularShowName').checked = pc.LogoShowName !== false;
@@ -99,7 +89,7 @@ export default function (view) {
         // Read the latest config so settings in the other tools are preserved, then update just the popular channel.
         return Shared.getConfig().then(function (fresh) {
             var pc = fresh.PopularChannel || {};
-            pc.Enabled = enabled;
+            pc.Enabled = enableBox.getValue();
             pc.Name = (el('popularName').value || '').trim() || t.tr('TabPopular');
             // The number and content are fixed; the logo always uses the symbol on this channel.
             pc.Number = 0;
@@ -135,7 +125,6 @@ export default function (view) {
 
     function bind() {
         // Any edit shows the Save Bar's unsaved line.
-        el('btnPopularEnable').addEventListener('click', function () { setEnabled(!enabled); markDirty(); });
         el('LiveChannelsPopularForm').addEventListener('input', markDirty);
         el('LiveChannelsPopularForm').addEventListener('change', markDirty);
     }
