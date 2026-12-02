@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Jellyfin.Plugin.LiveChannels.Models;
 
 /// <summary>
-/// A snapshot of the encoder stress test for the settings page.
+/// A snapshot of the encoder stress test for the Troubleshooting tool.
 /// </summary>
 /// <param name="Running">Whether a test is currently running.</param>
 /// <param name="CurrentStreams">The round in progress (how many concurrent streams), or zero when idle.</param>

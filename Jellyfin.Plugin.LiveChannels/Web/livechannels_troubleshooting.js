@@ -68,7 +68,7 @@ export default function (view) {
             };
         });
         if (s.Running && s.CurrentStreams > 0) {
-            items.push({ label: streamCount(s.CurrentStreams), value: { text: t.tr('MessageTesting'), badge: { label: t.tr('StatusRunning'), color: 'blue' } } });
+            items.push({ label: streamCount(s.CurrentStreams), value: { text: t.tr('MessageTesting'), badge: { label: t.tr('StatusRunning'), color: 'purple' } } });
         }
         stressRounds.setItems(items);
         Shared.setVisible(stressRounds.element, items.length > 0);

@@ -73,6 +73,7 @@
     <JellyfinString Include="News" />
     <JellyfinString Include="None" />
     <JellyfinString Include="OptionRandom" />
+    <JellyfinString Include="Off" />
     <JellyfinString Include="OptionSpecialEpisode" />
     <JellyfinString Include="People" />
     <JellyfinString Include="Refresh" />
@@ -93,6 +94,7 @@
   <ItemGroup>
     <!-- Local strings whose English matches a Jellyfin string with another meaning, here a scheduled task category -->
     <JellyfinTextMatch Include="LabelLibrary" />
+    <JellyfinTextMatch Include="StatusIdle" />
   </ItemGroup>
 
   <ItemGroup>

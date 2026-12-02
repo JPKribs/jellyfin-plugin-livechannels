@@ -136,7 +136,7 @@ export default function (view) {
         });
     }
 
-    // The ffmpeg log dialog. Selecting a session shows every command it ran with each process's exit summary and stderr
+    // The ffmpeg log sidecar. Selecting a session shows every command it ran with each process's exit summary and stderr
     // tail. The Log Viewer copies the whole log, and Kill stops the stream from here.
 
     var _logSessionId = null;

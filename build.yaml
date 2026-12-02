@@ -23,5 +23,5 @@ changelog:
   - A session's ffmpeg log opens in a sidecar at the side of the page
   developer:
   - Uses Siphonophore.Stolon 12.4.33 in place of JPKribs.Jellyfin.Base, restored from GitHub Packages through nuget.config
-  - The Build, Test, and CodeQL workflows run their own jobs, which pass the token the Stolon restore needs
+  - The Build and CodeQL workflows run their own jobs, and every workflow that restores passes the token the Stolon restore needs
   - GET livechannels/popular counts the movies and episodes in the Popular Channel's loop

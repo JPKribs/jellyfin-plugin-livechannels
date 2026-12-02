@@ -81,7 +81,7 @@ public sealed class StressTestService : IDisposable
         _logger = logger;
     }
 
-    /// <summary>Gets a snapshot of the test for the settings page.</summary>
+    /// <summary>Gets a snapshot of the test for the Troubleshooting tool.</summary>
     /// <returns>The current status.</returns>
     public StressStatus GetStatus()
     {
@@ -258,7 +258,7 @@ public sealed class StressTestService : IDisposable
         }
         catch (OperationCanceledException)
         {
-            // Cancelled from the settings page; keep the rounds finished so far.
+            // Cancelled from the Troubleshooting tool; keep the rounds finished so far.
         }
         catch (Exception ex)
         {

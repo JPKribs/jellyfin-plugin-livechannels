@@ -7,9 +7,9 @@ namespace Jellyfin.Plugin.LiveChannels.Services;
 
 /// <summary>
 /// Live, mutable statistics for one active channel stream. The producer writes to it as ffmpeg reports
-/// progress and the configuration page's Sessions tab reads it, so the value is exchanged atomically
+/// progress and the configuration page's Sessions tool reads it, so the value is exchanged atomically
 /// because the two run on different threads. Also carries the session's ffmpeg diagnostic log: every process
-/// the session spawns appends its command line and exit summary, giving the Sessions tab a reviewable history.
+/// the session spawns appends its command line and exit summary, giving the Sessions tool a reviewable history.
 /// </summary>
 public sealed class SessionStats
 {

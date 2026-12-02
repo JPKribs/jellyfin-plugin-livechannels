@@ -25,7 +25,7 @@ const shots = [
   { file: 'Subtitle Appearance', page: 'livechannels_settings', ...section('sectionSubtitles') },
   { file: 'Session Limits', page: 'livechannels_settings', ...section('sectionSessions') },
   { file: 'Troubleshooting', tool: 'troubleshooting', chrome: true, w: 1280, h: 820 },
-  { file: 'Stress Test', page: 'livechannels_troubleshooting', stress: true, pick: 'Midnight', top: '.stolon-subsection-title', bottom: '#stressSummary' },
+  { file: 'Stress Test', page: 'livechannels_troubleshooting', stress: true, pick: 'Midnight', top: '.stolon-collapsible-header', bottom: '#stressSummary' },
   { file: 'Live TV Channels', url: 'livetv.html', w: 960, h: 360 }
 ];
 const only = process.argv.slice(2);

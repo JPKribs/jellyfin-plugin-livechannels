@@ -3,7 +3,7 @@ using System;
 namespace Jellyfin.Plugin.LiveChannels.Services;
 
 /// <summary>
-/// A snapshot of one active channel stream for the configuration page's Sessions tab.
+/// A snapshot of one active channel stream for the configuration page's Sessions tool.
 /// </summary>
 /// <param name="Id">The live stream id, used to close the session.</param>
 /// <param name="Number">The channel number.</param>

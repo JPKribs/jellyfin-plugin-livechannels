@@ -141,7 +141,7 @@ public static class StreamArguments
         // +genpts fills in any missing presentation timestamps so each item starts from a clean, monotonic
         // timeline before the offset is applied.
         // -progress writes machine-readable key=value progress (including speed=) to stderr even at loglevel
-        // error, so the Sessions tab can report the live encode speed without the noisy human stats line.
+        // error, so the Sessions tool can report the live encode speed without the noisy human stats line.
         var args = new List<string> { "-hide_banner", "-loglevel", "error", "-progress", "pipe:2", "-fflags", "+genpts" };
 
         // Hardware device initialisation goes before the input. The GPU-resident Intel pipeline binds Jellyfin's
@@ -408,7 +408,7 @@ public static class StreamArguments
         ArgumentNullException.ThrowIfNull(audioEncoder);
 
         // -progress writes machine-readable key=value progress (including speed=) to stderr even at loglevel
-        // error, so the Sessions tab can report the live encode speed without the noisy human stats line.
+        // error, so the Sessions tool can report the live encode speed without the noisy human stats line.
         var args = new List<string> { "-hide_banner", "-loglevel", "error", "-progress", "pipe:2", "-fflags", "+genpts" };
 
         // Hardware encode device init (VAAPI/QSV) applies.

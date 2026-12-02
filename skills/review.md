@@ -56,7 +56,7 @@ The check to run on your own changes before you call them done. People and AI as
 * [ ] No commented out code, TODO, or debug output.
 * [ ] The [security](code.md#security) rules hold.
 * [ ] `dotnet build` shows no warnings.
-* [ ] `git grep -n "jpk-"` finds nothing but the `livechannels_stolon` file names.
+* [ ] `git grep -n "jpk-"` finds nothing but this line.
 * [ ] Every activity entry and server log line passes the [logging checklist](logging.md#checklist).
 
 ## Tests

@@ -39,7 +39,7 @@ public class LiveChannelsController : ControllerBase
     /// </summary>
     /// <param name="encoders">The encoder resolver, used to report the active hardware acceleration.</param>
     /// <param name="tv">The Live TV service, which owns the active channel streams.</param>
-    /// <param name="stress">The encoder stress test the settings page can run.</param>
+    /// <param name="stress">The encoder stress test the Troubleshooting tool can run.</param>
     /// <param name="taskManager">The scheduled task manager, which Reset schedule starts the guide and card tasks through.</param>
     /// <param name="paths">The application paths, which locate the schedule cache Reset schedule clears.</param>
     /// <param name="channels">The channel service, which counts the Popular channel's titles for the Dashboard.</param>
@@ -135,7 +135,7 @@ public class LiveChannelsController : ControllerBase
 
     /// <summary>
     /// Reports the hardware acceleration the channel encoder will use, as configured in Jellyfin's Playback
-    /// settings. Used by the settings page to confirm whether streams are hardware-accelerated.
+    /// settings. Used by the Troubleshooting tool to confirm whether streams are hardware-accelerated.
     /// </summary>
     /// <returns>A small JSON object with the acceleration label and whether it is hardware.</returns>
     [HttpGet("encoders")]
@@ -159,7 +159,7 @@ public class LiveChannelsController : ControllerBase
     }
 
     /// <summary>
-    /// Lists every channel stream currently encoding, for the Sessions tab.
+    /// Lists every channel stream currently encoding, for the Sessions tool.
     /// </summary>
     /// <returns>The active sessions, ordered by channel number.</returns>
     [HttpGet("sessions")]
@@ -167,7 +167,7 @@ public class LiveChannelsController : ControllerBase
     public ActionResult Sessions() => new JsonResult(_tv.GetActiveSessions());
 
     /// <summary>
-    /// Returns the channel logo for an active session, so the Sessions tab can show it.
+    /// Returns the channel logo for an active session, so the Sessions tool can show it.
     /// </summary>
     /// <param name="id">The live stream id.</param>
     /// <returns>The logo image, or 404 when the session or its logo is gone.</returns>
@@ -195,7 +195,7 @@ public class LiveChannelsController : ControllerBase
 
     /// <summary>
     /// Returns a session's ffmpeg diagnostic log (every command the session spawned plus each process's exit
-    /// summary and stderr tail), for the Sessions tab's log viewer. The log lives inside the session directory
+    /// summary and stderr tail), for the Sessions tool's log viewer. The log lives inside the session directory
     /// and is deleted with it, so nothing accumulates.
     /// </summary>
     /// <param name="id">The live stream id.</param>
@@ -220,7 +220,7 @@ public class LiveChannelsController : ControllerBase
     }
 
     /// <summary>
-    /// Closes an active channel stream, stopping its encoder. Used by the Sessions tab's kill button.
+    /// Closes an active channel stream, stopping its encoder. Used by the Sessions tool's kill button.
     /// </summary>
     /// <param name="id">The live stream id to close.</param>
     /// <returns>No content once the stream has been asked to stop.</returns>

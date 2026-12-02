@@ -1,5 +1,5 @@
 // livechannels_dashboard.js
-// Drives the Dashboard tool: one status card each for the channels, the Popular channel's titles, the sessions, and the encoding. Each card charts what it counts and opens the tool it sums up. The page only reads, and reads again every 10 seconds.
+// Drives the Dashboard tool: one status card each for the channels, the Popular Channel's titles, the sessions, and the encoding. Each card charts what it counts and opens the tool it sums up. The page only reads, and reads again every 10 seconds.
 
 import { createConfigPage, createStatusCardGrid, createTranslations, loadTranslations, openTool } from './configurationpage?name=livechannels_stolon.js';
 import { PLUGIN_ID, TRANSLATIONS_URL } from './configurationpage?name=livechannels_placeholder.js';
@@ -14,7 +14,7 @@ import { PLUGIN_ID, TRANSLATIONS_URL } from './configurationpage?name=livechanne
 // Output
 // [object]: The status card's options.
 function failedCard(t, card) {
-    return Object.assign(card, { value: '—', status: t.tr('HeaderError'), statusColor: 'red', segments: [] });
+    return Object.assign(card, { value: '-', status: t.tr('HeaderError'), statusColor: 'red', segments: [] });
 }
 
 // channelsCard
@@ -33,7 +33,7 @@ export function channelsCard(t, config) {
     var enabled = channels.filter(function (ch) { return ch.Enabled !== false; });
     return Object.assign(card, {
         value: channels.length,
-        status: enabled.length ? t.tr('StatusOn') : t.tr('StatusOff'),
+        status: enabled.length ? t.tr('StatusOn') : t.tr('Off'),
         statusColor: enabled.length ? 'green' : 'gray',
         legend: true,
         segments: [
@@ -44,7 +44,7 @@ export function channelsCard(t, config) {
 }
 
 // popularCard
-// Sums up the Popular channel: how many titles its loop holds, as one bar split into movies and episodes.
+// Sums up the Popular Channel: how many titles its loop holds, as one bar split into movies and episodes.
 //
 // Inputs
 // t [object]: The translations handle.
@@ -61,7 +61,7 @@ export function popularCard(t, config, counts) {
     var episodes = counts.episodes || 0;
     return Object.assign(card, {
         value: movies + episodes,
-        status: on ? t.tr('StatusOn') : t.tr('StatusOff'),
+        status: on ? t.tr('StatusOn') : t.tr('Off'),
         statusColor: on ? 'green' : 'gray',
         legend: true,
         segments: [
@@ -90,11 +90,11 @@ export function sessionsCard(t, sessions, config) {
     if (max) card.valueLabel = t.format('DashboardOfTotal', max);
     card.legend = true;
     card.segments = [
-        { label: t.tr('LabelInUse'), value: sessions.length, color: behind ? 'red' : 'blue' },
+        { label: t.tr('LabelInUse'), value: sessions.length, color: behind ? 'red' : 'purple' },
         { label: t.tr('LabelFree'), value: Math.max(0, max - sessions.length), color: 'gray' }
     ];
     if (behind) return Object.assign(card, { status: t.tr('StatusFallingBehind'), statusColor: 'red' });
-    if (sessions.length) return Object.assign(card, { status: t.tr('StatusRunning'), statusColor: 'blue' });
+    if (sessions.length) return Object.assign(card, { status: t.tr('StatusRunning'), statusColor: 'purple' });
     return Object.assign(card, { status: t.tr('StatusIdle'), statusColor: 'gray' });
 }
 
@@ -132,8 +132,8 @@ export function encodingCard(t, config, encoders, sessions, history) {
     card.valueLabel = encoders && encoders.hardware ? codec + ', ' + encoders.acceleration : codec;
     card.sparkline = history;
     var speed = averageSpeed(sessions);
-    if (!sessions.length) return Object.assign(card, { value: '—', status: t.tr('StatusIdle'), statusColor: 'gray', sparklineColor: 'gray' });
-    if (speed === null) return Object.assign(card, { value: '—', status: t.tr('StatusWaiting'), statusColor: 'gray', sparklineColor: 'gray' });
+    if (!sessions.length) return Object.assign(card, { value: '-', status: t.tr('StatusIdle'), statusColor: 'gray', sparklineColor: 'gray' });
+    if (speed === null) return Object.assign(card, { value: '-', status: t.tr('StatusWaiting'), statusColor: 'gray', sparklineColor: 'gray' });
     card.value = t.format('ValueSpeed', speed.toFixed(2));
     if (speed >= 1.0) return Object.assign(card, { status: t.tr('StatusKeepingUp'), statusColor: 'green', sparklineColor: 'green' });
     if (speed >= 0.95) return Object.assign(card, { status: t.tr('StatusSlightlyBehind'), statusColor: 'orange', sparklineColor: 'orange' });
@@ -148,6 +148,8 @@ export default function (view) {
     var grid = null;
     // The average encode speed at each read, oldest first, for the Encoding card's line. Five minutes of readings.
     var speeds = [];
+    // The reads made once per visit: the Popular Channel's titles, then the encoder report.
+    var slow = [];
 
     var page = createConfigPage(view, {
         pluginId: PLUGIN_ID,
@@ -160,6 +162,11 @@ export default function (view) {
                     view.querySelector('#dashboardCards').appendChild(grid.element);
                 }
                 // A fresh poller per show: the page stops it on viewhide.
+                // The Popular Channel's titles and the encoder change with a guide refresh or a setting, so one read per visit is enough.
+                slow = [
+                    quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/popular'))),
+                    quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/encoders', { language: t.language })))
+                ];
                 page.createPoller(render, 10000).start();
             });
         }
@@ -178,8 +185,8 @@ export default function (view) {
         return Promise.all([
             quiet(Shared.getConfig()),
             quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/sessions'))),
-            quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/popular'))),
-            quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/encoders', { language: t.language })))
+            slow[0],
+            slow[1]
         ]).then(function (results) {
             var config = results[0];
             var sessions = results[1];

@@ -557,7 +557,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         }
 
         // Resolve the channel logo (uploaded or generated, cached on disk, usually already written at guide time)
-        // so the Sessions tab and the session's Up Next cards can use it without re-resolving. In the background:
+        // so the Sessions tool and the session's Up Next cards can use it without re-resolving. In the background:
         // the logo's first-ever generation is an ffmpeg run, and the viewer must not wait on it (nor on a hung one)
         // before the playlist is handed over. Not tied to the request token: a client cancelling the tune must not
         // leave the session with no logo for its whole life. Tune-in cards are not rendered here; the "Generate
@@ -657,7 +657,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
     }
 
     /// <summary>
-    /// Stops a session immediately, bypassing the linger grace. The Sessions tab's kill button is an explicit
+    /// Stops a session immediately, bypassing the linger grace. The Sessions tool's kill button is an explicit
     /// administrator action ("free this encoder NOW"), so unlike a client close it tears the session down even if
     /// viewers are still attached.
     /// </summary>
@@ -727,7 +727,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         => startedAt is null || current == startedAt;
 
     /// <summary>
-    /// Snapshots every active channel stream for the configuration page's Sessions tab: its id, channel number
+    /// Snapshots every active channel stream for the configuration page's Sessions tool: its id, channel number
     /// and name, when it started (the page derives run time from this), and the latest encode speed. One row per
     /// session (encoder), not per viewer.
     /// </summary>
@@ -2045,7 +2045,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
             Stats = stats;
         }
 
-        // Stable display id (the live stream id the session was created under), used by the Sessions tab and the
+        // Stable display id (the live stream id the session was created under), used by the Sessions tool and the
         // kill/log lookups. It never changes for the session's life, even after that first consumer closes.
         public string Id { get; }
 

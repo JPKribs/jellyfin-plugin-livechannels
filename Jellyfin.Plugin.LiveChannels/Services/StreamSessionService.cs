@@ -1870,7 +1870,7 @@ public class StreamSessionService
         // failure on a specific source (the downstream transcoder error only ever says the temp file was empty).
         _logger.LogDebug("Live Channels: producer ffmpeg [{Label}]: {Ffmpeg} {Args}", label, ffmpeg, string.Join(' ', args));
 
-        // And into the session's reviewable ffmpeg log for the Sessions tab.
+        // And into the session's reviewable ffmpeg log for the Sessions tool.
         stats?.AppendLog(label + "\n$ ffmpeg " + string.Join(' ', args));
 
         var process = new Process { StartInfo = startInfo };

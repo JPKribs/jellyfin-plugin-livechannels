@@ -57,6 +57,18 @@ public class GuidePurgeTests
         library.DidNotReceive().DeleteItemsUnsafeFast(Arg.Any<IReadOnlyCollection<BaseItem>>(), Arg.Any<bool>());
     }
 
+    [Fact]
+    public void PopularCounts_AreZero_WhileThePopularChannelIsNotScheduled()
+    {
+        var service = Create(Substitute.For<ILibraryManager>());
+        var controller = new Jellyfin.Plugin.LiveChannels.Api.LiveChannelsController(null!, null!, null!, null!, null!, service);
+
+        // With no plugin configuration loaded the Popular Channel is off, so nothing is read and nothing is built.
+        Assert.Equal((0, 0), service.PopularCounts());
+        var result = Assert.IsType<Microsoft.AspNetCore.Mvc.JsonResult>(controller.Popular());
+        Assert.Equal("{ movies = 0, episodes = 0 }", result.Value!.ToString());
+    }
+
     private static ChannelService Create(ILibraryManager library)
     {
         var paths = Substitute.For<IApplicationPaths>();
