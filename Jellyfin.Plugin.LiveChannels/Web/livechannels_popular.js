@@ -20,6 +20,9 @@ export default function (view) {
 
     function el(id) { return view.querySelector('#' + id); }
 
+    // Whether the Popular channel is on, as the button shows it.
+    var enabled = true;
+
     // markDirty
     // Shows the Save Bar's unsaved line.
     function markDirty() {
@@ -41,9 +44,20 @@ export default function (view) {
         el('popularPlaceholderBlocks').appendChild(blockEditors.placeholderElement);
     }
 
+    // setEnabled
+    // Turns the channel on or off on the page, and shows it on the button.
+    function setEnabled(on) {
+        enabled = on;
+        var btn = el('btnPopularEnable');
+        btn.classList.toggle('stolon-primary', on);
+        btn.classList.toggle('stolon-secondary', !on);
+        el('popularEnableLabel').textContent = on ? t.tr('Enabled') : t.tr('Disabled');
+        btn.querySelector('.material-icons').textContent = on ? 'visibility' : 'visibility_off';
+    }
+
     function loadPopular(config) {
         var pc = config.PopularChannel || {};
-        el('popularEnabled').checked = pc.Enabled !== false;
+        setEnabled(pc.Enabled !== false);
         el('popularName').value = pc.Name || t.tr('TabPopular');
         el('popularIcon').value = pc.LogoSymbol || '';
         el('popularShowName').checked = pc.LogoShowName !== false;
@@ -85,7 +99,7 @@ export default function (view) {
         // Read the latest config so settings in the other tools are preserved, then update just the popular channel.
         return Shared.getConfig().then(function (fresh) {
             var pc = fresh.PopularChannel || {};
-            pc.Enabled = el('popularEnabled').checked;
+            pc.Enabled = enabled;
             pc.Name = (el('popularName').value || '').trim() || t.tr('TabPopular');
             // The number and content are fixed; the logo always uses the symbol on this channel.
             pc.Number = 0;
@@ -121,6 +135,7 @@ export default function (view) {
 
     function bind() {
         // Any edit shows the Save Bar's unsaved line.
+        el('btnPopularEnable').addEventListener('click', function () { setEnabled(!enabled); markDirty(); });
         el('LiveChannelsPopularForm').addEventListener('input', markDirty);
         el('LiveChannelsPopularForm').addEventListener('change', markDirty);
     }

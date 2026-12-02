@@ -9,11 +9,15 @@
 
                     <div class="fieldDescription" data-str="PopularIntro">A ready made channel at number 0 that loops the recent, top rated, and most watched movies and shows on your server. It works with no setup, and everything here lets you rename it, change its icon, cap its rating, and tune how it loops.</div>
 
-                    <label class="emby-checkbox-label">
-                        <input type="checkbox" is="emby-checkbox" id="popularEnabled" />
-                        <span class="checkboxLabel" data-str="LabelEnablePopular">Enable the Popular Channel</span>
-                    </label>
-                    <div class="fieldDescription" data-str="HelpEnablePopular">Disable to hide it without affecting your own channels.</div>
+                    <!-- The channel's on and off switch, the same button the Channels tool uses. -->
+                    <div class="stolon-selector">
+                        <div class="stolon-selector-actions">
+                            <button is="emby-button" type="button" id="btnPopularEnable" class="raised stolon-button stolon-secondary" title="Toggle enabled" data-str-title="TitleToggleEnabled">
+                                <span class="material-icons" aria-hidden="true">visibility</span><span id="popularEnableLabel" data-str="Enabled">Enabled</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="fieldDescription" data-str="HelpEnablePopular">Turns channel 0 on or off without affecting your own channels.</div>
 
                     <!-- Channel -->
                     <div class="stolon-collapsible-section">
