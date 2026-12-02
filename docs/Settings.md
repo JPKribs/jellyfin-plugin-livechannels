@@ -1,6 +1,6 @@
 # Settings
 
-Everything the plugin can be told to do, tool by tool. The plugin is one page at **Dashboard → Plugins → Live Channels**. Its sidebar lists six tools, **Dashboard**, **Channels**, **Popular**, **Sessions**, **Settings**, and **Troubleshooting**, and selecting one opens it in place. Every filter is optional and they combine. Leave a filter empty or zero to ignore it.
+Everything the plugin can be told to do, tool by tool. The plugin is one page at **Dashboard > Plugins > Live Channels**. Its sidebar lists six tools, **Dashboard**, **Channels**, **Popular**, **Sessions**, **Settings**, and **Troubleshooting**, and selecting one opens it in place. Every filter is optional and they combine. Leave a filter empty or zero to ignore it.
 
 ## Dashboard
 
@@ -21,7 +21,7 @@ The Dashboard with five channels, every stream in use, and hardware encoding.
 
 ## Channels
 
-### The channel list
+### The Channel List
 
 Two count cards at the top show how many channels are **Enabled** (green) and **Disabled** (gray). The **Channel** dropdown below them selects the channel being edited, listed by number, with a disabled one marked as such. **New** creates a channel with the next free number, the **Enabled** button toggles whether it is served (it reads **Disabled** while it is off), and **Delete** removes the selected channel after asking. Disabled channels are absent from Live TV and can be incomplete drafts.
 
@@ -31,7 +31,7 @@ The count cards, the channel list, and the editor sections with the Save Bar bel
 
 ![Channels](screenshots/Channels.png)
 
-### Channel identity
+### Channel Identity
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -48,12 +48,12 @@ The Channel section holds the name, number, and logo, here with a generated Symb
 | --- | --- | --- |
 | **Logo** | An Image Picker. **Upload** picks a custom image, cropped from its center to a square and stored at up to 512 px (2 MB limit). Once an image shows, **Replace** picks another and **Remove** goes back to the generated logo. | none |
 | **Generated logo style** | With no upload, the plugin draws a logo: **Number** shows the channel number, **Symbol** shows a Material Symbols icon. | Number |
-| **Symbol** | Any [Material Symbols](https://fonts.google.com/icons) name, drawn in the centre for the Symbol style. An unknown name falls back to the number. | empty |
+| **Symbol** | Any [Material Symbols](https://fonts.google.com/icons) name, drawn in the center for the Symbol style. An unknown name falls back to the number. | empty |
 | **Show channel name on the generated logo** | Draws the name along the bottom, wrapped to two lines or abbreviated to initials when long. | on |
 
 With no upload, the picker's frame shows the generated logo, drawn in the page with the same colors and layout the server generates, so what you see is what the guide gets. It follows the name, number, style, and symbol as you type.
 
-### Content sources
+### Content Sources
 
 A channel plays the union of one or more **sources**. Each source is a card, titled **Library source** or **Collection source**, added with **Add source** and removed with the close button in its corner. Its **Source type** is one of two kinds:
 
@@ -130,7 +130,7 @@ Each score is a slider with its value beside it.
 | **Studios** | Only content from these studios or networks (an HBO channel). Search by name to add one. For shows this also matches the series' studio. | all studios |
 | **People** | Only content featuring these actors or directors, matched by person. Search by name to add one. | everyone |
 
-### Channel settings
+### Channel Settings
 
 The **Channel settings** section covers playback, guide tags, episode grouping, content types, and loop order, here with Shows favored on a shuffled loop.
 
@@ -138,7 +138,7 @@ The **Channel settings** section covers playback, guide tags, episode grouping, 
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Subtitle burn in** | Bakes a subtitle track into the picture for every viewer. **Never** burns nothing. **Forced only** burns the forced track, switching to a full track in your [Default language](#playback) when the audio is tagged with another language (untagged audio, including `und`, burns nothing extra). **Always** burns a forced track when there is one, else a track in your Default language, else the default or first track. A forced track in a language you don't read is skipped in favour of one you do. Picture subtitles (PGS, VOBSUB) are scaled to the picture, so a cropped Blu-ray encode keeps its captions on screen. Subtitles come from the same extracted file Jellyfin's own transcodes use, so the track's bold, italic, and colour markup carries into the picture and attached fonts are honoured. Appearance is styled once in [Settings](#subtitle-appearance). | Never |
+| **Subtitle burn in** | Bakes a subtitle track into the picture for every viewer. **Never** burns nothing. **Forced only** burns the forced track, switching to a full track in your [Default language](#playback) when the audio is tagged with another language (untagged audio, including `und`, burns nothing extra). **Always** burns a forced track when there is one, else a track in your Default language, else the default or first track. A forced track in a language you don't read is skipped in favor of one you do. Picture subtitles (PGS, VOBSUB) are scaled to the picture, so a cropped Blu-ray encode keeps its captions on screen. Subtitles come from the same extracted file Jellyfin's own transcodes use, so the track's bold, italic, and color markup carries into the picture and attached fonts are honoured. Appearance is styled once in [Settings](#subtitle-appearance). | Never |
 | **Audio language** | Pick one language, or leave it empty for any. Only content with an audio track in this language airs, and that track is the one that plays. Left empty, each item plays its audio in your [Default language](#playback) when it has it. | any language |
 | **Show Up Next cards** | Plays a 10 second card before each item: its artwork (a movie's poster; for anything else a landscape image, the episode's thumbnail or else the series backdrop, falling back to the series poster; each in a frame shaped like the image, or none), its title, season and episode (season 0 shows **Special**, a double episode shows its first number), episode name or tagline, year, genres, runtime and review score, with the parental rating in the top right (an episode shows its series' rating), a countdown, and a smaller **Then** line naming what airs after it and when (an episode by its series and season and episode). The card is part of the item's slot in the guide, so items still start on schedule; switching it on or off moves the guide by 10 seconds per item from then on but never moves what is airing. Cards render while the previous item plays and are cached in the [Stream File Location](#session-limits), and a slot whose card was not ready in time shows black until its item starts. | on |
 | **Category** | Tags the whole channel in the guide as **News** or **Sports**. Kids is set per rating block, and the movie tag applies automatically while a movie is playing, so a channel can carry up to three tags at once. | None |
@@ -154,7 +154,7 @@ The **Channel settings** section covers playback, guide tags, episode grouping, 
 
 The Save Bar sits under the editor: a full width **Save** button with a status line above it. The line shows **Unsaved changes.** while the channel differs from what was loaded, says why a save stopped, such as **Fix the fields marked in red.**, and shows **Saved. Refreshing Live TV…** once the server takes it.
 
-**Export** writes every channel (filters, appearance, loop behaviour, and logos) to one JSON file. **Import** merges such a file back: a channel whose number matches an existing one is updated in place, others are added. Library and genre filters carry over when the target server has libraries with matching names, and hand-picked items keep only what exists on the target.
+**Export** writes every channel (filters, appearance, loop behavior, and logos) to one JSON file. **Import** merges such a file back: a channel whose number matches an existing one is updated in place, others are added. Library and genre filters carry over when the target server has libraries with matching names, and hand-picked items keep only what exists on the target.
 
 ---
 
@@ -181,7 +181,7 @@ The Popular tool with its Channel section open.
 | **Loop order** | Shuffle, Alphabetical, or Chronological. | Shuffle |
 
 !!! warning "Privacy and parental controls"
-    The Popular channel is built from the watch history of **every user on the server**, and its guide is shared: anyone who can see Live TV sees the same channel 0 lineup, so its recently played picks reveal what other users have been watching. Because the one lineup airs to everyone, a title only goes on it when **every user with Live TV access** may see it in the library: a title outside one user's libraries, or above their parental controls, is left off for all. On a server shared with users who should not see each other's viewing, turn the channel off.
+    The Popular Channel is built from the watch history of **every user on the server**, and its guide is shared: anyone who can see Live TV sees the same channel 0 lineup, so its recently played picks reveal what other users have been watching. Because the one lineup airs to everyone, a title only goes on it when **every user with Live TV access** may see it in the library: a title outside one user's libraries, or above their parental controls, is left off for all. On a server shared with users who should not see each other's viewing, turn the channel off.
 
 ---
 
@@ -304,7 +304,7 @@ The test refuses to start while channel streams are active, and a viewer tuning 
 
 **Reset schedule.** A row led by a red icon tile, with a **Reset** button. Rebuilds everything from the current settings: it clears the cached schedules and buffer cards, then runs Jellyfin's Refresh Guide task (which rebuilds every schedule and the guide) and the **Generate Buffer Cards** task. The program on air keeps its slot. Use it to clear a stale schedule, like after changing a channel's filters.
 
-**Generate Buffer Cards.** A scheduled task in the Live TV section of Dashboard > Scheduled Tasks. For every enabled channel that does not have current ones, it renders the 10 second tune-in card (the channel's logo and a "Starting in" countdown, shown while the stream starts) and, on channels with Up Next cards, everything those cards share: the animated backdrop, the "Up Next" header, the logo and the chord. The card before each item then only adds the item's text, artwork and ratings. It works from your channel settings rather than the guide. It runs at start-up and after Reset Schedule, and you can run it by hand after changing a logo or the output settings. Tuning in never renders a card: a channel without one opens straight on its content.
+**Generate Buffer Cards.** A scheduled task in the Live TV section of **Dashboard > Scheduled Tasks**. For every enabled channel that does not have current ones, it renders the 10 second tune-in card (the channel's logo and a "Starting in" countdown, shown while the stream starts) and, on channels with Up Next cards, everything those cards share: the animated backdrop, the "Up Next" header, the logo and the chord. The card before each item then only adds the item's text, artwork and ratings. It works from your channel settings rather than the guide. It runs at start-up and after **Reset schedule**, and you can run it by hand after changing a logo or the output settings. Tuning in never renders a card: a channel without one opens straight on its content.
 
 **Missing media files.** The guide still lists an item whose file was deleted or sits on storage that is offline. When a channel is tuned (or its encoder restarts), it starts on the program the guide shows, steps past a missing item to the next one, and leaves missing files out of the next 24 hours of its playlist. Skipping an item starts the next one early, so the picture can run ahead of the guide by up to the skipped item's length. A file that goes missing more than 24 hours ahead of a viewer who keeps watching can also put the stream out of step until the encoder restarts. A **Reset schedule** after removing or restoring media puts everything back in line.
 
@@ -312,6 +312,6 @@ The test refuses to start while channel streams are active, and a viewer tuning 
 
 ## Recording (DVR)
 
-There are no plugin settings for recording. Timers and series recordings created from the guide work like the built-in DVR: when a program's air window ends, its library file is materialized (hardlinked on the same volume, copied otherwise) into Jellyfin's Live TV recording folders, honouring the recording paths configured at **Dashboard → Live TV → DVR**.
+There are no plugin settings for recording. Timers and series recordings created from the guide work like the built-in DVR: when a program's air window ends, its library file is materialized (hardlinked on the same volume, copied otherwise) into Jellyfin's Live TV recording folders, honoring the recording paths configured at **Dashboard > Live TV > DVR**.
 
 A series recording keeps the show it was created for, even after the channel's schedule changes. Its options follow the built-in DVR: **Record new episodes only** takes only items added to the library in the last 14 days (the ones the guide marks new), and **Keep up to** deletes that series recording's own oldest recordings beyond the limit (only files it produced; the library items themselves are never touched). **Keep until** and **Skip episodes in library** do not apply: every program is already a library item, and recordings stay until deleted or pruned by Keep up to.
