@@ -46,6 +46,18 @@ public class TranslationKeysTests
     }
 
     [Fact]
+    public void EveryWebFile_IsEmbedded()
+    {
+        var embedded = typeof(Plugin).Assembly.GetManifestResourceNames();
+        var missing = Directory.GetFiles(Path.Combine(ProjectDirectory(), "Web"))
+            .Select(Path.GetFileName)
+            .Where(name => !embedded.Contains("Jellyfin.Plugin.LiveChannels.Web." + name))
+            .ToList();
+
+        Assert.Empty(missing);
+    }
+
+    [Fact]
     public void Web_UsesKeys()
     {
         var project = ProjectDirectory();

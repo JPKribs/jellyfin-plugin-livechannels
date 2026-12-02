@@ -97,6 +97,10 @@
 
   <ItemGroup>
     <!-- Admin dashboard page -->
+    <EmbeddedResource Include="Web\livechannels.html" />
+    <EmbeddedResource Include="Web\livechannels.js" />
+    <EmbeddedResource Include="Web\livechannels_dashboard.html" />
+    <EmbeddedResource Include="Web\livechannels_dashboard.js" />
     <EmbeddedResource Include="Web\livechannels_channels.html" />
     <EmbeddedResource Include="Web\livechannels_channels.js" />
     <EmbeddedResource Include="Web\livechannels_settings.html" />
@@ -105,6 +109,8 @@
     <EmbeddedResource Include="Web\livechannels_popular.js" />
     <EmbeddedResource Include="Web\livechannels_sessions.html" />
     <EmbeddedResource Include="Web\livechannels_sessions.js" />
+    <EmbeddedResource Include="Web\livechannels_troubleshooting.html" />
+    <EmbeddedResource Include="Web\livechannels_troubleshooting.js" />
     <EmbeddedResource Include="Web\livechannels_placeholder.js" />
   </ItemGroup>
 
