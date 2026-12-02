@@ -262,7 +262,7 @@ Every tool's page uses Jellyfin's page shell. The tool app takes the page's view
 ### Dashboard
 
 * The cards come from `createStatusCardGrid`, one card for each thing the Dashboard sums up.
-* Every card has a pill and a chart, never an icon and a number alone. The pill is `status` with `statusColor`, and the chart is `segments` for a bar or `dots` for states.
+* Every card has a pill and a chart, never an icon and a number alone. The pill is `status` with `statusColor`, and the chart is `segments` for a bar with a legend.
 * The pill's color follows [Meaning](#meaning).
 * A card has no `detail` line. The pill, the number, and the chart say it all.
 * A card whose read failed says so on that card, and the other cards still draw.

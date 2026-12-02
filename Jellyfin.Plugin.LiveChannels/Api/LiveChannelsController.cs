@@ -32,6 +32,7 @@ public class LiveChannelsController : ControllerBase
     private readonly StressTestService _stress;
     private readonly ITaskManager _taskManager;
     private readonly IApplicationPaths _paths;
+    private readonly ChannelService _channels;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LiveChannelsController"/> class.
@@ -41,13 +42,15 @@ public class LiveChannelsController : ControllerBase
     /// <param name="stress">The encoder stress test the settings page can run.</param>
     /// <param name="taskManager">The scheduled task manager, which Reset schedule starts the guide and card tasks through.</param>
     /// <param name="paths">The application paths, which locate the schedule cache Reset schedule clears.</param>
-    public LiveChannelsController(EncoderResolver encoders, LiveChannelsTvService tv, StressTestService stress, ITaskManager taskManager, IApplicationPaths paths)
+    /// <param name="channels">The channel service, which counts the Popular channel's titles for the Dashboard.</param>
+    public LiveChannelsController(EncoderResolver encoders, LiveChannelsTvService tv, StressTestService stress, ITaskManager taskManager, IApplicationPaths paths, ChannelService channels)
     {
         _encoders = encoders;
         _tv = tv;
         _stress = stress;
         _taskManager = taskManager;
         _paths = paths;
+        _channels = channels;
     }
 
     /// <summary>
@@ -134,13 +137,26 @@ public class LiveChannelsController : ControllerBase
     /// Reports the hardware acceleration the channel encoder will use, as configured in Jellyfin's Playback
     /// settings. Used by the settings page to confirm whether streams are hardware-accelerated.
     /// </summary>
-    /// <returns>A small JSON object with the acceleration label and whether it is hardware.</returns>
+    /// <returns>A small JSON object with the acceleration label, whether it is hardware, and the audio codec and bitrate.</returns>
     [HttpGet("encoders")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public ActionResult Encoders()
     {
         var (label, hardware) = _encoders.DescribeAcceleration();
-        return new JsonResult(new { acceleration = hardware ? label : StolonTranslations.Get(label, Language), hardware });
+        var (audio, audioKbps) = EncoderResolver.ResolveAudio(Plugin.Instance?.ReadConfiguration(c => c.AudioCodec) ?? default);
+        return new JsonResult(new { acceleration = hardware ? label : StolonTranslations.Get(label, Language), hardware, audioCodec = audio, audioBitrateKbps = audioKbps });
+    }
+
+    /// <summary>
+    /// Counts the titles the Popular channel has in its loop, for the Dashboard.
+    /// </summary>
+    /// <returns>A small JSON object with the distinct movies and episodes.</returns>
+    [HttpGet("popular")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult Popular()
+    {
+        var (movies, episodes) = _channels.PopularCounts();
+        return new JsonResult(new { movies, episodes });
     }
 
     /// <summary>

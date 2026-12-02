@@ -13,9 +13,9 @@ The Dashboard with five channels, every stream in use, and hardware encoding.
 | Card | What it shows | Opens |
 | --- | --- | --- |
 | **Channels** | The number of channels, and a bar split into **Enabled** and **Disabled**. The pill reads **On** while any channel is enabled, and **Off** otherwise. | **Channels** |
-| **Popular Channel** | The Popular Channel's number. The pill reads **On** or **Off**. | **Popular** |
+| **Popular Channel** | The number of titles in the Popular Channel's loop, and a bar split into **Movies** and **Episodes**. The pill reads **On** or **Off**. | **Popular** |
 | **Sessions** | The channels encoding against [Maximum concurrent streams](#session-limits), and a bar split into **In use** and **Free**. The pill reads **Idle**, **Running**, or **Falling behind** when a session encodes under 0.95x. | **Sessions** |
-| **Encoding** | The video codec and the video bitrate. The pill reads **Hardware** or **Software**, and the dots show whether **Hardware acceleration** and **Copy matching video** are on. | **Settings** |
+| **Encoding** | The video codec, the hardware accelerator, and a bar split into **Video kbps** and **Audio kbps**. The pill reads **Hardware** or **Software**. | **Settings** |
 
 ---
 

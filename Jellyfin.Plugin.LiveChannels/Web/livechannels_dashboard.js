@@ -1,5 +1,5 @@
 // livechannels_dashboard.js
-// Drives the Dashboard tool: one status card each for the channels, the Popular channel, the sessions, and the encoding. Each card charts what it counts and opens the tool it sums up. The page only reads, and reads again every 10 seconds.
+// Drives the Dashboard tool: one status card each for the channels, the Popular channel's titles, the sessions, and the encoding. Each card charts what it counts and opens the tool it sums up. The page only reads, and reads again every 10 seconds.
 
 import { createConfigPage, createStatusCardGrid, createTranslations, loadTranslations, openTool } from './configurationpage?name=livechannels_stolon.js';
 import { PLUGIN_ID, TRANSLATIONS_URL } from './configurationpage?name=livechannels_placeholder.js';
@@ -44,24 +44,30 @@ export function channelsCard(t, config) {
 }
 
 // popularCard
-// Sums up the Popular channel: whether it is on, and its channel number.
+// Sums up the Popular channel: how many titles its loop holds, as one bar split into movies and episodes.
 //
 // Inputs
 // t [object]: The translations handle.
 // config [object]: The plugin's configuration, or null when it could not be read.
+// counts [object]: The loop's movies and episodes, or null when they could not be read.
 //
 // Output
 // [object]: The status card's options.
-export function popularCard(t, config) {
+export function popularCard(t, config, counts) {
     var card = { icon: 'trending_up', title: t.tr('HeaderPopularChannel'), tool: 'popular' };
-    if (!config) return failedCard(t, card);
-    var popular = config.PopularChannel || {};
-    var on = popular.Enabled !== false;
+    if (!config || !counts) return failedCard(t, card);
+    var on = (config.PopularChannel || {}).Enabled !== false;
+    var movies = counts.movies || 0;
+    var episodes = counts.episodes || 0;
     return Object.assign(card, {
-        value: t.format('ValueChannelNumber', popular.Number || 0),
+        value: movies + episodes,
         status: on ? t.tr('StatusOn') : t.tr('StatusOff'),
         statusColor: on ? 'green' : 'gray',
-        dots: [{ color: on ? 'green' : 'gray', label: on ? t.tr('Enabled') : t.tr('Disabled') }]
+        legend: true,
+        segments: [
+            { label: t.tr('Movies'), value: movies, color: 'blue' },
+            { label: t.tr('Episodes'), value: episodes, color: 'purple' }
+        ]
     });
 }
 
@@ -93,26 +99,28 @@ export function sessionsCard(t, sessions, config) {
 }
 
 // encodingCard
-// Sums up the encoding: the video codec, and whether hardware acceleration is in use.
+// Sums up the encoding: the video codec and the accelerator, as one bar split into the video and audio bitrates.
 //
 // Inputs
 // t [object]: The translations handle.
 // config [object]: The plugin's configuration, or null when it could not be read.
+// encoders [object]: The server's encoder report, or null when it could not be read.
 //
 // Output
 // [object]: The status card's options.
-export function encodingCard(t, config) {
+export function encodingCard(t, config, encoders) {
     var card = { icon: 'tune', title: t.tr('HeaderEncoding'), tool: 'settings' };
-    if (!config) return failedCard(t, card);
-    var hardware = !config.DisableHardwareAcceleration;
+    if (!config || !encoders) return failedCard(t, card);
+    var hardware = !!encoders.hardware;
     return Object.assign(card, {
         value: String(config.VideoCodec || 'H264').toUpperCase(),
-        valueLabel: t.format('ValueKbps', config.TranscodeVideoBitrateKbps || 4000),
+        valueLabel: hardware ? encoders.acceleration : '',
         status: hardware ? t.tr('StatusHardware') : t.tr('StatusSoftware'),
         statusColor: hardware ? 'green' : 'gray',
-        dots: [
-            { color: hardware ? 'green' : 'gray', label: t.tr('TitleHardwareAcceleration') },
-            { color: config.CopyMatchingVideo ? 'green' : 'gray', label: t.tr('LabelCopyMatchingVideo') }
+        legend: true,
+        segments: [
+            { label: t.tr('LabelVideoKbps'), value: config.TranscodeVideoBitrateKbps || 4000, color: 'blue' },
+            { label: t.tr('LabelAudioKbps'), value: encoders.audioBitrateKbps || 0, color: 'teal' }
         ]
     });
 }
@@ -152,14 +160,16 @@ export default function (view) {
     function render() {
         return Promise.all([
             quiet(Shared.getConfig()),
-            quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/sessions')))
+            quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/sessions'))),
+            quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/popular'))),
+            quiet(ApiClient.getJSON(ApiClient.getUrl('livechannels/encoders', { language: t.language })))
         ]).then(function (results) {
             var config = results[0];
             var cards = [
                 channelsCard(t, config),
-                popularCard(t, config),
+                popularCard(t, config, results[2]),
                 sessionsCard(t, results[1], config),
-                encodingCard(t, config)
+                encodingCard(t, config, results[3])
             ].map(function (card) {
                 var key = card.tool;
                 card.onClick = function () { openTool(view, key); };

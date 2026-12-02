@@ -43,6 +43,37 @@ public partial class ChannelService
     // How many of each user's most-recently-played episodes to scan when finding the recently-played series.
     private const int WatchedEpisodeScan = 200;
 
+    /// <summary>
+    /// Counts the titles in the Popular channel's loop, for the Dashboard. It reads the loop the guide refresh
+    /// cached and never builds one, so a channel that is off or not yet scheduled counts as empty.
+    /// </summary>
+    /// <returns>The distinct movies and episodes in the loop.</returns>
+    public (int Movies, int Episodes) PopularCounts()
+    {
+        if (!PopularChannelEnabled())
+        {
+            return (0, 0);
+        }
+
+        var channel = BuildPopularChannel();
+        var loop = MemorySchedules.TryGetValue(channel.Number, out var hot) ? hot : TryReadScheduleCache(channel);
+        return loop is null ? (0, 0) : CountTitles(loop);
+    }
+
+    /// <summary>
+    /// Counts the distinct movies and episodes in a loop. A title that airs twice counts once, and a placeholder
+    /// block counts as neither.
+    /// </summary>
+    /// <param name="loop">The channel's program loop.</param>
+    /// <returns>The distinct movies and episodes.</returns>
+    public static (int Movies, int Episodes) CountTitles(IReadOnlyList<ProgramEntry> loop)
+    {
+        ArgumentNullException.ThrowIfNull(loop);
+        var titles = loop.Where(p => p.Placeholder is null).DistinctBy(p => p.ItemId).ToList();
+        var movies = titles.Count(p => p.IsMovie);
+        return (movies, titles.Count - movies);
+    }
+
     private static bool PopularChannelEnabled()
         => Plugin.Instance?.ReadConfiguration(c => c.PopularChannel.Enabled) ?? false;
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Services;
 using Xunit;
 
@@ -11,6 +12,19 @@ namespace Jellyfin.Plugin.LiveChannels.Tests;
 /// </summary>
 public class PopularBucketTests
 {
+    [Fact]
+    public void CountTitles_CountsEachTitleOnce_AndSkipsPlaceholders()
+    {
+        var movie = new ProgramEntry(Guid.NewGuid(), "Northbound", null, TimeSpan.FromMinutes(118).Ticks, "/m.mkv") { IsMovie = true };
+        var episode = new ProgramEntry(Guid.NewGuid(), "Pilot", null, TimeSpan.FromMinutes(22).Ticks, "/e.mkv");
+        var filler = new ProgramEntry(Guid.NewGuid(), "Off air", null, TimeSpan.FromMinutes(30).Ticks, null) { Placeholder = new RatingBlock() };
+
+        var (movies, episodes) = ChannelService.CountTitles(new[] { movie, episode, filler, episode, movie });
+
+        Assert.Equal(1, movies);
+        Assert.Equal(1, episodes);
+    }
+
     [Fact]
     public void TakesUpToQuota_PerBucket()
     {
