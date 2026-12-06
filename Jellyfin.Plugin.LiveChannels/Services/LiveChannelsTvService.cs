@@ -219,7 +219,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
             try
             {
                 var logo = await EnsureLogoAsync(channel, cancellationToken).ConfigureAwait(false);
-                await _intros.EnsureAsync(channel, logo).ConfigureAwait(false);
+                await _intros.EnsureAsync(channel, logo, cancellationToken).ConfigureAwait(false);
                 await _streams.PrepareBumperLayerAsync(channel, logo, cancellationToken).ConfigureAwait(false);
                 await _streams.PreparePlaceholdersAsync(channel, logo, cancellationToken).ConfigureAwait(false);
             }

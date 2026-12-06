@@ -45,6 +45,9 @@ public sealed class PlaceholderService : IDisposable
     private readonly ILogger<PlaceholderService> _logger;
     private readonly SemaphoreSlim _renderGate = new(1, 1);
     private readonly object _fontsLock = new();
+
+    // Cancelled when the plugin stops, so a render still running ends with it.
+    private readonly CancellationTokenSource _shutdown = new();
     private BumperFonts? _fonts;
 
     /// <summary>
@@ -95,7 +98,7 @@ public sealed class PlaceholderService : IDisposable
     /// <param name="channel">The channel.</param>
     /// <param name="width">The channel's output width.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
-    /// <param name="cancellationToken">Cancels the renders still to start.</param>
+    /// <param name="cancellationToken">Cancels the renders, the one running included.</param>
     /// <returns>A task that completes when the channel's scenes are current.</returns>
     public async Task EnsureAsync(Channel channel, int width, string? logoPath, CancellationToken cancellationToken)
     {
@@ -109,6 +112,7 @@ public sealed class PlaceholderService : IDisposable
             return;
         }
 
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
         foreach (var block in blocks)
         {
             var path = ScenePath(channel, block, width, logoPath);
@@ -119,11 +123,11 @@ public sealed class PlaceholderService : IDisposable
                 continue;
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            await _renderGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            stop.Token.ThrowIfCancellationRequested();
+            await _renderGate.WaitAsync(stop.Token).ConfigureAwait(false);
             try
             {
-                if (!IsCurrent(path, block) && !await RenderAsync(channel, block, width, logoPath, path).ConfigureAwait(false))
+                if (!IsCurrent(path, block) && !await RenderAsync(channel, block, width, logoPath, path, stop.Token).ConfigureAwait(false))
                 {
                     _logger.LogWarning("Live Channels: could not render the {Style} placeholder card for {Name}; it plays over black", block.PlaceholderStyle, channel.Name);
                 }
@@ -222,7 +226,12 @@ public sealed class PlaceholderService : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _renderGate.Dispose();
+    public void Dispose()
+    {
+        _shutdown.Cancel();
+        _shutdown.Dispose();
+        _renderGate.Dispose();
+    }
 
     /// <summary>
     /// Where a block's scene is cached: by channel, then by everything configured for the scene, so two blocks that
@@ -261,8 +270,9 @@ public sealed class PlaceholderService : IDisposable
     /// <param name="width">The channel's output width.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
     /// <param name="output">Where the scene is written.</param>
+    /// <param name="cancellationToken">Ends the render, such as when the plugin stops.</param>
     /// <returns>Whether the scene was rendered.</returns>
-    internal async Task<bool> RenderAsync(Channel channel, RatingBlock block, int width, string? logoPath, string output)
+    internal async Task<bool> RenderAsync(Channel channel, RatingBlock block, int width, string? logoPath, string output, CancellationToken cancellationToken = default)
     {
         var ffmpeg = _encoder.EncoderPath;
         var directory = Path.GetDirectoryName(output)!;
@@ -276,7 +286,7 @@ public sealed class PlaceholderService : IDisposable
         {
             if (PlaceholderArguments.BuildPrepassArguments(layers) is { } prepass)
             {
-                var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, prepass, captureOutput: false, RenderPassTimeout, background: true).ConfigureAwait(false);
+                var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, prepass, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
                 if (exit != 0)
                 {
                     _logger.LogWarning("Live Channels: placeholder layers for {Name} failed (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
@@ -296,7 +306,7 @@ public sealed class PlaceholderService : IDisposable
                 return false;
             }
 
-            var (code, _, stderr) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true).ConfigureAwait(false);
+            var (code, _, stderr) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
             if (code != 0 || !File.Exists(temp) || new FileInfo(temp).Length == 0)
             {
                 _logger.LogWarning("Live Channels: placeholder card for {Name} failed (exit {Exit}): {Error}", channel.Name, code, stderr.Trim());
@@ -304,7 +314,7 @@ public sealed class PlaceholderService : IDisposable
             }
 
             File.Move(temp, output, overwrite: true);
-            await File.WriteAllTextAsync(SidecarPath(output), JsonSerializer.Serialize(new SceneSidecar(style, MediaStamp(block, style)))).ConfigureAwait(false);
+            await File.WriteAllTextAsync(SidecarPath(output), JsonSerializer.Serialize(new SceneSidecar(style, MediaStamp(block, style))), CancellationToken.None).ConfigureAwait(false);
             _logger.LogDebug("Live Channels: rendered the {Style} placeholder card for {Name}", style, channel.Name);
             return true;
         }

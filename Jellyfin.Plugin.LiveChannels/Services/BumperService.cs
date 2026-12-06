@@ -66,6 +66,9 @@ public sealed class BumperService : IDisposable
     private readonly SemaphoreSlim _blackGate = new(1, 1);
     private readonly ConcurrentDictionary<string, Task> _inFlight = new(StringComparer.Ordinal);
     private readonly object _fontsLock = new();
+
+    // Cancelled when the plugin stops, so a render still running ends with it.
+    private readonly CancellationTokenSource _shutdown = new();
     private BumperFonts? _fonts;
     private long _nextPruneTicks;
 
@@ -154,8 +157,9 @@ public sealed class BumperService : IDisposable
     /// <param name="channel">The channel.</param>
     /// <param name="width">The channel's output width.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
+    /// <param name="cancellationToken">Ends the render, such as when its task is cancelled.</param>
     /// <returns>Whether the layer is in the cache.</returns>
-    public async Task<bool> PrepareLayerAsync(Channel channel, int width, string? logoPath)
+    public async Task<bool> PrepareLayerAsync(Channel channel, int width, string? logoPath, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(channel);
         var ffmpeg = _encoder.EncoderPath;
@@ -166,7 +170,8 @@ public sealed class BumperService : IDisposable
         }
 
         var (w, h) = IntroService.FrameSize(width);
-        return await EnsureLayerAsync(ffmpeg, channel, w, h, logoPath, fonts).ConfigureAwait(false) is not null;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        return await EnsureLayerAsync(ffmpeg, channel, w, h, logoPath, fonts, stop.Token).ConfigureAwait(false) is not null;
     }
 
     /// <summary>Deletes every channel's cached Up Next layer, so the next "Generate Buffer Cards" run renders them afresh.</summary>
@@ -225,16 +230,23 @@ public sealed class BumperService : IDisposable
 
             Directory.CreateDirectory(_root);
             var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp.mp4";
-            var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, BumperArguments.BuildBlackArguments(w, h, BlackSeconds, temp), captureOutput: false, RenderPassTimeout, background: false).ConfigureAwait(false);
-            if (exit != 0 || !File.Exists(temp))
+            try
+            {
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+                var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, BumperArguments.BuildBlackArguments(w, h, BlackSeconds, temp), captureOutput: false, RenderPassTimeout, background: false, stop.Token).ConfigureAwait(false);
+                if (exit != 0 || !File.Exists(temp))
+                {
+                    _logger.LogWarning("Live Channels: could not render the black filler (exit {Exit}): {Error}", exit, error.Trim());
+                    return null;
+                }
+
+                File.Move(temp, path, overwrite: true);
+                return path;
+            }
+            finally
             {
                 TryDelete(temp);
-                _logger.LogWarning("Live Channels: could not render the black filler (exit {Exit}): {Error}", exit, error.Trim());
-                return null;
             }
-
-            File.Move(temp, path, overwrite: true);
-            return path;
         }
         finally
         {
@@ -284,6 +296,8 @@ public sealed class BumperService : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        _shutdown.Cancel();
+        _shutdown.Dispose();
         _renderGate.Dispose();
         _blackGate.Dispose();
     }
@@ -297,8 +311,9 @@ public sealed class BumperService : IDisposable
     /// <param name="width">The channel's output width.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
     /// <param name="output">Where the bumper is written.</param>
+    /// <param name="cancellationToken">Ends the render, such as when the plugin stops.</param>
     /// <returns>Whether the bumper was rendered.</returns>
-    internal async Task<bool> RenderAsync(Channel channel, ProgramEntry program, int width, string? logoPath, string output)
+    internal async Task<bool> RenderAsync(Channel channel, ProgramEntry program, int width, string? logoPath, string output, CancellationToken cancellationToken = default)
     {
         var ffmpeg = _encoder.EncoderPath;
         var fonts = Fonts();
@@ -309,7 +324,7 @@ public sealed class BumperService : IDisposable
 
         var stopwatch = Stopwatch.StartNew();
         var (w, h) = IntroService.FrameSize(width);
-        var layer = await EnsureLayerAsync(ffmpeg, channel, w, h, logoPath, fonts).ConfigureAwait(false);
+        var layer = await EnsureLayerAsync(ffmpeg, channel, w, h, logoPath, fonts, cancellationToken).ConfigureAwait(false);
         if (layer is null)
         {
             return false;
@@ -337,7 +352,7 @@ public sealed class BumperService : IDisposable
             var layout = BumperLayout.Compute(BumperContent.For(program), shape, w, h, fonts, BumperThen.Reserved);
             if (BumperArguments.BuildShapeArguments(layout, shapes) is { } shapeArgs)
             {
-                var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, shapeArgs, captureOutput: false, RenderPassTimeout, background: true).ConfigureAwait(false);
+                var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, shapeArgs, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
                 if (exit != 0)
                 {
                     _logger.LogWarning("Live Channels: Up Next bumper shapes failed for \"{Title}\" on {Name} (exit {Exit}): {Error}", program.Title, channel.Name, exit, error.Trim());
@@ -354,14 +369,14 @@ public sealed class BumperService : IDisposable
             }
 
             var args = BumperArguments.BuildItemArguments(layout, layer, artInput, shapes, TextFile, temp);
-            var (code, _, stderr) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true).ConfigureAwait(false);
+            var (code, _, stderr) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
             if (code != 0 || !File.Exists(temp) || new FileInfo(temp).Length == 0)
             {
                 _logger.LogWarning("Live Channels: Up Next bumper render failed for \"{Title}\" on {Name} (exit {Exit}): {Error}", program.Title, channel.Name, code, stderr.Trim());
                 return false;
             }
 
-            await File.WriteAllTextAsync(ShapePath(output), shape.ToString()).ConfigureAwait(false);
+            await File.WriteAllTextAsync(ShapePath(output), shape.ToString(), cancellationToken).ConfigureAwait(false);
             File.Move(temp, output, overwrite: true);
             _logger.LogDebug("Live Channels: rendered the Up Next bumper for \"{Title}\" on {Name} in {Seconds:F1}s", program.Title, channel.Name, stopwatch.Elapsed.TotalSeconds);
             return true;
@@ -408,13 +423,18 @@ public sealed class BumperService : IDisposable
             {
                 if (!File.Exists(path))
                 {
-                    await RenderAsync(channel, program, width, logoPath, path).ConfigureAwait(false);
+                    await RenderAsync(channel, program, width, logoPath, path, _shutdown.Token).ConfigureAwait(false);
                 }
             }
             finally
             {
                 _renderGate.Release();
             }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException && _shutdown.IsCancellationRequested)
+        {
+            // The plugin is stopping. The bumper renders the next time its item comes up.
+            _logger.LogDebug("Live Channels: the Up Next bumper render for \"{Title}\" on {Name} was stopped", program.Title, channel.Name);
         }
         catch (Exception ex)
         {
@@ -428,7 +448,7 @@ public sealed class BumperService : IDisposable
     }
 
     // The channel's layer (backdrop, lines, header and chord) at this frame size and logo, rendered when missing.
-    private async Task<string?> EnsureLayerAsync(string ffmpeg, Channel channel, int width, int height, string? logoPath, BumperFonts fonts)
+    private async Task<string?> EnsureLayerAsync(string ffmpeg, Channel channel, int width, int height, string? logoPath, BumperFonts fonts, CancellationToken cancellationToken)
     {
         var directory = ChannelDir(channel);
         var key = Hash(string.Join('|', "layer", Revision.ToString(CultureInfo.InvariantCulture), width.ToString(CultureInfo.InvariantCulture), IntroService.LogoStamp(logoPath)));
@@ -447,24 +467,24 @@ public sealed class BumperService : IDisposable
         var temp = prefix + ".tmp.mp4";
         try
         {
-            var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, IntroService.BuildStripArguments(strips), captureOutput: false, RenderPassTimeout, background: true).ConfigureAwait(false);
+            var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, IntroService.BuildStripArguments(strips), captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !strips.AllExist())
             {
                 _logger.LogWarning("Live Channels: Up Next layer lines failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
                 return null;
             }
 
-            (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, BumperArguments.BuildScrimArguments(width, height, scrim), captureOutput: false, RenderPassTimeout, background: true).ConfigureAwait(false);
+            (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, BumperArguments.BuildScrimArguments(width, height, scrim), captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(scrim))
             {
                 _logger.LogWarning("Live Channels: Up Next layer scrim failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
                 return null;
             }
 
-            await File.WriteAllTextAsync(caption, "Up Next").ConfigureAwait(false);
+            await File.WriteAllTextAsync(caption, "Up Next", cancellationToken).ConfigureAwait(false);
             var font = fonts.For(BumperFace.DisplaySemiBold, "Up Next").Path;
             var args = BumperArguments.BuildLayerArguments(strips, scrim, IntroService.LogoInput(logoPath, BumperArguments.Seconds), font, caption, height / 720.0, temp);
-            (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true).ConfigureAwait(false);
+            (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(temp) || new FileInfo(temp).Length == 0)
             {
                 _logger.LogWarning("Live Channels: Up Next layer render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());

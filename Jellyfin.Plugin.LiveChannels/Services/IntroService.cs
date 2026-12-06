@@ -107,6 +107,9 @@ public sealed class IntroService : IDisposable
     private readonly SemaphoreSlim _renderGate = new(1, 1);
     private readonly ConcurrentDictionary<int, Task> _inFlight = new();
 
+    // Cancelled when the plugin stops, so a render still running ends with it.
+    private readonly CancellationTokenSource _shutdown = new();
+
     /// <summary>
     /// Initializes a new instance of the <see cref="IntroService"/> class.
     /// </summary>
@@ -160,8 +163,9 @@ public sealed class IntroService : IDisposable
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <param name="logoPath">The channel's logo file (uploaded or generated), or null for a plain black card.</param>
-    /// <returns>A task that completes when the card is current; it never faults.</returns>
-    public Task EnsureAsync(Channel channel, string? logoPath)
+    /// <param name="cancellationToken">Ends a render this call starts, such as when its task is cancelled.</param>
+    /// <returns>A task that completes when the card is current or its render ended. It never faults.</returns>
+    public Task EnsureAsync(Channel channel, string? logoPath, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(channel);
         if (string.IsNullOrEmpty(_encoder.EncoderPath))
@@ -191,7 +195,7 @@ public sealed class IntroService : IDisposable
         // A render that fails before its first real await completes synchronously, so its own finally runs before
         // GetOrAdd stores it and the completed task would sit in the map forever, blocking every later re-render
         // of this channel. Drop it here in that case (only if it is still the stored entry).
-        var task = _inFlight.GetOrAdd(channel.Number, _ => RenderAndForgetAsync(channel, logoPath, logoStamp, profile));
+        var task = _inFlight.GetOrAdd(channel.Number, _ => RenderAndForgetAsync(channel, logoPath, logoStamp, profile, cancellationToken));
         if (task.IsCompleted)
         {
             _inFlight.TryRemove(new KeyValuePair<int, Task>(channel.Number, task));
@@ -200,19 +204,25 @@ public sealed class IntroService : IDisposable
         return task;
     }
 
-    private async Task RenderAndForgetAsync(Channel channel, string? logoPath, string logoStamp, (string Key, int Width, int Bitrate, VideoEncoderProfile Video, string AudioEncoder, int AudioBitrate) profile)
+    private async Task RenderAndForgetAsync(Channel channel, string? logoPath, string logoStamp, (string Key, int Width, int Bitrate, VideoEncoderProfile Video, string AudioEncoder, int AudioBitrate) profile, CancellationToken cancellationToken)
     {
         try
         {
-            await _renderGate.WaitAsync().ConfigureAwait(false);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+            await _renderGate.WaitAsync(stop.Token).ConfigureAwait(false);
             try
             {
-                await RenderAsync(channel, logoPath, logoStamp, profile).ConfigureAwait(false);
+                await RenderAsync(channel, logoPath, logoStamp, profile, stop.Token).ConfigureAwait(false);
             }
             finally
             {
                 _renderGate.Release();
             }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException && (cancellationToken.IsCancellationRequested || _shutdown.IsCancellationRequested))
+        {
+            // Stopped on purpose. The next run renders the card.
+            _logger.LogDebug("Live Channels: the tune-in card render for {Name} was stopped", channel.Name);
         }
         catch (Exception ex)
         {
@@ -225,7 +235,7 @@ public sealed class IntroService : IDisposable
         }
     }
 
-    private async Task RenderAsync(Channel channel, string? logoPath, string logoStamp, (string Key, int Width, int Bitrate, VideoEncoderProfile Video, string AudioEncoder, int AudioBitrate) profile)
+    private async Task RenderAsync(Channel channel, string? logoPath, string logoStamp, (string Key, int Width, int Bitrate, VideoEncoderProfile Video, string AudioEncoder, int AudioBitrate) profile, CancellationToken cancellationToken)
     {
         var ffmpeg = _encoder.EncoderPath;
         Directory.CreateDirectory(_root);
@@ -241,7 +251,7 @@ public sealed class IntroService : IDisposable
         try
         {
             // Pass one: the static line strips and the draw-in mask, one frame each at native resolution.
-            var (exit, error) = await RunAsync(ffmpeg, BuildStripArguments(strips)).ConfigureAwait(false);
+            var (exit, error) = await RunAsync(ffmpeg, BuildStripArguments(strips), cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !strips.AllExist())
             {
                 _logger.LogWarning("Live Channels: tune-in card line render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
@@ -254,13 +264,13 @@ public sealed class IntroService : IDisposable
             if (BumperFonts.Extract(_fontsDir, null) is { } fonts)
             {
                 var (label, number) = BumperLayout.Countdown(width, height, fonts);
-                await File.WriteAllTextAsync(labelFile, label.Text).ConfigureAwait(false);
-                await File.WriteAllTextAsync(numberFile, BumperArguments.CountdownNumber(number, IntroSeconds).Text).ConfigureAwait(false);
+                await File.WriteAllTextAsync(labelFile, label.Text, cancellationToken).ConfigureAwait(false);
+                await File.WriteAllTextAsync(numberFile, BumperArguments.CountdownNumber(number, IntroSeconds).Text, cancellationToken).ConfigureAwait(false);
                 countdown = (label, number, labelFile, numberFile);
             }
 
             var sourceArgs = BuildSourceArguments(logoPath, strips, source, FontLocator.Find(), countdown);
-            (exit, error) = await RunAsync(ffmpeg, sourceArgs).ConfigureAwait(false);
+            (exit, error) = await RunAsync(ffmpeg, sourceArgs, cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(source) || new FileInfo(source).Length == 0)
             {
                 _logger.LogWarning("Live Channels: tune-in card source render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
@@ -270,7 +280,7 @@ public sealed class IntroService : IDisposable
             // Pass three: that file through the channel's real encoder and arguments, output to a file instead
             // of the segmenter. A burst longer than the card reads it flat out instead of at realtime.
             var args = BuildEncodeArguments(source, profile.Width, profile.Bitrate, profile.Video, profile.AudioEncoder, profile.AudioBitrate, rendered);
-            (exit, error) = await RunAsync(ffmpeg, args).ConfigureAwait(false);
+            (exit, error) = await RunAsync(ffmpeg, args, cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(rendered) || new FileInfo(rendered).Length == 0)
             {
                 _logger.LogWarning("Live Channels: tune-in card encode failed for {Name} with {Encoder} (exit {Exit}): {Error}", channel.Name, profile.Video.Name, exit, error.Trim());
@@ -285,7 +295,7 @@ public sealed class IntroService : IDisposable
             File.Move(rendered, final, overwrite: true);
             var sidecar = new Sidecar(Revision, profile.Key, logoStamp, IntroSeconds, end);
             var sidecarTmp = SidecarPath(channel.Number) + ".tmp";
-            await File.WriteAllTextAsync(sidecarTmp, JsonSerializer.Serialize(sidecar)).ConfigureAwait(false);
+            await File.WriteAllTextAsync(sidecarTmp, JsonSerializer.Serialize(sidecar), CancellationToken.None).ConfigureAwait(false);
             File.Move(sidecarTmp, SidecarPath(channel.Number), overwrite: true);
 
             _logger.LogDebug(
@@ -653,17 +663,17 @@ public sealed class IntroService : IDisposable
         return end > 0 ? end : null;
     }
 
-    private static async Task<(int Exit, string Error)> RunAsync(string ffmpeg, IReadOnlyList<string> args)
+    private static async Task<(int Exit, string Error)> RunAsync(string ffmpeg, IReadOnlyList<string> args, CancellationToken cancellationToken)
     {
-        var (exit, _, error) = await RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true).ConfigureAwait(false);
+        var (exit, _, error) = await RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
         return (exit, error);
     }
 
     /// <summary>
     /// Runs a child process to completion, bounded by a timeout. A render runs under the one-at-a-time render
     /// gate, so an ffmpeg that hangs (a wedged hardware encoder, a stalled filesystem) would otherwise
-    /// hold the gate forever and no card would ever render again until a restart. On timeout the whole process
-    /// tree is killed and the run reports failure.
+    /// hold the gate forever and no card would ever render again until a restart. On timeout or cancellation the
+    /// whole process tree is killed. A timeout reports failure, and a cancellation throws.
     /// </summary>
     /// <param name="fileName">The executable.</param>
     /// <param name="args">Its arguments.</param>
@@ -671,9 +681,11 @@ public sealed class IntroService : IDisposable
     /// <param name="timeout">How long the process may run.</param>
     /// <param name="background">Whether the process runs at idle CPU priority: a render nobody is waiting on yields
     /// the CPU to every live encode, so preparing cards and bumpers can never make a channel stutter.</param>
+    /// <param name="cancellationToken">Ends the run, such as when the plugin stops or its task is cancelled.</param>
     /// <returns>The exit code (<c>-1</c> when it timed out), the captured output, and standard error.</returns>
-    internal static async Task<(int Exit, string Output, string Error)> RunProcessAsync(string fileName, IReadOnlyList<string> args, bool captureOutput, TimeSpan timeout, bool background = false)
+    internal static async Task<(int Exit, string Output, string Error)> RunProcessAsync(string fileName, IReadOnlyList<string> args, bool captureOutput, TimeSpan timeout, bool background = false, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var startInfo = new ProcessStartInfo
         {
             FileName = fileName,
@@ -702,9 +714,10 @@ public sealed class IntroService : IDisposable
         }
 
         // Both pipes drain from the start so a chatty process can never block on a full pipe.
-        var stderr = process.StandardError.ReadToEndAsync();
-        var stdout = captureOutput ? process.StandardOutput.ReadToEndAsync() : Task.FromResult(string.Empty);
-        using var deadline = new CancellationTokenSource(timeout);
+        var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        var stdout = captureOutput ? process.StandardOutput.ReadToEndAsync(CancellationToken.None) : Task.FromResult(string.Empty);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout);
         try
         {
             await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
@@ -724,7 +737,8 @@ public sealed class IntroService : IDisposable
             // uninterruptible IO cannot die until the IO returns, and waiting on it unbounded would hold the render
             // gate exactly as the hang did. The pipes are then left to close on their own.
             var drained = Task.WhenAll(process.WaitForExitAsync(CancellationToken.None), stderr, stdout);
-            var finished = await Task.WhenAny(drained, Task.Delay(ReapTimeout)).ConfigureAwait(false) == drained;
+            var finished = await Task.WhenAny(drained, Task.Delay(ReapTimeout, CancellationToken.None)).ConfigureAwait(false) == drained;
+            cancellationToken.ThrowIfCancellationRequested();
             var partial = stderr.IsCompletedSuccessfully ? await stderr.ConfigureAwait(false) : string.Empty;
             var note = finished ? "killed" : "killed, but had not exited " + ReapTimeout.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) + "s later";
             return (-1, string.Empty, "timed out after " + timeout.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) + "s and was " + note + ". " + partial);
@@ -851,7 +865,12 @@ public sealed class IntroService : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _renderGate.Dispose();
+    public void Dispose()
+    {
+        _shutdown.Cancel();
+        _shutdown.Dispose();
+        _renderGate.Dispose();
+    }
 
     private static string Hash(string value)
     {

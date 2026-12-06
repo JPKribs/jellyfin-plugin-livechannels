@@ -1495,7 +1495,7 @@ public class StreamSessionService
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
-    /// <param name="cancellationToken">Cancels the filler render.</param>
+    /// <param name="cancellationToken">Cancels the renders.</param>
     /// <returns>Whether the channel's cards are ready to be added to (or it has none).</returns>
     public async Task<bool> PrepareBumperLayerAsync(Channel channel, string? logoPath, CancellationToken cancellationToken)
     {
@@ -1507,7 +1507,7 @@ public class StreamSessionService
 
         var width = CurrentOutput().Width;
         await _bumpers.EnsureBlackAsync(width, cancellationToken).ConfigureAwait(false);
-        return await _bumpers.PrepareLayerAsync(channel, width, logoPath).ConfigureAwait(false);
+        return await _bumpers.PrepareLayerAsync(channel, width, logoPath, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Deletes every channel's cached Up Next layer.</summary>
@@ -1519,7 +1519,7 @@ public class StreamSessionService
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
-    /// <param name="cancellationToken">Cancels the renders still to start.</param>
+    /// <param name="cancellationToken">Cancels the renders, the one running included.</param>
     /// <returns>A task that completes when the channel's placeholder cards are current.</returns>
     public Task PreparePlaceholdersAsync(Channel channel, string? logoPath, CancellationToken cancellationToken)
     {
