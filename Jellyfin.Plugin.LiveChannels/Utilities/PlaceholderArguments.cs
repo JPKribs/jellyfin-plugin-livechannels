@@ -203,6 +203,17 @@ internal static class PlaceholderArguments
         => Build(layers, logoPath, customPath, hasTitle, hasBody, null, null, output);
 
     /// <summary>
+    /// The style's scene alone, with no logo, panel, band or message, for a break card to draw its own layout over
+    /// (see <see cref="BumperArguments"/>).
+    /// </summary>
+    /// <param name="layers">The style and its prepass layers.</param>
+    /// <param name="customPath">The custom image, GIF or video, used by <see cref="PlaceholderStyle.Custom"/>.</param>
+    /// <param name="output">The video to write.</param>
+    /// <returns>The arguments.</returns>
+    public static List<string> BuildBackgroundArguments(PlaceholderLayers layers, string? customPath, string output)
+        => Build(layers, null, customPath, false, false, null, null, output, bare: true);
+
+    /// <summary>
     /// The message lines drawn onto a scene while it plays, placed where the scene left room for them: a chain of
     /// filters ending in a comma, for the stream's overlay hook. <c>null</c> when there is nothing to draw.
     /// </summary>
@@ -267,7 +278,7 @@ internal static class PlaceholderArguments
     internal static bool DrawsLogo(PlaceholderStyle style, string? logoPath)
         => style != PlaceholderStyle.Custom && IntroService.LogoInput(logoPath, null) is not null;
 
-    private static List<string> Build(PlaceholderLayers layers, string? logoPath, string? customPath, bool hasTitle, bool hasBody, (string Font, string File)? title, (string Font, string File)? body, string output)
+    private static List<string> Build(PlaceholderLayers layers, string? logoPath, string? customPath, bool hasTitle, bool hasBody, (string Font, string File)? title, (string Font, string File)? body, string output, bool bare = false)
     {
         ArgumentNullException.ThrowIfNull(layers);
         var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y" };
@@ -314,7 +325,7 @@ internal static class PlaceholderArguments
         }
 
         var stage = "[scene]";
-        if (panel)
+        if (panel && !bare)
         {
             filter.Append(stage).Append(Panel(layers, hasTitle, hasBody)).Append("[paneled];");
             stage = "[paneled]";

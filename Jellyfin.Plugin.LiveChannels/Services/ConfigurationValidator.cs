@@ -94,7 +94,7 @@ public static class ConfigurationValidator
         }
     }
 
-    /// <summary>The largest rating transition window accepted, in minutes (one day).</summary>
+    /// <summary>The largest scheduling buffer accepted, in minutes (one day).</summary>
     public const int MaxTransitionWindowMinutes = 1440;
 
     // An API client can send explicit nulls the dashboard never does, and the JSON save stores them as-is. Every
@@ -138,6 +138,9 @@ public static class ConfigurationValidator
         {
             person.Name ??= string.Empty;
         }
+
+        channel.UpNextLook = NormalizeLook(channel.UpNextLook, new BreakLook());
+        channel.TransitionLook = NormalizeLook(channel.TransitionLook, new Channel().TransitionLook);
 
         channel.RatingBlocks ??= new List<RatingBlock>();
         channel.RatingBlocks.RemoveAll(block => block is null);
@@ -281,7 +284,7 @@ public static class ConfigurationValidator
     {
         if (channel.TransitionWindowMinutes is < 0 or > MaxTransitionWindowMinutes)
         {
-            throw Reject(language, TranslationKeys.ErrorTransitionWindow, Describe(channel, language));
+            throw Reject(language, TranslationKeys.ErrorSchedulingBuffer, Describe(channel, language));
         }
 
         if (channel.EpisodesPerBlock < 1)
@@ -297,6 +300,39 @@ public static class ConfigurationValidator
         if (channel.MinCriticRating is < 0 or > 100)
         {
             throw Reject(language, TranslationKeys.ErrorMinCriticRating, Describe(channel, language));
+        }
+    }
+
+    // A break look an API client left out gets the default, and its paths lose stray spaces.
+    private static BreakLook NormalizeLook(BreakLook? look, BreakLook fallback)
+    {
+        look ??= fallback;
+        look.MediaPath = (look.MediaPath ?? string.Empty).Trim();
+        look.VideoFolder = (look.VideoFolder ?? string.Empty).Trim();
+        return look;
+    }
+
+    // Each break look names a known source, style and order, a custom card names its file and a videos break its
+    // folder. Only that they are named: a file or folder that is missing (a share offline) shows black when the
+    // break comes, and must not block saving anything else.
+    private static void ValidateBreaks(Channel channel, string? language)
+    {
+        foreach (var look in new[] { channel.UpNextLook, channel.TransitionLook })
+        {
+            if (!Enum.IsDefined(look.Source) || !Enum.IsDefined(look.Style) || !Enum.IsDefined(look.VideoOrder))
+            {
+                throw Reject(language, TranslationKeys.ErrorBreakLook, Describe(channel, language));
+            }
+
+            if (look.Source == BreakSource.Card && look.Style == PlaceholderStyle.Custom && string.IsNullOrWhiteSpace(look.MediaPath))
+            {
+                throw Reject(language, TranslationKeys.ErrorBreakNeedsPath, Describe(channel, language));
+            }
+
+            if (look.Source == BreakSource.Videos && string.IsNullOrWhiteSpace(look.VideoFolder))
+            {
+                throw Reject(language, TranslationKeys.ErrorBreakNeedsFolder, Describe(channel, language));
+            }
         }
     }
 
@@ -323,6 +359,7 @@ public static class ConfigurationValidator
         }
 
         ValidatePlaceholders(channel, language);
+        ValidateBreaks(channel, language);
     }
 
     /// <summary>The longest placeholder name, title or body accepted, in characters.</summary>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Services;
 
 namespace Jellyfin.Plugin.LiveChannels.Utilities;
@@ -110,6 +111,40 @@ internal static class BumperArguments
     public static List<string> BuildLayerArguments(LineStrips strips, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output)
     {
         ArgumentNullException.ThrowIfNull(strips);
+        return Layer(strips, null, 0, strips.Width, scrim, logoInput, captionFont, captionFile, scale, output);
+    }
+
+    /// <summary>
+    /// Renders a channel's layer over a placeholder style's scene in place of the backdrop and lines: the scene, the
+    /// scrim, the header fading in, and the chord.
+    /// </summary>
+    /// <param name="scene">The style's scene with nothing drawn on it, already rendered (see <see cref="PlaceholderArguments.BuildBackgroundArguments"/>).</param>
+    /// <param name="dim">How much of a black wash covers the scene, from 0 to 1, so the card reads over a busy one.</param>
+    /// <param name="width">The frame width.</param>
+    /// <param name="scrim">The scrim image, already rendered.</param>
+    /// <param name="logoInput">The input arguments that read the channel logo (see <see cref="IntroService.LogoInput"/>), or <c>null</c> without one.</param>
+    /// <param name="captionFont">The font "Up Next" is set in.</param>
+    /// <param name="captionFile">A text file holding "Up Next".</param>
+    /// <param name="scale">The scale from the 720-line design to this frame.</param>
+    /// <param name="output">The video to write.</param>
+    /// <returns>The arguments.</returns>
+    public static List<string> BuildLayerArguments(string scene, double dim, int width, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(scene);
+        return Layer(null, scene, Math.Clamp(dim, 0, 1), width, scrim, logoInput, captionFont, captionFile, scale, output);
+    }
+
+    /// <summary>
+    /// How much of a black wash a break card puts over a style: a lot over the busy ones (static, colour bars, and
+    /// a custom picture, which could be anything) and a little over the rest, so the card always reads.
+    /// </summary>
+    /// <param name="style">The style.</param>
+    /// <returns>The wash, from 0 to 1.</returns>
+    public static double DimFor(PlaceholderStyle style)
+        => style is PlaceholderStyle.Static or PlaceholderStyle.Error or PlaceholderStyle.Custom ? 0.6 : 0.15;
+
+    private static List<string> Layer(LineStrips? strips, string? scene, double dim, int width, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output)
+    {
         var seconds = F(Seconds);
         int P(double design) => (int)Math.Round(design * scale);
 
@@ -124,15 +159,27 @@ internal static class BumperArguments
             return "[" + label + "]";
         }
 
-        args.AddRange(["-f", "lavfi", "-i", IntroService.BackdropSource(strips.Width, strips.Height, Seconds)]);
-        var backdrop = "[" + I(next++) + ":v]";
-        var stripInputs = new string[strips.Strips.Length];
-        for (var i = 0; i < strips.Strips.Length; i++)
+        string background;
+        if (strips is not null)
         {
-            stripInputs[i] = Still(strips.Strips[i], "strip" + I(i));
+            args.AddRange(["-f", "lavfi", "-i", IntroService.BackdropSource(strips.Width, strips.Height, Seconds)]);
+            var backdrop = "[" + I(next++) + ":v]";
+            var stripInputs = new string[strips.Strips.Length];
+            for (var i = 0; i < strips.Strips.Length; i++)
+            {
+                stripInputs[i] = Still(strips.Strips[i], "strip" + I(i));
+            }
+
+            var mask = Still(strips.Mask, "mask");
+            background = IntroService.LinesFilter(strips, backdrop, stripInputs, mask, lineOpacity: 0.6, output: "lines");
+        }
+        else
+        {
+            // The scene is already the clip's length and frame size; it is read into RGB to composite on.
+            args.AddRange(["-i", scene!]);
+            background = "[" + I(next++) + ":v]" + FromBt709 + ",format=rgba,drawbox=x=0:y=0:w=iw:h=ih:t=fill:color=black@" + F(dim) + "[lines];";
         }
 
-        var mask = Still(strips.Mask, "mask");
         var scrimPad = Still(scrim, "scrimimg");
         string? logoPad = null;
         if (logoInput is { } logoRead)
@@ -152,7 +199,7 @@ internal static class BumperArguments
         args.AddRange(["-f", "lavfi", "-i", ChordSource(Seconds)]);
         var audio = next++;
 
-        var filter = new StringBuilder(held.ToString()).Append(IntroService.LinesFilter(strips, backdrop, stripInputs, mask, lineOpacity: 0.6, output: "lines"));
+        var filter = new StringBuilder(held.ToString()).Append(background);
         filter.Append(scrimPad).Append("format=rgba[scrim];[lines][scrim]overlay=format=auto[bg];");
 
         // The header sits at the design's 36-pixel margin: the logo framed 56 pixels tall (a 12-pixel gutter
@@ -166,7 +213,7 @@ internal static class BumperArguments
             var logoHeight = P(56);
             var gutter = P(12);
             var border = Math.Max(1, P(2));
-            var budget = strips.Width / 2;
+            var budget = width / 2;
             filter.Append(logoPad).Append("format=rgba,scale=-2:").Append(I(logoHeight)).Append(":flags=lanczos,")
                 .Append("pad=iw+").Append(I(2 * gutter)).Append(":ih+").Append(I(2 * gutter)).Append(':').Append(I(gutter)).Append(':').Append(I(gutter)).Append(":color=#00000000,")
                 .Append("pad=iw+").Append(I(2 * border)).Append(":ih+").Append(I(2 * border)).Append(':').Append(I(border)).Append(':').Append(I(border)).Append(":color=white@0.35,")
@@ -442,6 +489,41 @@ internal static class BumperArguments
             "-filter_complex", "[0:v]" + ToBt709 + "[v]",
             "-map", "[v]", "-map", "1:a", "-t", F(seconds),
         };
+        args.AddRange(Intermediate(output));
+        return args;
+    }
+
+    /// <summary>
+    /// Turns a video from a break's folder into a break clip: fitted to the frame on black, at the stream's frame
+    /// rate, cut at the break's length and held on black to it when shorter, with the video's own sound padded with
+    /// silence, or silence alone.
+    /// </summary>
+    /// <param name="source">The video.</param>
+    /// <param name="width">The frame width.</param>
+    /// <param name="height">The frame height.</param>
+    /// <param name="ownSound">Whether to take the video's first audio track. A video with none fails, and is turned again without it.</param>
+    /// <param name="output">The video to write.</param>
+    /// <returns>The arguments.</returns>
+    public static List<string> BuildVideoClipArguments(string source, int width, int height, bool ownSound, string output)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(source);
+        var seconds = F(Seconds);
+        var size = I(width) + ":" + I(height);
+        var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-t", seconds, "-i", source };
+        var filter = new StringBuilder("[0:v]scale=").Append(size).Append(":force_original_aspect_ratio=decrease:flags=lanczos,")
+            .Append("pad=").Append(size).Append(":(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=").Append(I(Fps))
+            .Append(",tpad=stop_mode=add:stop_duration=").Append(seconds).Append(',').Append(ToBt709).Append("[v];");
+        if (ownSound)
+        {
+            filter.Append("[0:a:0]aresample=48000,aformat=channel_layouts=stereo,apad[a]");
+        }
+        else
+        {
+            args.AddRange(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]);
+            filter.Append("[1:a]anull[a]");
+        }
+
+        args.AddRange(["-filter_complex", filter.ToString(), "-map", "[v]", "-map", "[a]", "-t", seconds]);
         args.AddRange(Intermediate(output));
         return args;
     }

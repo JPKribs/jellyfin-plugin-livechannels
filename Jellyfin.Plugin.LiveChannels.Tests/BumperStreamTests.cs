@@ -56,8 +56,8 @@ public sealed class BumperStreamTests : IClassFixture<MediaFixtures>
             await Stream(ff, channel, loop, log, output, "Bumper join item\n$ ffmpeg", after: "black before", untilSeconds: 10).ConfigureAwait(false);
 
             var text = File.ReadAllText(log);
-            Assert.Contains("Tune-in during an Up Next bumper", text, StringComparison.Ordinal);
-            Assert.Contains("Joined partway into Up Next bumper", text, StringComparison.Ordinal);
+            Assert.Contains("Tune-in during a break", text, StringComparison.Ordinal);
+            Assert.Contains("Joined partway into Up Next break", text, StringComparison.Ordinal);
             Assert.True(text.IndexOf("black before", StringComparison.Ordinal) < text.IndexOf("Bumper join item\n$ ffmpeg", StringComparison.Ordinal));
 
             // Black for the rest of the bumper, then the item from its first frame, about six seconds in.
@@ -99,7 +99,7 @@ public sealed class BumperStreamTests : IClassFixture<MediaFixtures>
             await Stream(ff, channel, loop, log, output, "Second item\n$ ffmpeg", after: "Up Next: Second item", untilSeconds: 14, service).ConfigureAwait(false);
 
             var text = File.ReadAllText(log);
-            Assert.DoesNotContain("Tune-in during an Up Next bumper", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Tune-in during a break", text, StringComparison.Ordinal);
             var firstAt = text.IndexOf("First item\n$ ffmpeg", StringComparison.Ordinal);
             var bumperAt = text.IndexOf("Up Next: Second item", StringComparison.Ordinal);
             var secondAt = text.IndexOf("Second item\n$ ffmpeg", StringComparison.Ordinal);

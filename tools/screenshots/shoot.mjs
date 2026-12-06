@@ -14,6 +14,7 @@ const shots = [
   { file: 'Channel Identity', page: 'livechannels_channels', idx: 1, ...section('sectionChannel') },
   { file: 'Channel Content', page: 'livechannels_channels', h: 2400, idx: 0, focus: '#librarySources .stolon-repeater-card input', ...section('sectionContent') },
   { file: 'Channel Filters', page: 'livechannels_channels', idx: 0, ...section('sectionFilters') },
+  { file: 'Channel Transitions', page: 'livechannels_channels', idx: 0, ...section('sectionTransitions') },
   { file: 'Channel Settings', page: 'livechannels_channels', idx: 0, ...section('sectionSettings') },
   { file: 'Popular', page: 'livechannels_popular', open: ['popularSectionChannel'], top: 'form', bottom: '#popularSaveBar' },
   { file: 'Sessions', page: 'livechannels_sessions', top: 'form', bottom: '#sessionList' },

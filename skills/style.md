@@ -80,7 +80,7 @@ The control names its own result. **Remove** on a source takes it out of the cha
 ### Labels
 
 * Two to four words. Name the thing the field holds, not the action.
-* Put a unit at the end in lowercase parentheses, such as **Transition window (minutes)** or **Video bitrate (kbps)**. Use symbols for standard units, such as `MB` and `kbps`.
+* Put a unit at the end in lowercase parentheses, such as **Scheduling buffer (minutes)** or **Video bitrate (kbps)**. Use symbols for standard units, such as `MB` and `kbps`.
 * No colons, periods, or question marks.
 * A checkbox label names the feature it turns on, never "Enable X". Write **Show Up Next cards**, not **Enable Up Next cards**. The one exception is the master switch at the top of a page, which reads **Enable** followed by its name, such as **Enable the Popular Channel**. It is a large `createCheckbox` in `stolon-check-tiles`, with its help as the `description`.
 

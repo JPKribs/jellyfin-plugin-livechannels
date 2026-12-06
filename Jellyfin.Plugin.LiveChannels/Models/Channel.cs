@@ -52,7 +52,7 @@ public class Channel
     /// <summary>Gets or sets the time-of-day rating limits. Empty means every rating is allowed at every time. Each block sets a min/max rating and unrated rule for all day or a custom window; where blocks overlap the lowest min and lowest max win. When empty, the legacy <see cref="MinOfficialRating"/>/<see cref="MaxOfficialRating"/>/<see cref="IncludeUnrated"/> fields are migrated into a single all-day block (see <see cref="EffectiveRatingBlocks"/>).</summary>
     public List<RatingBlock> RatingBlocks { get; set; } = new();
 
-    /// <summary>Gets or sets the transition window in minutes applied before every daypart boundary. An item starting within this many minutes of a boundary must satisfy the combined (lowest min, lowest max) constraint of the current and upcoming windows, so it stays compliant as it bleeds across. 0 disables the buffer. Set it at least as long as the channel's longest content.</summary>
+    /// <summary>Gets or sets the scheduling buffer in minutes applied before every daypart boundary. An item starting within this many minutes of a boundary must satisfy the combined (lowest min, lowest max) constraint of the current and upcoming windows, so it stays compliant as it bleeds across. 0 disables the buffer. Set it at least as long as the channel's longest content. The name is kept from earlier versions so saved settings still load.</summary>
     public int TransitionWindowMinutes { get; set; }
 
     /// <summary>Gets or sets the channel-wide guide category tag (news or sports). Kids is set per rating block, and the movie tag is applied automatically while a movie is playing.</summary>
@@ -115,8 +115,22 @@ public class Channel
     /// </summary>
     public SubtitleBurnInMode SubtitleBurnIn { get; set; } = SubtitleBurnInMode.Never;
 
-    /// <summary>Gets or sets a value indicating whether an Up Next bumper opens every item: 15 seconds showing the item's artwork, title, episode and rating. The bumper is part of the item's slot on the guide (a one-hour movie airs in a slot of one hour and fifteen seconds), so it never pushes the item later. On by default.</summary>
+    /// <summary>Gets or sets a value indicating whether an Up Next break opens every item: 10 seconds showing the item's artwork, title, episode and rating, or a video from <see cref="UpNextLook"/>'s folder. The break is part of the item's slot on the guide (a one-hour movie airs in a slot of one hour and ten seconds), so it never pushes the item later. On by default.</summary>
     public bool ShowBumpers { get; set; } = true;
+
+    /// <summary>Gets or sets the look of the Up Next break.</summary>
+    public BreakLook UpNextLook { get; set; } = new();
+
+    /// <summary>Gets or sets a value indicating whether a transition break opens the first item after a time window changes: when a custom rating block starts or ends, and when a placeholder block ends. It takes the place of that item's Up Next break, and like it is part of the item's slot. A channel with no custom windows never has one.</summary>
+    public bool ShowTransitions { get; set; }
+
+    /// <summary>Gets or sets the look of the transition break.</summary>
+    public BreakLook TransitionLook { get; set; } = new() { Style = PlaceholderStyle.Static };
+
+    /// <summary>The look of a break.</summary>
+    /// <param name="transition">Whether the break is a transition rather than Up Next.</param>
+    /// <returns>The look.</returns>
+    public BreakLook LookFor(bool transition) => (transition ? TransitionLook : UpNextLook) ?? new BreakLook();
 
     /// <summary>Gets or sets a value indicating whether the channel is served. Disabled channels are absent from Live TV and the guide.</summary>
     public bool Enabled { get; set; } = true;

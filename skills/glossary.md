@@ -56,7 +56,7 @@ The agreed name for every concept in this plugin. The UI, the docs, messages, an
 | Rating block | A limit on which age ratings air, all day or in a window of the day | `RatingBlock` | Rating rule, daypart |
 | Age ratings | The list of rating blocks on a channel, beside its Placeholder blocks | `Channel.RatingBlocks` | Parental controls |
 | Period | When a block applies, **All day** or **Custom** | `RatingBlockPeriod` | Schedule, window type |
-| Transition window | How close to a window change an item must fit both windows | `TransitionWindowMinutes` | Grace period, buffer |
+| Scheduling buffer | How close to a window change an item must fit both windows | `TransitionWindowMinutes` | Transition window, grace period |
 | Placeholder block | A window of the day when the channel is off air and loops a card | `RatingBlock.IsPlaceholder` | Off air block, blackout |
 | Placeholder card | The 10 second card a placeholder block loops, with its title and message | `PlaceholderService` | Slate, filler |
 | Style | A placeholder card's look, such as **Ocean** or **Custom** | `PlaceholderStyle` | Theme, background |
@@ -81,6 +81,9 @@ The agreed name for every concept in this plugin. The UI, the docs, messages, an
 | Term | Meaning | In Code | Not |
 | :--- | :--- | :--- | :--- |
 | Up Next card | The 10 second card before each item, with its artwork, title, and what airs after | `BumperService` | Bumper, interstitial |
+| Break | The 10 second lead of a slot, before its item: the Up Next break or the transition break | `ScheduledProgram.Lead` | Pre-roll, bumper |
+| Transition | The break before the first item after a time window changes, in place of its Up Next break | `ScheduledProgram.IsTransition` | Window card, ident |
+| Look | What a break plays: a card over a style, or a video from a folder | `BreakLook` | Theme, skin |
 | Tune-in card | The countdown card shown while a stream starts | `IntroService` | Intro, splash |
 | Standby card | The card a channel that cannot play shows, saying why | Standby | Error screen, offline card |
 | Buffer cards | The tune-in card and what every Up Next card shares, rendered ahead of time | `GenerateBufferCardsTask` | Pre-renders, assets |

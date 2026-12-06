@@ -111,10 +111,13 @@ function source(kind, lib, selection, genres, exclude, ids, collection) {
     return { Kind: kind, LibraryId: lib || '', LibraryName: l ? l.Name : '', CollectionId: collection || '', CollectionName: c ? c.Name : '',
         Genres: genres || [], ExcludeGenres: exclude || [], MatchAllGenres: false, Selection: selection || 'AllContent', ItemIds: ids || [] };
 }
+function look(source, style, folder, order) {
+    return { Source: source, Style: style, MediaPath: '', VideoFolder: folder || '', VideoOrder: order || 'Random' };
+}
 function channel(o) {
     var base = { LogoData: '', LogoContentType: '', LogoStyle: 'Number', LogoSymbol: '', LogoShowName: true, AudioLanguage: '', RatingBlocks: [],
         TransitionWindowMinutes: 0, MinOfficialRating: '', MaxOfficialRating: '', IncludeUnrated: true, Category: 'None', Years: [], MinCommunityRating: 0,
-        MinCriticRating: 0, Studios: [], People: [], EpisodesPerBlock: 1, KeepMultiPartTogether: true, ShowBumpers: true, IncludeEpisodes: true,
+        MinCriticRating: 0, Studios: [], People: [], EpisodesPerBlock: 1, KeepMultiPartTogether: true, ShowBumpers: true, UpNextLook: look('Card', 'Default'), ShowTransitions: false, TransitionLook: look('Card', 'Static'), IncludeEpisodes: true,
         IncludeMovies: true, IncludeSpecials: false, IncludeMusicVideos: true, IncludeHomeVideos: false, Shuffle: true, LoopMode: 'Shuffle',
         ShuffleEpisodes: false, FavorKind: 'None', FavorStrength: 'Moderate', SubtitleBurnIn: 'Never', Enabled: true };
     Object.keys(o).forEach(function (k) { base[k] = o[k]; });
@@ -135,7 +138,8 @@ window.__config = {
                 source('Collection', '', 'AllContent', [], [], [], 'b1')
             ],
             RatingBlocks: [block('', 'TV-Y7', true, 360, 1260), block('', 'PG', false, 1260, 360), placeholder(120, 360, 'Off Air', 'NightSky')],
-            TransitionWindowMinutes: 30, MinCommunityRating: 6.5, MinCriticRating: 60, Years: [1985, 1986, 1987, 1988, 1989, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999],
+            TransitionWindowMinutes: 30, UpNextLook: look('Card', 'Rain'), ShowTransitions: true, TransitionLook: look('Videos', 'Static', '/media/Station IDs', 'InOrder'),
+            MinCommunityRating: 6.5, MinCriticRating: 60, Years: [1985, 1986, 1987, 1988, 1989, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999],
             Studios: ['Sunset Animation'], EpisodesPerBlock: 2, IncludeMovies: true, IncludeMusicVideos: false, FavorKind: 'Shows', FavorStrength: 'Moderate', AudioLanguage: 'eng' }),
         channel({ Id: 'c2', Name: 'Movie Night', Number: 2, LogoStyle: 'Symbol', LogoSymbol: 'movie',
             Sources: [source('Library', 'lib-movies', 'Genre', ['Action', 'Adventure', 'Science Fiction'], ['Horror']), source('Collection', '', 'AllContent', [], [], [], 'b2')],

@@ -25,7 +25,7 @@ The Dashboard with five channels, every stream in use, and hardware encoding.
 
 Two count cards at the top show how many channels are **Enabled** (green) and **Disabled** (gray). The **Channel** dropdown below them selects the channel being edited, listed by number, with a disabled one marked as such. **New** creates a channel with the next free number, the **Enabled** button toggles whether it is served (it reads **Disabled** while it is off), and **Delete** removes the selected channel after asking. Disabled channels are absent from Live TV and can be incomplete drafts.
 
-The editor groups a channel's options into four collapsible sections: **Channel**, **Content**, **Filters**, and **Channel settings**. It works on a copy. Nothing changes on the server until **Save**, and switching to another channel with unsaved edits asks before discarding them. Saving triggers a guide refresh, so edits show up in Live TV right away.
+The editor groups a channel's options into five collapsible sections: **Channel**, **Content**, **Filters**, **Transitions**, and **Channel settings**. It works on a copy. Nothing changes on the server until **Save**, and switching to another channel with unsaved edits asks before discarding them. Saving triggers a guide refresh, so edits show up in Live TV right away.
 
 The count cards, the channel list, and the editor sections with the Save Bar below.
 
@@ -107,12 +107,6 @@ Where two blocks overlap, the lowest minimum and the lowest maximum win. A chann
 
 The cards render with the other buffer cards (**Generate Buffer Cards** in Scheduled Tasks, which runs at startup, after **Reset schedule**, and after you save a channel that has a placeholder block), and only for channels that have one. The message is drawn on while the card plays, so each airing names its own time and content without another render. Until a card is rendered, or if it will not play, its window shows the message over black. Changing only a placeholder's name, style or message keeps every channel's schedule as it is.
 
-#### Transition Window
-
-| Setting | What it does | Default |
-| --- | --- | --- |
-| **Transition window (minutes)** | Items starting this close to a rating window change must satisfy both the current and the upcoming window, so long content stays compliant as it bleeds across the boundary. Set it to your longest content. | 0 (off) |
-
 #### Review Scores
 
 Each score is a slider with its value beside it.
@@ -130,6 +124,33 @@ Each score is a slider with its value beside it.
 | **Studios** | Only content from these studios or networks (an HBO channel). Search by name to add one. For shows this also matches the series' studio. | all studios |
 | **People** | Only content featuring these actors or directors, matched by person. Search by name to add one. | everyone |
 
+### Transitions
+
+The **Transitions** section holds the two kinds of break a channel can play before an item, and the **Scheduling buffer**. A break lasts 10 seconds and is part of its item's slot in the guide, so items still start on schedule. Here Up Next uses the Rain style, and transitions play videos from a folder in order.
+
+![Channel Transitions](screenshots/Channel%20Transitions.png)
+
+#### Up Next
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Show Up Next cards** | Plays a 10 second break before each item. As a card it shows the item's artwork (a movie's poster; for anything else a landscape image, the episode's thumbnail or else the series backdrop, falling back to the series poster; each in a frame shaped like the image, or none), its title, season and episode (season 0 shows **Special**, a double episode shows its first number), episode name or tagline, year, genres, runtime and review score, with the parental rating in the top right (an episode shows its series' rating), a countdown, and a smaller **Then** line naming what airs after it and when (an episode by its series and season and episode). Switching it on or off moves the guide by 10 seconds per item from then on but never moves what is airing. | on |
+| **Source** | **Card**, or **Videos from a folder**. | Card |
+| **Style** | For a card, what it is drawn over: **Default** (the card's own flowing lines), or any placeholder style, **Static**, **Error**, **Ocean**, **Night sky**, **Lava lamp**, **Rain**, **Embers**, **Aurora**, or **Custom**. Busy styles and custom files are darkened so the card reads. | Default |
+| **Image, GIF or video** | For **Custom**, a path on the server, shown once Custom is picked. A GIF or video should be exactly 10 seconds long and end where it starts, so it loops cleanly, and its sound is not played. A file that is missing when the card renders falls back to the Default look. | none |
+| **Video folder** | For **Videos from a folder**, a folder on the server. Each break plays one of its videos (mp4, m4v, mkv, mov, webm, avi, ts, m2ts, mpg, mpeg or wmv) fitted to the frame, with its sound, for up to 10 seconds. A shorter video ends on black. A folder with no videos shows black and logs a warning. | none |
+| **Video order** | **Random** picks any video each break. **In order** plays them by name, starting over after the last. | Random |
+
+Cards and videos are made ready while the previous item plays and are cached in the [Stream File Location](#session-limits). A break that was not ready in time shows black until its item starts. Changing only a break's look keeps every channel's schedule as it is, and takes effect from the next break.
+
+#### Window Changes
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Show transitions** | Plays a 10 second break before the first item after an age rating window starts or ends, or a placeholder block ends. It takes the place of that item's Up Next break. A channel with no custom windows has none. | off |
+| **Source**, **Style**, **Image, GIF or video**, **Video folder**, **Video order** | As for Up Next. A transition card shows the coming item the same way, over its own style. | Card, Static, Random |
+| **Scheduling buffer (minutes)** | Items starting this close to a rating window change must satisfy both the current and the upcoming window, so long content stays compliant as it bleeds across the boundary. Set it to your longest content. | 0 (off) |
+
 ### Channel Settings
 
 The **Channel settings** section covers playback, guide tags, episode grouping, content types, and loop order, here with Shows favored on a shuffled loop.
@@ -140,7 +161,6 @@ The **Channel settings** section covers playback, guide tags, episode grouping, 
 | --- | --- | --- |
 | **Subtitle burn in** | Bakes a subtitle track into the picture for every viewer. **Never** burns nothing. **Forced only** burns the forced track, switching to a full track in your [Default language](#playback) when the audio is tagged with another language (untagged audio, including `und`, burns nothing extra). **Always** burns a forced track when there is one, else a track in your Default language, else the default or first track. A forced track in a language you don't read is skipped in favor of one you do. Picture subtitles (PGS, VOBSUB) are scaled to the picture, so a cropped Blu-ray encode keeps its captions on screen. Subtitles come from the same extracted file Jellyfin's own transcodes use, so the track's bold, italic, and color markup carries into the picture and attached fonts are honoured. Appearance is styled once in [Settings](#subtitle-appearance). | Never |
 | **Audio language** | Pick one language, or leave it empty for any. Only content with an audio track in this language airs, and that track is the one that plays. Left empty, each item plays its audio in your [Default language](#playback) when it has it. | any language |
-| **Show Up Next cards** | Plays a 10 second card before each item: its artwork (a movie's poster; for anything else a landscape image, the episode's thumbnail or else the series backdrop, falling back to the series poster; each in a frame shaped like the image, or none), its title, season and episode (season 0 shows **Special**, a double episode shows its first number), episode name or tagline, year, genres, runtime and review score, with the parental rating in the top right (an episode shows its series' rating), a countdown, and a smaller **Then** line naming what airs after it and when (an episode by its series and season and episode). The card is part of the item's slot in the guide, so items still start on schedule; switching it on or off moves the guide by 10 seconds per item from then on but never moves what is airing. Cards render while the previous item plays and are cached in the [Stream File Location](#session-limits), and a slot whose card was not ready in time shows black until its item starts. | on |
 | **Category** | Tags the whole channel in the guide as **News** or **Sports**. Kids is set per rating block, and the movie tag applies automatically while a movie is playing, so a channel can carry up to three tags at once. | None |
 | **Episodes per block** | Consecutive episodes of one series before moving on. 1 disables grouping. | 1 |
 | **Episode order** | Within a series, **Air order** or **Random**. | Air order |
@@ -160,7 +180,7 @@ The Save Bar sits under the editor: a full width **Save** button with a status l
 
 ## Popular
 
-Channel 0 is a built-in channel that programs itself: a de-duplicated mix of the server's recently played, recently added, and highest rated movies and shows, measured across every user, with rotating seeded picks so it stays fresh. Its number and its content sources are fixed. Everything else is configurable and behaves exactly like the matching setting in **Channels**. The tool has a **Channel** section and a **Channel settings** section, with its own Save Bar below them.
+Channel 0 is a built-in channel that programs itself: a de-duplicated mix of the server's recently played, recently added, and highest rated movies and shows, measured across every user, with rotating seeded picks so it stays fresh. Its number and its content sources are fixed. Everything else is configurable and behaves exactly like the matching setting in **Channels**. The tool has a **Channel** section, a **Transitions** section and a **Channel settings** section, with its own Save Bar below them.
 
 The Popular tool with its Channel section open.
 
@@ -173,8 +193,8 @@ The Popular tool with its Channel section open.
 | **Icon** | A Material Symbols name for the generated logo (this channel always uses the Symbol style). | diversity_1 |
 | **Show channel name on the generated logo** | As in **Channels**. | on |
 | **Subtitle burn in** | As in **Channels**. | Never |
-| **Show Up Next cards** | As in **Channels**. | on |
-| **Age ratings**, **Placeholder blocks**, and **Transition window** | As in **Channels**. Rating blocks select the population, so the channel keeps the top titles that are valid for the cap. | none |
+| **Transitions** | **Show Up Next cards**, **Show transitions**, their looks, and the **Scheduling buffer**, as in **Channels**. | Up Next on, transitions off |
+| **Age ratings** and **Placeholder blocks** | As in **Channels**. Rating blocks select the population, so the channel keeps the top titles that are valid for the cap. | none |
 | **Category** | News or Sports tag. | None |
 | **Episodes per block**, **Episode order**, **Keep multipart episodes together** | As in **Channels**. | 4, Air order, on |
 | **Content types** | **Episodes**, **Movies**, and **Specials**. | episodes and movies on |

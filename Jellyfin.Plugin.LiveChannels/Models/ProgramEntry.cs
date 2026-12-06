@@ -225,6 +225,9 @@ public sealed class ScheduledProgram
     /// <summary>Gets the Up Next bumper that opens the slot (zero when there is none). The item itself starts this long after <see cref="Start"/>.</summary>
     public TimeSpan Lead { get; init; }
 
+    /// <summary>Gets a value indicating whether the slot opens a new time window, so its lead plays the transition break rather than the Up Next break.</summary>
+    public bool IsTransition { get; init; }
+
     /// <summary>Gets the UTC time the item itself starts: the slot start plus the bumper lead.</summary>
     public DateTime ContentStart => Start + Lead;
 

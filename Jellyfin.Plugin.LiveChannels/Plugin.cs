@@ -133,8 +133,16 @@ public class Plugin : PluginBase<Plugin, PluginConfiguration>
         nameof(RatingBlock.PlaceholderMediaPath),
     };
 
-    // The channels as the schedule sees them: a placeholder block's name and card (style, file, message) change
-    // only what the guide and the card show, never what airs when, so editing them keeps every schedule.
+    // A channel's break looks change only what its breaks show, never what airs when.
+    private static readonly HashSet<string> BreakOnly = new(StringComparer.Ordinal)
+    {
+        nameof(Channel.UpNextLook),
+        nameof(Channel.TransitionLook),
+    };
+
+    // The channels as the schedule sees them: a placeholder block's name and card (style, file, message) and a
+    // channel's break looks change only what the guide and the breaks show, never what airs when, so editing them
+    // keeps every schedule.
     private static readonly JsonSerializerOptions ScheduleJson = new()
     {
         TypeInfoResolver = new DefaultJsonTypeInfoResolver
@@ -143,14 +151,15 @@ public class Plugin : PluginBase<Plugin, PluginConfiguration>
             {
                 static info =>
                 {
-                    if (info.Type != typeof(RatingBlock))
+                    var skip = info.Type == typeof(RatingBlock) ? CardOnly : info.Type == typeof(Channel) ? BreakOnly : null;
+                    if (skip is null)
                     {
                         return;
                     }
 
                     for (var i = info.Properties.Count - 1; i >= 0; i--)
                     {
-                        if (CardOnly.Contains(info.Properties[i].Name))
+                        if (skip.Contains(info.Properties[i].Name))
                         {
                             info.Properties.RemoveAt(i);
                         }

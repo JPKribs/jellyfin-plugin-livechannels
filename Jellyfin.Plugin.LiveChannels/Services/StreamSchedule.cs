@@ -18,7 +18,8 @@ namespace Jellyfin.Plugin.LiveChannels.Services;
 /// <param name="Offset">How far into the slot to start (non-zero only on the tune-in slot).</param>
 /// <param name="DurationLimit">A playback cap from the seek point, or <c>null</c> to play to the natural end.</param>
 /// <param name="Lead">The bumper that opens the slot, or zero.</param>
-internal readonly record struct StreamStep(ProgramEntry Program, TimeSpan Offset, TimeSpan? DurationLimit, TimeSpan Lead = default);
+/// <param name="Transition">Whether the lead is the transition break rather than the Up Next break.</param>
+internal readonly record struct StreamStep(ProgramEntry Program, TimeSpan Offset, TimeSpan? DurationLimit, TimeSpan Lead = default, bool Transition = false);
 
 /// <summary>
 /// The source of the next item for the per-item stream loop: a free-running loop for ordinary channels, or a
@@ -42,6 +43,14 @@ internal interface IStreamSchedule
     /// <param name="ahead">How many slots ahead (1 is the next).</param>
     /// <returns>The item and its slot's start, or <c>null</c>.</returns>
     (ProgramEntry Program, DateTime StartUtc)? Following(int ahead);
+
+    /// <summary>
+    /// The break that opens the slot <paramref name="ahead"/> slots after the current one: its length (zero for none)
+    /// and whether it is the transition break, as the schedule stands now.
+    /// </summary>
+    /// <param name="ahead">How many slots ahead (1 is the next).</param>
+    /// <returns>The break.</returns>
+    (TimeSpan Lead, bool Transition) BreakAhead(int ahead) => (TimeSpan.Zero, false);
 }
 
 /// <summary>
@@ -178,6 +187,8 @@ internal sealed class LoopStreamSchedule : IStreamSchedule
 
         return (_programs[index], start);
     }
+
+    public (TimeSpan Lead, bool Transition) BreakAhead(int ahead) => (TimeSpan.FromTicks(ProgramLoop.LeadOf(_programs)), false);
 
     public void Advance()
     {
@@ -319,15 +330,21 @@ internal sealed class DaypartStreamSchedule : IStreamSchedule
                 limit = null;
             }
 
-            return new StreamStep(slot.Program, offset, limit, slot.Lead);
+            return new StreamStep(slot.Program, offset, limit, slot.Lead, slot.IsTransition);
         }
     }
 
     public (ProgramEntry Program, DateTime StartUtc)? Following(int ahead)
+        => SlotAhead(ahead) is { } slot ? (slot.Program, slot.Start) : null;
+
+    public (TimeSpan Lead, bool Transition) BreakAhead(int ahead)
+        => SlotAhead(ahead) is { } slot ? (slot.Lead, slot.IsTransition) : (TimeSpan.Zero, false);
+
+    private ScheduledProgram? SlotAhead(int ahead)
     {
         if (_pos + ahead < _window.Count)
         {
-            return (_window[_pos + ahead].Program, _window[_pos + ahead].Start);
+            return _window[_pos + ahead];
         }
 
         // Past this refill's horizon (a long placeholder window can end exactly on it): look on into the chain from
@@ -345,7 +362,7 @@ internal sealed class DaypartStreamSchedule : IStreamSchedule
             _beyond = more.Where(s => s.Start >= from).ToList();
         }
 
-        return beyond < _beyond.Count ? (_beyond[beyond].Program, _beyond[beyond].Start) : null;
+        return beyond < _beyond.Count ? _beyond[beyond] : null;
     }
 
     /// <summary>

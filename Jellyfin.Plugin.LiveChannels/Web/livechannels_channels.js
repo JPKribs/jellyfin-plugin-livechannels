@@ -1,5 +1,5 @@
 import { createChipSelect, createConfigPage, createImagePicker, createMediaPicker, createRepeater, createSaveBar, createSliderField, createTranslations, confirmDialog, downloadJson, loadTranslations, pickJsonFile } from './configurationpage?name=livechannels_stolon.js';
-import { TRANSLATIONS_URL, createBlockEditors, loadRatings, migrateRatingBlocks, ratingInfo, readError, saveBarText, withText } from './configurationpage?name=livechannels_placeholder.js';
+import { TRANSLATIONS_URL, bindBreakLook, createBlockEditors, loadRatings, migrateRatingBlocks, ratingInfo, readError, saveBarText, withText } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {
     'use strict';
@@ -43,6 +43,8 @@ export default function (view) {
     var sourceParts = new Map(); // a source card's custom control element to { key, handle, library }
     var genreCache = {};       // library id to a promise of its genre names
     var blockEditors = null;   // the rating and placeholder block card lists
+    var upNextLook = null;     // the Up Next break's look fields
+    var transitionLook = null; // the transition break's look fields
     var saveBar = null;        // the channel Save Bar
     var studioPicker = null;   // channel-level studio Chip Select (created once)
     var peoplePicker = null;   // channel-level person Chip Select (created once)
@@ -524,6 +526,9 @@ export default function (view) {
         });
         el('logoPickerHost').appendChild(logoPicker.element);
 
+        upNextLook = bindBreakLook(view, 'upNext', el('showBumpers'), t);
+        transitionLook = bindBreakLook(view, 'transition', el('showTransitions'), t);
+
         communitySlider = createSliderField({ min: 0, max: 10, step: 0.1, label: t.tr('LabelMinCommunityRating'), onChange: markDirty });
         el('minCommunityRatingHost').appendChild(communitySlider.element);
         criticSlider = createSliderField({ min: 0, max: 100, step: 1, label: t.tr('LabelMinCriticRating'), onChange: markDirty });
@@ -672,7 +677,7 @@ export default function (view) {
 
         audioLangPicker.setValue(ch.AudioLanguage ? [{ value: ch.AudioLanguage, label: cultureLabel(ch.AudioLanguage) }] : []);
         ch.RatingBlocks = migrateRatingBlocks(ch);
-        el('transitionWindow').value = ch.TransitionWindowMinutes || '';
+        el('schedulingBuffer').value = ch.TransitionWindowMinutes || '';
         blockEditors.setValue(ch.RatingBlocks);
         el('category').value = ch.Category || 'None';
         el('years').value = yearsToText(ch.Years);
@@ -683,6 +688,9 @@ export default function (view) {
         el('episodesPerBlock').value = ch.EpisodesPerBlock || 1;
         el('keepMultiPart').checked = ch.KeepMultiPartTogether !== false;
         el('showBumpers').checked = ch.ShowBumpers !== false;
+        el('showTransitions').checked = !!ch.ShowTransitions;
+        upNextLook.setValue(ch.UpNextLook, 'Default');
+        transitionLook.setValue(ch.TransitionLook, 'Static');
         el('includeEpisodes').checked = ch.IncludeEpisodes !== false;
         el('includeMovies').checked = ch.IncludeMovies !== false;
         el('includeSpecials').checked = !!ch.IncludeSpecials;
@@ -716,7 +724,7 @@ export default function (view) {
         ch.AudioLanguage = audioLang.length ? String(audioLang[0]) : '';
         // The blocks are authoritative, so neutralise the legacy single-band fields to keep them from double-applying.
         ch.RatingBlocks = blockEditors ? blockEditors.getValue() : (ch.RatingBlocks || []);
-        ch.TransitionWindowMinutes = Math.min(1440, Math.max(0, parseInt(el('transitionWindow').value, 10) || 0));
+        ch.TransitionWindowMinutes = Math.min(1440, Math.max(0, parseInt(el('schedulingBuffer').value, 10) || 0));
         ch.MinOfficialRating = '';
         ch.MaxOfficialRating = '';
         ch.IncludeUnrated = true;
@@ -731,6 +739,9 @@ export default function (view) {
         ch.EpisodesPerBlock = Math.max(1, parseInt(el('episodesPerBlock').value, 10) || 1);
         ch.KeepMultiPartTogether = el('keepMultiPart').checked;
         ch.ShowBumpers = el('showBumpers').checked;
+        ch.UpNextLook = upNextLook.getValue();
+        ch.ShowTransitions = el('showTransitions').checked;
+        ch.TransitionLook = transitionLook.getValue();
         ch.IncludeEpisodes = el('includeEpisodes').checked;
         ch.IncludeMovies = el('includeMovies').checked;
         ch.IncludeSpecials = el('includeSpecials').checked;
@@ -760,7 +771,7 @@ export default function (view) {
         readEditorInto(ch);
         if (!ch.Name) return Promise.reject(new Error(t.tr('ErrorNameRequired')));
         if (!ch.Sources.length) return Promise.reject(new Error(t.tr('ErrorAddSource')));
-        if (!sourceList.isValid() || !blockEditors.isValid()) return Promise.reject(new Error(t.tr('ErrorFixMarkedFields')));
+        if (!sourceList.isValid() || !blockEditors.isValid() || !upNextLook.isValid() || !transitionLook.isValid()) return Promise.reject(new Error(t.tr('ErrorFixMarkedFields')));
 
         // The copy is complete and valid: persist a working set with it in place, and adopt that set only once
         // the server accepts it, so a rejected save leaves the stored channels (and the editor) as they were.
@@ -924,7 +935,7 @@ export default function (view) {
             Id: newId(), Name: '', Number: nextNumber(), LogoData: '', LogoContentType: '',
             LogoStyle: 'Number', LogoSymbol: '', LogoShowName: true,
             Sources: [], AudioLanguage: '', RatingBlocks: [], TransitionWindowMinutes: 0, MinOfficialRating: '', MaxOfficialRating: '', IncludeUnrated: true, Category: 'None',
-            EpisodesPerBlock: 1, KeepMultiPartTogether: true, ShowBumpers: true,
+            EpisodesPerBlock: 1, KeepMultiPartTogether: true, ShowBumpers: true, ShowTransitions: false,
             IncludeEpisodes: true, IncludeMovies: true, IncludeSpecials: false, IncludeMusicVideos: true, IncludeHomeVideos: false, Shuffle: true, LoopMode: 'Shuffle', ShuffleEpisodes: false,
             FavorKind: 'None', FavorStrength: 'Moderate', SubtitleBurnIn: 'Never', Enabled: true
         });

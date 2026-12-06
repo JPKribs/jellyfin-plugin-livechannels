@@ -333,6 +333,12 @@ public partial class ChannelService
     internal static long LeadFor(Channel channel)
         => channel.ShowBumpers ? BumperService.BumperLength.Ticks : 0;
 
+    /// <summary>The transition break's length for a channel: a break's length when the channel shows transitions, else none.</summary>
+    /// <param name="channel">The channel.</param>
+    /// <returns>The lead in ticks.</returns>
+    internal static long TransitionLeadFor(Channel channel)
+        => channel.ShowTransitions ? BumperService.BumperLength.Ticks : 0;
+
     /// <summary>
     /// Releases a channel's in-memory schedule once it has no more active sessions, so an unwatched channel holds
     /// nothing in memory. The on-disk cache remains, so the next tune-in reloads it. A no-op when nothing is cached.

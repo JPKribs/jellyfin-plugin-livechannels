@@ -18,7 +18,9 @@ namespace Jellyfin.Plugin.LiveChannels.Utilities;
 /// <param name="Cursor">The loop cursor for that next pick.</param>
 /// <param name="Pending">How many items of an already-accepted block are still to air from the cursor, so a resumed
 /// walk finishes the block exactly as a fresh walk would instead of re-checking its tail as a new block.</param>
-internal readonly record struct DaypartChainState(DateTime AnchorUtc, DateTime TimeUtc, int Cursor, int Pending = 0);
+/// <param name="Window">The time windows active at the last slot's start (see <see cref="DaypartSchedule.WindowKey"/>),
+/// so a resumed walk opens the next slot with a transition exactly when a fresh walk would.</param>
+internal readonly record struct DaypartChainState(DateTime AnchorUtc, DateTime TimeUtc, int Cursor, int Pending = 0, long Window = DaypartSchedule.NoWindow);
 
 /// <summary>
 /// Builds a time-of-day-aware wall-clock schedule for a channel whose rating limits vary by daypart. Unlike the
@@ -48,6 +50,33 @@ public static class DaypartSchedule
 
     // A slot cut by a placeholder window keeps its Up Next bumper only when at least this much of the item follows.
     private static readonly TimeSpan MinimumCutContent = TimeSpan.FromMinutes(1);
+
+    /// <summary>The window key before the chain has placed a slot: the first slot never opens with a transition.</summary>
+    internal const long NoWindow = -1;
+
+    /// <summary>The window key a placeholder leaves behind: the slot after it always opens with a transition.</summary>
+    internal const long AfterPlaceholder = -2;
+
+    /// <summary>
+    /// Which custom time windows are active at a minute of the day, as one bit per block. Two minutes with the same
+    /// key are in the same window, so a slot whose key differs from the slot before it opens a new window.
+    /// </summary>
+    /// <param name="blocks">The resolved rating blocks.</param>
+    /// <param name="minuteOfDay">The minute of the day, 0-1439.</param>
+    /// <returns>The key, never negative.</returns>
+    internal static long WindowKey(IReadOnlyList<ResolvedRatingBlock> blocks, int minuteOfDay)
+    {
+        long key = 0;
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (!blocks[i].AllDay && blocks[i].ActiveAt(minuteOfDay))
+            {
+                key |= 1L << (i % 62);
+            }
+        }
+
+        return key;
+    }
 
     /// <summary>
     /// Simulates the chain from the anchor and returns the programmes covering <c>[fromUtc, toUtc)</c>.
@@ -105,6 +134,9 @@ public static class DaypartSchedule
     /// placeholder slot; an item that would run into one is cut at its start (one that would start less than
     /// <see cref="MinimumCutSlot"/> before it does not start: the window opens early), and the loop goes on with the
     /// next item after the window.</param>
+    /// <param name="transitionTicks">The transition break's length, or zero when the channel shows none. The first slot
+    /// after a custom window starts or ends, or after a placeholder window, opens with it in place of the Up Next
+    /// break, and its slot grows to fit it when the channel shows no Up Next break.</param>
     /// <returns>The ordered, contiguous programmes covering the window (the first may start before <paramref name="fromUtc"/>; nothing precedes the anchor).</returns>
     internal static IReadOnlyList<ScheduledProgram> BuildResumable(
         IReadOnlyList<ProgramEntry> loop,
@@ -120,7 +152,8 @@ public static class DaypartSchedule
         int maxBlock = int.MaxValue,
         bool exactStart = false,
         bool keepMultiPart = false,
-        PlaceholderWindows? placeholders = null)
+        PlaceholderWindows? placeholders = null,
+        long transitionTicks = 0)
     {
         ArgumentNullException.ThrowIfNull(loop);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -146,6 +179,7 @@ public static class DaypartSchedule
         int cursor;
         var pending = 0;
         var forceFirst = false;
+        var window = NoWindow;
         if (resume is { } prior && prior.AnchorUtc == anchorUtc && prior.TimeUtc != default
             && prior.TimeUtc <= fromUtc && prior.Cursor >= 0 && prior.Cursor < loop.Count)
         {
@@ -153,6 +187,7 @@ public static class DaypartSchedule
             t = prior.TimeUtc;
             cursor = prior.Cursor;
             pending = Math.Max(0, prior.Pending);
+            window = prior.Window;
         }
         else if (exactStart)
         {
@@ -191,6 +226,7 @@ public static class DaypartSchedule
 
                 t = windowEnd;
                 pending = 0;
+                window = AfterPlaceholder;
                 continue;
             }
 
@@ -228,7 +264,14 @@ public static class DaypartSchedule
                 }
             }
 
-            var stop = t + TimeSpan.FromTicks(item.DurationTicks + bumper);
+            // The first slot in a new window opens with the transition break, in place of its Up Next break.
+            var startLocal = TimeZoneInfo.ConvertTimeFromUtc(t, timeZone);
+            var key = WindowKey(blocks, (startLocal.Hour * 60) + startLocal.Minute);
+            var transition = transitionTicks > 0 && window != NoWindow && window != key;
+            window = key;
+            var leadTicks = transition ? Math.Max(bumper, transitionTicks) : bumper;
+
+            var stop = t + TimeSpan.FromTicks(item.DurationTicks + leadTicks);
             if (stop <= t)
             {
                 break; // Defensive: a non-positive duration would not advance the clock.
@@ -237,14 +280,14 @@ public static class DaypartSchedule
             // An item running into a placeholder window is cut where the window opens; the loop goes on with the next
             // item after the window. A cut slot with little of the item left drops its bumper, so what there is
             // shows the item itself rather than its Up Next card and a moment of it.
-            var lead = TimeSpan.FromTicks(bumper);
+            var lead = TimeSpan.FromTicks(leadTicks);
             if (placeholders?.NextStartAfter(t) is { } opens && opens < stop)
             {
                 // Too little of the item would air before the window: it is not started, the window opens now, and
                 // the item is picked again (afresh) when the window ends.
                 if (opens - t < MinimumCutSlot && placeholders.TryFindAt(opens, out var earlyEnd, out var early))
                 {
-                    (cursor, forceFirst, pending) = (pickCursor, pickForced, 0);
+                    (cursor, forceFirst, pending, window) = (pickCursor, pickForced, 0, AfterPlaceholder);
                     if (earlyEnd > fromUtc)
                     {
                         schedule.Add(ScheduledProgram.ForPlaceholder(early, t, earlyEnd));
@@ -258,18 +301,19 @@ public static class DaypartSchedule
                 if (stop - t - lead < MinimumCutContent)
                 {
                     lead = TimeSpan.Zero;
+                    transition = false;
                 }
             }
 
             if (stop > fromUtc)
             {
-                schedule.Add(new ScheduledProgram(item, t, stop) { Lead = lead });
+                schedule.Add(new ScheduledProgram(item, t, stop) { Lead = lead, IsTransition = transition });
             }
 
             t = stop;
         }
 
-        state = new DaypartChainState(anchorUtc, t, cursor, pending);
+        state = new DaypartChainState(anchorUtc, t, cursor, pending, window);
         return schedule;
     }
 

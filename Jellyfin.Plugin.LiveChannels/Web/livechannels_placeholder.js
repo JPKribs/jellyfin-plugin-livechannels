@@ -2,7 +2,7 @@
 // The tool list and the tool app, the rating and placeholder block editors that the Channels and Popular tools share,
 // the card helpers the Channels tool uses for its sources, and the translated text every page gives Stolon's components.
 
-import { createRepeater, createToolApp, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
+import { VALIDATION_MESSAGES, bindValidation, createRepeater, createToolApp, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
 
 // The address each page loads its strings from, for loadTranslations.
 export var TRANSLATIONS_URL = 'livechannels/Translations';
@@ -346,5 +346,75 @@ export function createBlockEditors(options) {
             return rating.concat(placeholder);
         },
         isValid: function () { return ratingList.isValid() && placeholderList.isValid(); }
+    };
+}
+
+// bindBreakLook
+// Wires one break look's fields, all named by one prefix: the source, the card's style and custom file, and the video folder and order. Only the fields the source and style use show, and none while the break is off. A shown file or folder must be filled in.
+//
+// Inputs
+// page [HTMLElement]: The page holding the fields.
+// prefix [string]: The prefix the fields' ids start with.
+// show [HTMLInputElement]: The checkbox that turns the break on.
+// t [object]: The translations handle.
+//
+// Output
+// [object]: setValue(look, fallbackStyle) loads a look, getValue() reads it back, and isValid() marks an empty file or folder that is shown.
+export function bindBreakLook(page, prefix, show, t) {
+    function field(name) { return page.querySelector('#' + prefix + name); }
+    var style = field('Style');
+    if (!style.options.length) {
+        PLACEHOLDER_STYLES.forEach(function (o) {
+            var option = document.createElement('option');
+            option.value = o.value;
+            option.textContent = t.tr(o.key);
+            style.appendChild(option);
+        });
+    }
+
+    function sync() {
+        var videos = field('Source').value === 'Videos';
+        field('Fields').classList.toggle('stolon-hidden', !show.checked);
+        field('CardFields').classList.toggle('stolon-hidden', videos);
+        field('VideoFields').classList.toggle('stolon-hidden', !videos);
+        field('MediaRow').classList.toggle('stolon-hidden', videos || style.value !== 'Custom');
+    }
+
+    function needed(name) {
+        return bindValidation(field(name), {
+            validate: function (value) {
+                return !field(name).closest('.stolon-hidden') && !String(value || '').trim() ? VALIDATION_MESSAGES.required : '';
+            }
+        });
+    }
+
+    var checks = [needed('Media'), needed('Folder')];
+
+    field('Source').addEventListener('change', sync);
+    style.addEventListener('change', sync);
+    show.addEventListener('change', sync);
+
+    return {
+        setValue: function (look, fallbackStyle) {
+            look = look || {};
+            field('Source').value = look.Source || 'Card';
+            style.value = look.Style || fallbackStyle || 'Default';
+            field('Media').value = look.MediaPath || '';
+            field('Folder').value = look.VideoFolder || '';
+            field('Order').value = look.VideoOrder || 'Random';
+            sync();
+        },
+        getValue: function () {
+            return {
+                Source: field('Source').value,
+                Style: style.value,
+                MediaPath: field('Media').value.trim(),
+                VideoFolder: field('Folder').value.trim(),
+                VideoOrder: field('Order').value
+            };
+        },
+        isValid: function () {
+            return checks.map(function (check) { return check.check(); }).every(Boolean);
+        }
     };
 }

@@ -58,6 +58,7 @@
     <JellyfinString Include="LabelMetadata" />
     <JellyfinString Include="LabelNumber" />
     <JellyfinString Include="LabelSize" />
+    <JellyfinString Include="LabelSource" />
     <JellyfinString Include="LabelTextColor" />
     <JellyfinString Include="LabelTitle" />
     <JellyfinString Include="LabelVideoCodec" />
