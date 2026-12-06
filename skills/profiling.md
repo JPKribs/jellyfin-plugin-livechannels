@@ -66,6 +66,8 @@ These causes are common. Check each against the code before you measure anything
 | A schedule rebuilt when nothing it depends on changed | The schedule cache key misses an input, or a save clears it |
 | An ffmpeg run started again for a card or logo already on disk | The file name does not follow its content, or the check runs after the render |
 | A log string built in a hot loop | The string is built even when the level is off |
+| A Jellyfin event handler that does the work itself | A library scan fires it for every item, so queue the work and return |
+| A library query with no `Limit` or type filter | It reads the whole library on every call |
 
 If the code shows the cause, a Tier 1 test is enough to prove it.
 

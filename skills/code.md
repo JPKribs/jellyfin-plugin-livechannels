@@ -221,6 +221,74 @@ export function createBlockEditors(options) {
 * Report results and errors with `shared.setStatus`.
 * Register every poller and observer with the page handle so `viewhide` stops it.
 
+## Inside Jellyfin
+
+The plugin runs in Jellyfin's process. Its threads, memory, disk, and database are the server's, so a slow or stuck plugin slows every stream on the server. These rules keep its cost small and bounded. See [profiling.md](profiling.md) to measure a cost.
+
+### Threads
+
+* Never block on a task with `.Result`, `.Wait()`, or `GetAwaiter().GetResult()`. Await it all the way up.
+* Never start long work with a bare `Task.Run` or a discarded `_ =` task. Hand it to a service or queue that owns it, logs its failure, and stops it on shutdown. A short call that catches its own failure, such as `ActivityLogger.Log`, is the exception.
+* Never call `Thread.Sleep`. Wait with `Task.Delay` and the token.
+* Stop every loop, wait, and child process when its token is cancelled, so Jellyfin never waits on the plugin to shut down.
+* Hold a lock for the shortest time, and never across an `await`.
+
+### Jellyfin Events
+
+* A handler for a library, playback, session, or task event checks whether the event concerns it, queues the work, and returns. A library scan fires thousands of events, on Jellyfin's own thread.
+* Batch or debounce what the handler queues, so a scan of 10,000 items is one pass and not 10,000.
+* Never throw from a handler. Catch, log, and return.
+* Subscribe in `StartAsync` and unsubscribe in `StopAsync` or `Dispose`. A handler left behind keeps its service alive and runs after it stops.
+
+### Library Queries
+
+* Narrow every `InternalItemsQuery` with `IncludeItemTypes`, a parent, or ids. Use `Recursive = true` only with one of those.
+* Set `Limit` and page through anything that grows with the library. Never load a whole library into a list.
+* Ask only for what the code reads. Leave `DtoOptions` fields and images off unless a page shows them.
+* Ask once per run, not once per item. Use `PerRunLookup` when the answer does not change inside a run.
+
+### Calls to Other Servers
+
+* Send every call through `StolonHttp` or a named client from `IHttpClientFactory`. Never build an `HttpClient` per call.
+* Give every call a timeout and the token. Retry only through `RetryPolicy` or `StolonRetryHandler`, with backoff, and stop calling a host that keeps failing with `CircuitBreaker`.
+* Cap every response body, and stream a download through Stolon's stream helpers. Never read a large body into memory.
+* Run independent calls with `ConcurrentTaskRunner`, with a limit that respects the other server.
+
+### Child Processes
+
+* Start a process with `UseShellExecute = false` and `ArgumentList`, never through a shell. Build every ffmpeg argument list in a `Utilities` class.
+* Give every run a time limit, and end it with `Kill(entireProcessTree: true)` on a timeout or a cancel.
+* Read its output and errors asynchronously while it runs, so a full pipe never stalls it.
+* Track every process the plugin starts, and end it when its work ends or the plugin stops. Leave none running after a restart.
+* Limit how many run at once.
+
+### Background Work
+
+* Put heavy or periodic work in a scheduled task through `PluginScheduledTask`, so an admin can see, move, and cancel it. A hosted service only reacts to events or holds a connection open.
+* A loop in a hosted service waits with `PeriodicTimer` or `Task.Delay`, never a spin. Add jitter when it calls another server.
+* A tool that is off costs nothing. It subscribes to no event, runs no timer, starts no process, and opens no file. Check the switch at start and on every settings change.
+* Keep constructors and `StartAsync` cheap. Never scan, call out, or open a large file while Jellyfin starts. Defer it to the first use or the first task run.
+* Bound every queue, cache, and degree of parallelism. Nothing grows without a limit.
+* End every ffmpeg a stream starts when the stream closes, and close the stream in Jellyfin with `CloseInJellyfinAsync`.
+
+### Settings and Stored Data
+
+* Save the settings only when a value changes, never in a loop or on a timer. Each save rewrites the file and tells every listener.
+* Keep data that grows, such as history, logs, and state, out of the settings. Store it in the plugin's data folder with `JsonFileStore` or SQLite.
+* Give every log, history, and cache a limit by count, size, or age, and prune it on a schedule.
+
+### Footprint
+
+* Add a package only when Stolon and Jellyfin have nothing for the need.
+* Reference `Jellyfin.*` and `Microsoft.Extensions.*` packages for compiling only, with `ExcludeAssets` set to `runtime`. Jellyfin already loads them, and a second copy can clash with the server's.
+* Ship no assembly, tool, or font that nothing uses.
+
+### Pages
+
+* Poll only while the page is shown and the browser tab is visible. Slow the poll down when nothing changes.
+* Load a section's data when it opens, not when the page opens.
+* Ask the server for one page of a list at a time, never the whole list.
+
 ## Security
 
 * Guard every route in `LiveChannelsController` with `[Authorize(Policy = "RequiresElevation")]`, which the controller carries. The one exception is `Translations`, which serves the page strings with `[AllowAnonymous]`, since they are not secret.
@@ -244,4 +312,5 @@ Every change has tests. See [testing.md](testing.md) for each layer, how to writ
 * [ ] Inline comments appear only above branches, and say why.
 * [ ] Every change has tests that pass, per [testing.md](testing.md).
 * [ ] The [security](#security) rules hold.
+* [ ] The [Inside Jellyfin](#inside-jellyfin) rules hold, and a tool that is off costs nothing.
 * [ ] `dotnet build` shows no warnings.

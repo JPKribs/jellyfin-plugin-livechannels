@@ -55,6 +55,7 @@ The check to run on your own changes before you call them done. People and AI as
 * [ ] Inline comments sit only above branches and say why.
 * [ ] No commented out code, TODO, or debug output.
 * [ ] The [security](code.md#security) rules hold.
+* [ ] The [Inside Jellyfin](code.md#inside-jellyfin) rules hold, and a tool that is off costs nothing.
 * [ ] `dotnet build` shows no warnings.
 * [ ] `git grep -n "jpk-"` finds nothing but this line.
 * [ ] Every activity entry and server log line passes the [logging checklist](logging.md#checklist).
