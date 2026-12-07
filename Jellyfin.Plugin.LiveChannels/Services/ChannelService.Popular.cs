@@ -109,6 +109,7 @@ public partial class ChannelService
             BumperPath = src.BumperPath,
             BumperOrder = src.BumperOrder,
             BumperName = src.BumperName,
+            BumpersInGuide = src.BumpersInGuide,
             Category = src.Category,
             Years = src.Years,
             MinCommunityRating = src.MinCommunityRating,

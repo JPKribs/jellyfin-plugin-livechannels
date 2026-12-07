@@ -313,8 +313,8 @@ public static class ConfigurationValidator
     // offline) shows black or airs no bumpers, and must not block saving anything else.
     private static void ValidateBreaks(Channel channel, string? language)
     {
-        if (!Enum.IsDefined(channel.WarmUpPlacement) || !Enum.IsDefined(channel.WarmUpLook.Style)
-            || !Enum.IsDefined(channel.NextUpPlacement) || !Enum.IsDefined(channel.NextUpLook.Style)
+        if (!Enum.IsDefined(channel.WarmUpPlacement) || !Enum.IsDefined(channel.WarmUpLook.Style) || !Enum.IsDefined(channel.WarmUpLook.Tone)
+            || !Enum.IsDefined(channel.NextUpPlacement) || !Enum.IsDefined(channel.NextUpLook.Style) || !Enum.IsDefined(channel.NextUpLook.Tone)
             || !Enum.IsDefined(channel.BumperPlacement) || !Enum.IsDefined(channel.BumperOrder))
         {
             throw Reject(language, TranslationKeys.ErrorBreakLook, Describe(channel, language));

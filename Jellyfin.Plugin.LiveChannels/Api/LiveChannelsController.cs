@@ -70,53 +70,56 @@ public class LiveChannelsController : ControllerBase
         => StolonTranslations.Serve(language, Request, Response);
 
     /// <summary>
-    /// A still of a channel's Next up card in a style, for the settings page. It names the channel's coming item, or
-    /// a sample when the channel is not saved yet.
+    /// A channel's Next up card in a style as a looping GIF, for the settings page. It names a sample movie.
     /// </summary>
     /// <param name="channelId">The channel, or blank for one not saved yet.</param>
     /// <param name="style">The card's style.</param>
     /// <param name="mediaPath">The image, GIF or video on the server a Custom card is drawn over.</param>
+    /// <param name="tone">The card's tone.</param>
+    /// <param name="showDetails">Whether a Custom card draws its details over the file.</param>
     /// <param name="language">The language the sample is named in.</param>
     /// <param name="cancellationToken">Ends the render when the page goes away.</param>
-    /// <returns>The JPEG; 400 for an unknown style; 404 when it cannot be rendered. A Custom file that is missing shows the Default look, as the card itself does.</returns>
+    /// <returns>The GIF; 400 for an unknown style or tone; 404 when it cannot be rendered. A Custom file that is missing shows the Default look, as the card itself does.</returns>
     [HttpGet("NextUpPreview")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [Produces("image/jpeg")]
-    public async Task<ActionResult> NextUpPreview([FromQuery] string? channelId, [FromQuery] PlaceholderStyle style, [FromQuery] string? mediaPath, [FromQuery] string? language, CancellationToken cancellationToken)
+    [Produces("image/gif")]
+    public async Task<ActionResult> NextUpPreview([FromQuery] string? channelId, [FromQuery] PlaceholderStyle style, [FromQuery] string? mediaPath, [FromQuery] CardTone tone, [FromQuery] bool? showDetails, [FromQuery] string? language, CancellationToken cancellationToken)
     {
-        if (!Enum.IsDefined(style))
+        if (!Enum.IsDefined(style) || !Enum.IsDefined(tone))
         {
             return BadRequest();
         }
 
-        var look = new BreakLook { Style = style, MediaPath = mediaPath?.Trim() ?? string.Empty };
-        var jpeg = await _tv.RenderNextUpPreviewAsync(channelId, look, language, cancellationToken).ConfigureAwait(false);
-        return jpeg is null ? NotFound() : File(jpeg, "image/jpeg");
+        var look = new BreakLook { Style = style, MediaPath = mediaPath?.Trim() ?? string.Empty, Tone = tone, ShowDetails = showDetails ?? true };
+        var gif = await _tv.RenderNextUpPreviewAsync(channelId, look, language, cancellationToken).ConfigureAwait(false);
+        return gif is null ? NotFound() : File(gif, "image/gif");
     }
 
-    /// <summary>A still of a channel's warm up card in a style, for the settings page.</summary>
+    /// <summary>A channel's warm up card in a style as a looping GIF, for the settings page.</summary>
     /// <param name="channelId">The channel, or blank for one not saved yet.</param>
     /// <param name="style">The card's style.</param>
     /// <param name="mediaPath">The image, GIF or video on the server a Custom card is drawn over.</param>
+    /// <param name="tone">The card's tone.</param>
+    /// <param name="showDetails">Whether a Custom card draws its details over the file.</param>
     /// <param name="cancellationToken">Ends the render when the page goes away.</param>
-    /// <returns>The JPEG; 400 for an unknown style; 404 when it cannot be rendered. A Custom file that is missing shows the Default look, as the card itself does.</returns>
+    /// <returns>The GIF; 400 for an unknown style or tone; 404 when it cannot be rendered. A Custom file that is missing shows the Default look, as the card itself does.</returns>
     [HttpGet("WarmUpPreview")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [Produces("image/jpeg")]
-    public async Task<ActionResult> WarmUpPreview([FromQuery] string? channelId, [FromQuery] PlaceholderStyle style, [FromQuery] string? mediaPath, CancellationToken cancellationToken)
+    [Produces("image/gif")]
+    public async Task<ActionResult> WarmUpPreview([FromQuery] string? channelId, [FromQuery] PlaceholderStyle style, [FromQuery] string? mediaPath, [FromQuery] CardTone tone, [FromQuery] bool? showDetails, CancellationToken cancellationToken)
     {
-        if (!Enum.IsDefined(style))
+        if (!Enum.IsDefined(style) || !Enum.IsDefined(tone))
         {
             return BadRequest();
         }
 
-        var look = new BreakLook { Style = style, MediaPath = mediaPath?.Trim() ?? string.Empty };
-        var jpeg = await _tv.RenderWarmUpPreviewAsync(channelId, look, cancellationToken).ConfigureAwait(false);
-        return jpeg is null ? NotFound() : File(jpeg, "image/jpeg");
+        var look = new BreakLook { Style = style, MediaPath = mediaPath?.Trim() ?? string.Empty, Tone = tone, ShowDetails = showDetails ?? true };
+        var gif = await _tv.RenderWarmUpPreviewAsync(channelId, look, cancellationToken).ConfigureAwait(false);
+        return gif is null ? NotFound() : File(gif, "image/gif");
     }
 
     /// <summary>

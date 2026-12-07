@@ -332,13 +332,52 @@ public sealed class BumperCardTests : IDisposable
     }
 
     [Fact]
-    public void TheTuneInCard_PlaysTheChord()
+    public void TheLayer_PlaysTheChord_UnlessAnotherToneIsChosen()
     {
         var strips = new LineStrips(Path.Combine(_dir, "card"), 1280, 720);
-        var args = string.Join(" ", IntroService.BuildSourceArguments(null, strips, "/tmp/out.mp4", null));
+        var args = string.Join(" ", BumperArguments.BuildLayerArguments(strips, "/tmp/scrim.png", null, "/tmp/font.ttf", "/tmp/caption.txt", 1, "/tmp/out.mp4"));
         Assert.Contains("aevalsrc=", args, StringComparison.Ordinal);
         Assert.Contains(BumperArguments.ChordFilter + "[a]", args, StringComparison.Ordinal);
         Assert.DoesNotContain("anullsrc", args, StringComparison.Ordinal);
+
+        var silent = string.Join(" ", BumperArguments.BuildLayerArguments(strips, "/tmp/scrim.png", null, "/tmp/font.ttf", "/tmp/caption.txt", 1, "/tmp/out.mp4", CardTone.Silent));
+        Assert.Contains("anullsrc", silent, StringComparison.Ordinal);
+        Assert.DoesNotContain("aevalsrc=", silent, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(CardTone.Chord)]
+    [InlineData(CardTone.Chime)]
+    [InlineData(CardTone.Hum)]
+    [InlineData(CardTone.Silent)]
+    public void EveryTone_IsCutToTheCardsLength(CardTone tone)
+    {
+        var source = BumperArguments.ToneSource(tone, IntroService.IntroSeconds);
+        Assert.Contains("d=" + IntroService.IntroSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), source, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrEmpty(BumperArguments.ToneFilter(tone)));
+    }
+
+    [Fact]
+    public void TheLookStamp_NamesOnlyWhatChangesTheCard()
+    {
+        Assert.Equal(string.Empty, BumperService.LookStamp(new BreakLook()));
+        Assert.Equal("|Hum", BumperService.LookStamp(new BreakLook { Tone = CardTone.Hum }));
+        Assert.Equal("|Custom|/m/a.gif|bare", BumperService.LookStamp(new BreakLook { Style = PlaceholderStyle.Custom, MediaPath = "/m/a.gif", ShowDetails = false }));
+
+        // Showing the details or not only matters over a custom file.
+        Assert.Equal(BumperService.LookStamp(new BreakLook { Style = PlaceholderStyle.Rain }), BumperService.LookStamp(new BreakLook { Style = PlaceholderStyle.Rain, ShowDetails = false }));
+        Assert.True(BumperService.ShowsDetails(new BreakLook { Style = PlaceholderStyle.Rain, ShowDetails = false }));
+    }
+
+    [Fact]
+    public void ThePreviewGif_IsSmall_AndLoops()
+    {
+        var args = BumperArguments.BuildGifArguments("/tmp/clip.mp4", "/tmp/out.gif");
+        var joined = string.Join(" ", args);
+        Assert.Contains("palettegen", joined, StringComparison.Ordinal);
+        Assert.Contains("paletteuse", joined, StringComparison.Ordinal);
+        Assert.Contains("-loop 0", joined, StringComparison.Ordinal);
+        Assert.Equal("/tmp/out.gif", args[^1]);
     }
 
     [Fact]

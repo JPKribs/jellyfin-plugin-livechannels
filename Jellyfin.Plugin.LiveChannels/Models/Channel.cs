@@ -157,6 +157,9 @@ public class Channel
     /// <summary>Gets or sets the name the guide gives a bumper.</summary>
     public string BumperName { get; set; } = DefaultBumperName;
 
+    /// <summary>Gets or sets a value indicating whether bumpers are listed in the guide. When off, each bumper's time is folded into the end of the item before it.</summary>
+    public bool BumpersInGuide { get; set; } = true;
+
     /// <summary>The guide name a bumper gets when none is set.</summary>
     public const string DefaultBumperName = "Bumper";
 

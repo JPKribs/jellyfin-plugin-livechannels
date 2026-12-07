@@ -196,6 +196,23 @@
                                         <label for="warmUpMedia" data-str="LabelPlaceholderMedia">Image, GIF or video</label>
                                         <input is="emby-input" type="text" id="warmUpMedia" autocomplete="off" placeholder="/path/on/the/server/card.gif" />
                                     </div>
+                                    <div class="checkboxContainer checkboxContainer-withDescription" id="warmUpDetailsRow">
+                                        <label class="emby-checkbox-label">
+                                            <input type="checkbox" is="emby-checkbox" id="warmUpDetails" />
+                                            <span class="checkboxLabel" data-str="LabelWarmUpDetails">Show the logo and countdown over the file</span>
+                                        </label>
+                                        <div class="fieldDescription" data-str="HelpCardDetails">Off plays the file alone.</div>
+                                    </div>
+                                    <div class="selectContainer">
+                                        <label class="selectLabel" for="warmUpTone" data-str="LabelTone">Tone</label>
+                                        <select is="emby-select" id="warmUpTone">
+                                            <option value="Chord" data-str="OptionChord">Chord</option>
+                                            <option value="Chime" data-str="OptionChime">Chime</option>
+                                            <option value="Hum" data-str="OptionHum">Hum</option>
+                                            <option value="Silent" data-str="OptionSilent">Silent</option>
+                                        </select>
+                                        <div class="fieldDescription" data-str="HelpCardTone">The sound the card plays.</div>
+                                    </div>
                                     <div class="selectContainer">
                                         <label class="selectLabel" data-str="Preview">Preview</label>
                                         <div id="warmUpPreviewHost"></div>
@@ -223,10 +240,27 @@
                                         <label for="nextUpMedia" data-str="LabelPlaceholderMedia">Image, GIF or video</label>
                                         <input is="emby-input" type="text" id="nextUpMedia" autocomplete="off" placeholder="/path/on/the/server/card.gif" />
                                     </div>
+                                    <div class="checkboxContainer checkboxContainer-withDescription" id="nextUpDetailsRow">
+                                        <label class="emby-checkbox-label">
+                                            <input type="checkbox" is="emby-checkbox" id="nextUpDetails" />
+                                            <span class="checkboxLabel" data-str="LabelNextUpDetails">Show the item's details over the file</span>
+                                        </label>
+                                        <div class="fieldDescription" data-str="HelpCardDetails">Off plays the file alone.</div>
+                                    </div>
+                                    <div class="selectContainer">
+                                        <label class="selectLabel" for="nextUpTone" data-str="LabelTone">Tone</label>
+                                        <select is="emby-select" id="nextUpTone">
+                                            <option value="Chord" data-str="OptionChord">Chord</option>
+                                            <option value="Chime" data-str="OptionChime">Chime</option>
+                                            <option value="Hum" data-str="OptionHum">Hum</option>
+                                            <option value="Silent" data-str="OptionSilent">Silent</option>
+                                        </select>
+                                        <div class="fieldDescription" data-str="HelpCardTone">The sound the card plays.</div>
+                                    </div>
                                     <div class="selectContainer">
                                         <label class="selectLabel" data-str="Preview">Preview</label>
                                         <div id="nextUpPreviewHost"></div>
-                                        <div class="fieldDescription" data-str="HelpNextUpPreview">The card for the channel's next item, or a sample before the channel is saved.</div>
+                                        <div class="fieldDescription" data-str="HelpNextUpPreview">The card for a sample movie, with the channel's logo.</div>
                                     </div>
                                 </div>
                                 <h3 class="stolon-subsection-title" data-str="HeaderBumpers">Bumpers</h3>
@@ -238,7 +272,7 @@
                                         <option value="Random" data-str="OptionRandom">Random</option>
                                         <option value="Disabled" data-str="Disabled">Disabled</option>
                                     </select>
-                                    <div class="fieldDescription" data-str="HelpBumperPlacement">A video of its own between scheduled items, listed in the guide. Between scheduling blocks plays one after each block of a series, each movie and each time window change, and Random after about one item in three.</div>
+                                    <div class="fieldDescription" data-str="HelpBumperPlacement">A video of its own between scheduled items. Between scheduling blocks plays one after each block of a series, each movie and each time window change, and Random after about one item in three.</div>
                                 </div>
                                 <div id="bumperFields" class="stolon-indent">
                                     <div class="inputContainer">
@@ -253,7 +287,14 @@
                                         </select>
                                         <div class="fieldDescription" data-str="HelpVideoOrder">How videos are picked from a folder.</div>
                                     </div>
-                                    <div class="inputContainer">
+                                    <div class="checkboxContainer checkboxContainer-withDescription">
+                                        <label class="emby-checkbox-label">
+                                            <input type="checkbox" is="emby-checkbox" id="bumpersInGuide" />
+                                            <span class="checkboxLabel" data-str="LabelBumpersInGuide">Show bumpers in guide</span>
+                                        </label>
+                                        <div class="fieldDescription" data-str="HelpBumpersInGuide">Off folds each bumper's time into the end of the item before it.</div>
+                                    </div>
+                                    <div class="inputContainer" id="bumperNameRow">
                                         <label for="bumperName" data-str="LabelGuideName">Guide name</label>
                                         <input is="emby-input" type="text" id="bumperName" autocomplete="off" maxlength="200" placeholder="Bumper" />
                                         <div class="fieldDescription" data-str="HelpBumperName">Shown before each bumper's title in the guide, such as Bumper · Station ID. The title is the video's own, or its file name.</div>

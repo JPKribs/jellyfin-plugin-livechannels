@@ -508,6 +508,33 @@ public sealed class BreakTests : IDisposable
         return Enumerable.Range(0, count).Select(i => BumperLibrary.Entry("/bumpers/" + i + ".mp4", "Bumper", probe)).ToList();
     }
 
+    [Fact]
+    public void BumpersHiddenFromTheGuide_FoldIntoTheItemBeforeThem()
+    {
+        var t0 = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        ProgramEntry Entry(string title, bool bumper = false) => new(Guid.NewGuid(), title, null, TimeSpan.FromMinutes(1).Ticks, null) { IsBumper = bumper };
+        var schedule = new List<ScheduledProgram>
+        {
+            new(Entry("Opening bumper", bumper: true), t0, t0.AddMinutes(1)),
+            new(Entry("A"), t0.AddMinutes(1), t0.AddMinutes(31)) { Lead = TimeSpan.FromSeconds(10) },
+            new(Entry("Bumper", bumper: true), t0.AddMinutes(31), t0.AddMinutes(32)),
+            new(Entry("B"), t0.AddMinutes(32), t0.AddMinutes(62)),
+        };
+
+        Assert.Same(schedule, LiveChannelsTvService.GuideSlots(schedule, showBumpers: true));
+
+        var slots = LiveChannelsTvService.GuideSlots(schedule, showBumpers: false);
+        Assert.Equal(new[] { "A", "B" }, slots.Select(s => s.Program.Title));
+
+        // A bumper that opens the window joins the item after it, whose entry still starts on time.
+        Assert.Equal(t0, slots[0].Start);
+        Assert.Equal(t0.AddMinutes(1).AddSeconds(10), slots[0].ContentStart);
+
+        // Any other joins the end of the item before it, so the guide still covers every minute.
+        Assert.Equal(t0.AddMinutes(32), slots[0].Stop);
+        Assert.Equal(t0.AddMinutes(32), slots[1].Start);
+    }
+
     private static Channel Channel()
         => new() { Id = "id1", Name = "Ch1", Number = 1, Sources = { new LibrarySource { LibraryId = "lib" } } };
 

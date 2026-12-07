@@ -289,6 +289,50 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         return result;
     }
 
+    /// <summary>
+    /// The slots the guide lists. With bumpers hidden from the guide, each bumper's time is folded into the end of
+    /// the slot before it (or the start of the one after, when it opens the window), so the guide still covers every
+    /// minute without listing the bumper.
+    /// </summary>
+    /// <param name="schedule">The timeline.</param>
+    /// <param name="showBumpers">Whether bumpers are listed.</param>
+    /// <returns>The slots to publish.</returns>
+    internal static IReadOnlyList<ScheduledProgram> GuideSlots(IReadOnlyList<ScheduledProgram> schedule, bool showBumpers)
+    {
+        if (showBumpers || !schedule.Any(s => s.Program.IsBumper))
+        {
+            return schedule;
+        }
+
+        var slots = new List<ScheduledProgram>(schedule.Count);
+        DateTime? pending = null;
+        foreach (var slot in schedule)
+        {
+            if (slot.Program.IsBumper)
+            {
+                if (slots.Count > 0)
+                {
+                    var last = slots[^1];
+                    slots[^1] = new ScheduledProgram(last.Program, last.Start, slot.Stop) { Lead = last.Lead };
+                }
+                else
+                {
+                    pending ??= slot.Start;
+                }
+
+                continue;
+            }
+
+            // A slot that takes in a bumper before it starts earlier, its own entry later by the same amount.
+            slots.Add(pending is { } start
+                ? new ScheduledProgram(slot.Program, start, slot.Stop) { Lead = slot.Lead + (slot.Start - start) }
+                : slot);
+            pending = null;
+        }
+
+        return slots;
+    }
+
     /// <inheritdoc />
     public Task<IEnumerable<ProgramInfo>> GetProgramsAsync(string channelId, DateTime startDateUtc, DateTime endDateUtc, CancellationToken cancellationToken)
     {
@@ -309,7 +353,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
             return Task.FromResult(Enumerable.Empty<ProgramInfo>());
         }
 
-        var schedule = _channels.BuildTimeline(channel, programs, startDateUtc, endDateUtc);
+        var schedule = GuideSlots(_channels.BuildTimeline(channel, programs, startDateUtc, endDateUtc), channel.BumpersInGuide);
         var now = DateTime.UtcNow;
 
         var list = new List<ProgramInfo>(schedule.Count);
@@ -1934,30 +1978,36 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
     }
 
     /// <summary>
-    /// A still of a channel's Next up card in a look, for the settings page. It names the channel's coming item, or a
-    /// sample when the channel is not saved yet or has nothing scheduled. <c>null</c> when it cannot be rendered.
+    /// A channel's Next up card in a look as a looping GIF, for the settings page. It always names a sample movie, so
+    /// the preview shows the card the same way whatever the schedule holds. <c>null</c> when it cannot be rendered.
     /// </summary>
     /// <param name="channelId">The channel, or <c>null</c> for a channel not saved yet.</param>
     /// <param name="look">The look to show.</param>
     /// <param name="language">The language the sample is named in.</param>
     /// <param name="cancellationToken">Ends the render.</param>
-    /// <returns>The JPEG, or <c>null</c>.</returns>
+    /// <returns>The GIF, or <c>null</c>.</returns>
     public async Task<byte[]?> RenderNextUpPreviewAsync(string? channelId, BreakLook look, string? language, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(look);
         var saved = _channels.FindChannel(channelId);
         var channel = saved ?? new Channel { Id = "preview", Name = "Live Channels", Number = 0 };
         var logo = saved is null ? null : await EnsureLogoAsync(saved, cancellationToken).ConfigureAwait(false);
-        var program = saved is null ? null : ComingItem(saved);
-        program ??= new ProgramEntry(Guid.Empty, StolonTranslations.Format(TranslationKeys.PreviewSampleTitle, language), null, TimeSpan.FromMinutes(30).Ticks, null) { ItemKind = "Movie", IsMovie = true };
+        var program = new ProgramEntry(Guid.Empty, StolonTranslations.Format(TranslationKeys.PreviewSampleTitle, language), null, TimeSpan.FromMinutes(30).Ticks, null)
+        {
+            ItemKind = "Movie",
+            IsMovie = true,
+            Year = DateTime.UtcNow.Year,
+            OfficialRating = "PG",
+            CommunityRating = 7.8f,
+        };
         return await _streams.RenderNextUpPreviewAsync(channel, program, look, logo, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>A still of a channel's warm up card in a look, with its logo, or a sample channel's when it is not saved yet.</summary>
+    /// <summary>A channel's warm up card in a look as a looping GIF, with its logo, or a sample channel's when it is not saved yet.</summary>
     /// <param name="channelId">The channel, or blank.</param>
     /// <param name="look">The look to draw.</param>
     /// <param name="cancellationToken">Stops the render.</param>
-    /// <returns>A JPEG, or <c>null</c>.</returns>
+    /// <returns>A GIF, or <c>null</c>.</returns>
     public async Task<byte[]?> RenderWarmUpPreviewAsync(string? channelId, BreakLook look, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(look);
@@ -1965,28 +2015,6 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         var channel = saved ?? new Channel { Id = "preview", Name = "Live Channels", Number = 0 };
         var logo = saved is null ? null : await EnsureLogoAsync(saved, cancellationToken).ConfigureAwait(false);
         return await _intros.RenderPreviewAsync(channel, look, logo, cancellationToken).ConfigureAwait(false);
-    }
-
-    // The next item the channel's schedule airs, or null.
-    private ProgramEntry? ComingItem(Channel channel)
-    {
-        try
-        {
-            var programs = _channels.ResolvePrograms(channel, keepInMemory: false);
-            if (programs.Count == 0)
-            {
-                return null;
-            }
-
-            var now = DateTime.UtcNow;
-            return _channels.BuildTimeline(channel, programs, now, now.AddHours(12))
-                .FirstOrDefault(s => s.Start > now && !s.Program.IsPlaceholder && !s.Program.IsBumper)?.Program;
-        }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException)
-        {
-            _logger.LogDebug(ex, "Live Channels: no coming item for the Next up preview of {Name}", channel.Name);
-            return null;
-        }
     }
 
     // Writes (once) the channel's logo to disk and returns its path, so it can be set as ChannelInfo.ImagePath

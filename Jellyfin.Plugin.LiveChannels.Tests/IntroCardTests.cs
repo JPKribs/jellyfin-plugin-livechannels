@@ -29,26 +29,23 @@ public class IntroCardTests
         try
         {
             var fonts = BumperFonts.Extract(Path.Combine(dir, "fonts"), null)!;
-            var (label, number) = BumperLayout.Countdown(1920, 1080, fonts);
-            var strips = new LineStrips(Path.Combine(dir, "card"), 1920, 1080);
-            var args = IntroService.BuildSourceArguments(null, strips, "/tmp/out.mp4", null, (label, number, "/tmp/label.txt", "/tmp/number.txt"));
+            var layout = BumperLayout.CountdownOnly(1920, 1080, fonts);
+            var args = BumperArguments.BuildItemArguments(layout, "/tmp/layer.mp4", null, BumperShapeFiles.Under("/tmp/w"), text => "/tmp/" + (text == layout.CountdownLabel.Text ? "label" : "number") + ".txt", "/tmp/out.mp4");
             var filter = args[args.IndexOf("-filter_complex") + 1];
 
+            // Only the countdown and the bar: no artwork, info rows or rating.
+            Assert.Equal(ArtShape.None, layout.Shape);
+            Assert.Empty(layout.Rows);
+            Assert.Null(layout.Badge);
             Assert.Contains("textfile='/tmp/label.txt'", filter, StringComparison.Ordinal);
             Assert.Contains("textfile='/tmp/number.txt':expansion=normal", filter, StringComparison.Ordinal);
-            Assert.Contains(":x=" + number.X + "-tw:", filter, StringComparison.Ordinal);
-            Assert.Equal("%{eif:max(1,ceil(10-t)):d}", BumperArguments.CountdownNumber(number, IntroService.IntroSeconds).Text);
-            Assert.Equal(1920 - 108, number.X);
+            Assert.Equal("%{eif:max(1,ceil(10-t)):d}", BumperArguments.CountdownNumber(layout.CountdownNumber, IntroService.IntroSeconds).Text);
+            Assert.Equal(1920 - 108, layout.CountdownNumber.X);
 
             // The bar along the bottom is the Next up card's.
             var bar = BumperLayout.BarHeightFor(1080);
-            Assert.Contains(BumperArguments.BarSource(1920, bar, IntroService.IntroSeconds) + "[bar]", filter, StringComparison.Ordinal);
-            Assert.Contains("overlay=x=" + BumperArguments.BarX(IntroService.IntroSeconds) + ":y=" + (1080 - bar), filter, StringComparison.Ordinal);
-
-            // Without one, the card is as before.
-            var plain = string.Join(" ", IntroService.BuildSourceArguments(null, strips, "/tmp/out.mp4", null));
-            Assert.DoesNotContain("number.txt", plain, StringComparison.Ordinal);
-            Assert.DoesNotContain("[bar]", plain, StringComparison.Ordinal);
+            Assert.Equal(bar, layout.BarHeight);
+            Assert.Contains(BumperArguments.BarSource(1920, bar, IntroService.IntroSeconds), filter, StringComparison.Ordinal);
         }
         finally
         {
@@ -115,12 +112,13 @@ public class IntroCardTests
             var logo = Path.Combine(dir, "logo.png");
             File.WriteAllBytes(logo, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
             var header = BumperLayout.Header(1080 / 720.0);
-            var filter = string.Join(" ", IntroService.BuildSourceArguments(logo, new LineStrips(Path.Combine(dir, "card"), 1920, 1080), "/tmp/out.mp4", null));
+            var strips = new LineStrips(Path.Combine(dir, "card"), 1920, 1080);
+            var filter = string.Join(" ", BumperArguments.BuildLayerArguments(strips, "/tmp/scrim.png", IntroService.LogoInput(logo, IntroService.IntroSeconds), "/tmp/font.ttf", "/tmp/caption.txt", 1080 / 720.0, "/tmp/out.mp4"));
 
             Assert.Equal((54, 84, 27, 3), (header.Margin, header.LogoHeight, header.Gutter, header.Border));
             Assert.Contains("scale=-2:84:", filter, StringComparison.Ordinal);
             Assert.Contains("pad=iw+54:ih+54:27:27:", filter, StringComparison.Ordinal);
-            Assert.Contains("[bg2][logo]overlay=x=54:y=54:", filter, StringComparison.Ordinal);
+            Assert.Contains("[bg][header]overlay=x=54:y=54:", filter, StringComparison.Ordinal);
         }
         finally
         {
@@ -131,14 +129,26 @@ public class IntroCardTests
     [Fact]
     public void AStyledCard_DrawsOverTheScene_InPlaceOfTheLines()
     {
-        var strips = new LineStrips("/tmp/card", 1920, 1080);
-        var args = IntroService.BuildSourceArguments(null, strips, "/tmp/out.mp4", null, null, ("/tmp/scene.mp4", 0.15));
+        var args = BumperArguments.BuildLayerArguments("/tmp/scene.mp4", 0.15, 1920, "/tmp/scrim.png", null, "/tmp/font.ttf", "/tmp/caption.txt", 1.5, "/tmp/out.mp4");
         var joined = string.Join(" ", args);
 
         Assert.Contains("-i /tmp/scene.mp4", joined, StringComparison.Ordinal);
         Assert.Contains("color=black@0.15", joined, StringComparison.Ordinal);
-        Assert.DoesNotContain(strips.Strips[0], joined, StringComparison.Ordinal);
-        Assert.DoesNotContain(strips.Mask, joined, StringComparison.Ordinal);
+        Assert.DoesNotContain("gradients=", joined, StringComparison.Ordinal);
+        Assert.Contains("/tmp/scrim.png", joined, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ACustomFileShownAlone_HasNoScrimOrHeader_ButKeepsItsTone()
+    {
+        var args = BumperArguments.BuildLayerArguments("/tmp/scene.mp4", 0, 1920, "/tmp/scrim.png", (["-i", "/tmp/logo.png"], true), "/tmp/font.ttf", "/tmp/caption.txt", 1.5, "/tmp/out.mp4", CardTone.Chime, details: false);
+        var joined = string.Join(" ", args);
+
+        Assert.DoesNotContain("/tmp/scrim.png", joined, StringComparison.Ordinal);
+        Assert.DoesNotContain("/tmp/logo.png", joined, StringComparison.Ordinal);
+        Assert.DoesNotContain("drawtext", joined, StringComparison.Ordinal);
+        Assert.Contains("[lines]null[top]", joined, StringComparison.Ordinal);
+        Assert.Contains(BumperArguments.ToneSource(CardTone.Chime, BumperArguments.Seconds), joined, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -171,7 +181,7 @@ public class IntroCardTests
 
             var preview = await intros.RenderPreviewAsync(channel, channel.WarmUpLook, null, CancellationToken.None);
             Assert.NotNull(preview);
-            Assert.Equal(0xFF, preview![0]);
+            Assert.Equal("GIF8"u8.ToArray(), preview![..4]);
 
             // A card in another look is never played in its stead.
             channel.WarmUpLook = new BreakLook();
@@ -244,42 +254,32 @@ public class IntroCardTests
     }
 
     [Fact]
-    public void SourceArgumentsComposeAtTheFrameSizeWithAndWithoutALogo()
+    public void TheLayerComposesAtTheFrameSize_WithAndWithoutALogo()
     {
         var strips = new LineStrips(Path.Combine(Path.GetTempPath(), "lc-card"), 3840, 2160);
-        var withLogo = IntroService.BuildSourceArguments("/nonexistent/logo.png", strips, "/tmp/out.mp4");
-        var joined = string.Join(" ", withLogo);
 
-        // A logo that does not exist is treated as no logo, and the output is always last.
-        Assert.DoesNotContain("-loop 1 -framerate 30 -i /nonexistent", joined, StringComparison.Ordinal);
-        Assert.Equal("/tmp/out.mp4", withLogo[^1]);
-        Assert.Contains("gradients=s=960x540:", joined, StringComparison.Ordinal);
+        // A logo that does not exist is treated as no logo: the caption stands alone.
+        Assert.Null(IntroService.LogoInput("/nonexistent/logo.png", IntroService.IntroSeconds));
+        var bare = BumperArguments.BuildLayerArguments(strips, "/tmp/scrim.png", null, "/tmp/font.ttf", "/tmp/caption.txt", 3, "/tmp/out.mp4");
+        var joined = string.Join(" ", bare);
+        Assert.Equal("/tmp/out.mp4", bare[^1]);
         Assert.Contains("scale=3840:2160:flags=bicubic", joined, StringComparison.Ordinal);
         Assert.Contains("crop=w=3840:h=2160:x='mod(", joined, StringComparison.Ordinal);
-        Assert.Contains("[bg2]null[bg3]", joined, StringComparison.Ordinal);
+        Assert.Contains("textfile='/tmp/caption.txt'", joined, StringComparison.Ordinal);
+        Assert.DoesNotContain("[header]", joined, StringComparison.Ordinal);
+        Assert.Contains("-t " + IntroService.IntroSeconds.ToString(CultureInfo.InvariantCulture), joined, StringComparison.Ordinal);
 
-        // With a logo and a font, the caption is drawn onto the logo line and fades in with it; without a font
-        // the logo still renders, just uncaptioned.
         var logo = Path.GetTempFileName();
         File.WriteAllBytes(logo, new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A }); // the card only draws a real image
-        var font = Path.GetTempFileName();
         try
         {
-            var captioned = string.Join(" ", IntroService.BuildSourceArguments(logo, strips, "/tmp/out.mp4", font));
-            Assert.Contains("drawtext=fontfile=", captioned, StringComparison.Ordinal);
-            Assert.Contains("text='Starting Channel'", captioned, StringComparison.Ordinal);
-            Assert.Contains(":alpha=1[logo];[bg2][logo]overlay=", captioned, StringComparison.Ordinal);
-
-            var silent = string.Join(" ", IntroService.BuildSourceArguments(logo, strips, "/tmp/out.mp4", null));
-            Assert.DoesNotContain("drawtext", silent, StringComparison.Ordinal);
-            Assert.Contains("[bg2][logo]overlay=", silent, StringComparison.Ordinal);
+            var framed = string.Join(" ", BumperArguments.BuildLayerArguments(strips, "/tmp/scrim.png", IntroService.LogoInput(logo, IntroService.IntroSeconds), "/tmp/font.ttf", "/tmp/caption.txt", 3, "/tmp/out.mp4"));
+            Assert.Contains(":alpha=1[header];[bg][header]overlay=", framed, StringComparison.Ordinal);
         }
         finally
         {
             File.Delete(logo);
-            File.Delete(font);
         }
-        Assert.Contains("-t " + IntroService.IntroSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture), joined, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -303,10 +303,7 @@ public class IntroCardTests
             ff.Exec("-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=256x256:d=0.1", "-frames:v", "1", logo);
 
             // The logo's own input options, exactly as the card render passes them, decoding one second of it.
-            var args = IntroService.BuildSourceArguments(logo, new LineStrips(Path.Combine(dir, "strip"), 1280, 720), Path.Combine(dir, "out.mp4"));
-            var end = args.IndexOf(logo) + 1;
-            var start = args.IndexOf("-y") + 1;
-            var input = args.Skip(start).Take(end - start).Concat(new[] { "-t", "1", "-f", "null", "-" }).ToList();
+            var input = IntroService.LogoInput(logo, IntroService.IntroSeconds)!.Value.Args.Concat(new[] { "-t", "1", "-f", "null", "-" }).ToList();
             var (exit, _, err) = FfmpegHarness.Run(ff.Ffmpeg, new[] { "-v", "error" }.Concat(input), timeoutSeconds: 30);
             Assert.True(exit == 0, extension + " logo failed to open: " + err);
         }
@@ -325,9 +322,7 @@ public class IntroCardTests
         File.WriteAllText(logo, "#EXTM3U\nhttp://127.0.0.1:9/x.ts\n");
         try
         {
-            var joined = string.Join(" ", IntroService.BuildSourceArguments(logo, new LineStrips(Path.Combine(Path.GetTempPath(), "lc-card"), 1280, 720), "/tmp/out.mp4", null));
-            Assert.DoesNotContain(logo, joined, StringComparison.Ordinal);
-            Assert.DoesNotContain("[logo]", joined, StringComparison.Ordinal);
+            Assert.Null(IntroService.LogoInput(logo, IntroService.IntroSeconds));
         }
         finally
         {

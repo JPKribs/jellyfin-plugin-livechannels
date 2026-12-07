@@ -76,8 +76,8 @@ public class FilterEscapingTests
         try
         {
             var strips = new LineStrips(Path.Combine(Path.GetTempPath(), "lc-card"), 1280, 720);
-            var joined = string.Join(" ", IntroService.BuildSourceArguments(logo, strips, "/tmp/out.mp4", font));
-            Assert.Contains("drawtext=fontfile=" + StreamArguments.QuoteFilterValue(font) + ":text=", joined, StringComparison.Ordinal);
+            var joined = string.Join(" ", BumperArguments.BuildLayerArguments(strips, "/tmp/scrim.png", IntroService.LogoInput(logo, IntroService.IntroSeconds), font, "/tmp/caption.txt", 1, "/tmp/out.mp4"));
+            Assert.Contains("drawtext=fontfile=" + StreamArguments.QuoteFilterValue(font) + ":textfile=", joined, StringComparison.Ordinal);
         }
         finally
         {

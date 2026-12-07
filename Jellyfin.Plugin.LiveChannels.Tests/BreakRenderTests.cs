@@ -88,19 +88,18 @@ public sealed class BreakRenderTests : IDisposable
     }
 
     [Fact]
-    public async Task RendersAStillForThePreview()
+    public async Task RendersAGifForThePreview()
     {
         if (FfmpegHarness.Instance is not { } ffmpeg)
         {
             return;
         }
 
-        var jpeg = await Service(ffmpeg).RenderPreviewAsync(Channel(), Episode(), new BreakLook { Style = PlaceholderStyle.Rain }, null, CancellationToken.None);
+        var gif = await Service(ffmpeg).RenderPreviewAsync(Channel(), Episode(), new BreakLook { Style = PlaceholderStyle.Rain }, null, CancellationToken.None);
 
-        Assert.NotNull(jpeg);
-        Assert.True(jpeg!.Length > 1000);
-        Assert.Equal(0xFF, jpeg[0]);
-        Assert.Equal(0xD8, jpeg[1]);
+        Assert.NotNull(gif);
+        Assert.True(gif!.Length > 1000);
+        Assert.Equal("GIF8"u8.ToArray(), gif[..4]);
     }
 
     private static void AssertBreak(FfmpegHarness ffmpeg, string path)

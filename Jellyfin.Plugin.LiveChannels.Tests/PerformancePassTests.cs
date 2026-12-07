@@ -139,16 +139,13 @@ public sealed class PerformancePassTests : IDisposable
     public void CardRenders_ReadEachImageOnce_AndHoldIt()
     {
         var strips = new LineStrips(Path.Combine(_dir, "s"), 1280, 720);
-        var card = IntroService.BuildSourceArguments(null, strips, "/tmp/card.mp4", null);
-        Assert.DoesNotContain("-loop", card);
-        var filter = card[card.IndexOf("-filter_complex") + 1];
-        Assert.Contains("loop=loop=-1:size=1:start=0", filter, StringComparison.Ordinal);
-        Assert.Contains("gradients=s=320x180:", string.Join(" ", card), StringComparison.Ordinal); // drawn small, scaled up
-
         var fonts = BumperFonts.Extract(Path.Combine(_dir, "fonts"), null)!;
         var layer = BumperArguments.BuildLayerArguments(strips, "/tmp/scrim.png", null, fonts.For(BumperFace.DisplaySemiBold, "Up Next").Path, "/tmp/caption.txt", 1, "/tmp/layer.mp4");
         Assert.DoesNotContain("-loop", layer);
-        Assert.Contains("trim=duration=10", layer[layer.IndexOf("-filter_complex") + 1], StringComparison.Ordinal);
+        var filter = layer[layer.IndexOf("-filter_complex") + 1];
+        Assert.Contains("loop=loop=-1:size=1:start=0", filter, StringComparison.Ordinal);
+        Assert.Contains("trim=duration=10", filter, StringComparison.Ordinal);
+        Assert.Contains("gradients=s=320x180:", string.Join(" ", layer), StringComparison.Ordinal); // drawn small, scaled up
     }
 
     [Fact]

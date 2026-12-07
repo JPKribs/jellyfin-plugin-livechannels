@@ -40,7 +40,11 @@ public sealed class BumperService : IDisposable
     // 4: ten seconds long, with images read once per render.
     // 5: the artwork holds still.
     // 6: a thin border around the artwork, and more room around the logo.
-    private const int Revision = 6;
+    // 7: the card's tone, and a custom file with no details drawn over it.
+    private const int Revision = 7;
+
+    // The caption beside the logo in the Next up card's header.
+    private const string NextUpCaption = "Up Next";
 
     // The black filler runs a little past a bumper's length, so it can always cover a whole slot lead.
     private const double BlackSeconds = BumperArguments.Seconds + 1;
@@ -176,7 +180,7 @@ public sealed class BumperService : IDisposable
 
         var (w, h) = IntroService.FrameSize(width);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
-        return await EnsureLayerAsync(ffmpeg, channel, w, h, logoPath, fonts, look, stop.Token).ConfigureAwait(false) is not null;
+        return await EnsureLayerAsync(ffmpeg, ChannelDir(channel), channel, w, h, logoPath, fonts, look, NextUpCaption, _logger, stop.Token).ConfigureAwait(false) is not null;
     }
 
     /// <summary>Deletes every channel's cached Up Next layer, so the next "Generate Buffer Cards" run renders them afresh.</summary>
@@ -330,10 +334,19 @@ public sealed class BumperService : IDisposable
 
         var stopwatch = Stopwatch.StartNew();
         var (w, h) = IntroService.FrameSize(width);
-        var layer = await EnsureLayerAsync(ffmpeg, channel, w, h, logoPath, fonts, look, cancellationToken).ConfigureAwait(false);
+        var layer = await EnsureLayerAsync(ffmpeg, ChannelDir(channel), channel, w, h, logoPath, fonts, look, NextUpCaption, _logger, cancellationToken).ConfigureAwait(false);
         if (layer is null)
         {
             return false;
+        }
+
+        if (!ShowsDetails(look))
+        {
+            // A custom file with no details drawn over it: the card is the layer, the file and the tone alone.
+            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+            File.Copy(layer, output, overwrite: true);
+            await File.WriteAllTextAsync(ShapePath(output), ArtShape.None.ToString(), cancellationToken).ConfigureAwait(false);
+            return true;
         }
 
         var directory = Path.GetDirectoryName(output)!;
@@ -401,7 +414,7 @@ public sealed class BumperService : IDisposable
     internal const int PreviewWidth = 640;
 
     /// <summary>
-    /// A still of the Next up card for an item in a look, for the settings page: rendered small, one at a time with
+    /// An animated GIF of the Next up card for an item in a look, for the settings page: rendered small, one at a time with
     /// the other renders, and kept so the same preview is not rendered twice. <c>null</c> when it cannot be rendered.
     /// </summary>
     /// <param name="channel">The channel, for its name and seed.</param>
@@ -409,7 +422,7 @@ public sealed class BumperService : IDisposable
     /// <param name="look">The card's look.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
     /// <param name="cancellationToken">Ends the render, such as when the page is closed.</param>
-    /// <returns>The JPEG, or <c>null</c>.</returns>
+    /// <returns>The animated GIF, or <c>null</c>.</returns>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA3003:Review code for file path injection vulnerabilities", Justification = "The files read and written are named by a hash of the inputs inside the plugin's own folder. The look's media path is an administrator's own setting, read by ffmpeg exactly as the saved card's is.")]
     internal async Task<byte[]?> RenderPreviewAsync(Channel channel, ProgramEntry program, BreakLook look, string? logoPath, CancellationToken cancellationToken)
     {
@@ -425,7 +438,7 @@ public sealed class BumperService : IDisposable
         var preview = new Channel { Id = channel.Id, Name = channel.Name, Number = -1 };
         var directory = ChannelDir(preview);
         var key = Hash(string.Join('|', "preview", Revision.ToString(CultureInfo.InvariantCulture), program.ItemId.ToString("N", CultureInfo.InvariantCulture), program.Title, IntroService.LogoStamp(logoPath)) + LookStamp(look) + "|" + look.Style.ToString());
-        var still = Path.Combine(directory, "preview-" + key + ".jpg");
+        var still = Path.Combine(directory, "preview-" + key + ".gif");
         if (File.Exists(still))
         {
             Touch(still);
@@ -442,8 +455,7 @@ public sealed class BumperService : IDisposable
                 return null;
             }
 
-            var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-ss", "5", "-i", clip, "-frames:v", "1", "-q:v", "3", still };
-            var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true, linked.Token).ConfigureAwait(false);
+            var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, BumperArguments.BuildGifArguments(clip, still), captureOutput: false, RenderPassTimeout, background: true, linked.Token).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(still))
             {
                 _logger.LogWarning("Live Channels: the Next up preview for {Name} failed (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
@@ -516,16 +528,31 @@ public sealed class BumperService : IDisposable
         }
     }
 
-    // The channel's layer (backdrop and lines, or a placeholder style's scene, then the header and chord) at this
-    // frame size, logo and look, rendered when missing.
-    private async Task<string?> EnsureLayerAsync(string ffmpeg, Channel channel, int width, int height, string? logoPath, BumperFonts fonts, BreakLook? look, CancellationToken cancellationToken)
+    /// <summary>
+    /// A card's layer, which the warm up and Next up cards share: the backdrop and lines, or a placeholder style's
+    /// scene, then the scrim and the header (the logo in its frame with <paramref name="caption"/> beside it) and the
+    /// tone, at this frame size, logo and look. A custom file with no details drawn over it is the file and the tone
+    /// alone. Kept in <paramref name="directory"/>, named by everything it shows, and rendered when missing.
+    /// </summary>
+    /// <param name="ffmpeg">The ffmpeg to run.</param>
+    /// <param name="directory">Where layers are kept.</param>
+    /// <param name="channel">The channel, for log context.</param>
+    /// <param name="width">The frame width.</param>
+    /// <param name="height">The frame height.</param>
+    /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
+    /// <param name="fonts">The card fonts.</param>
+    /// <param name="look">The card's look, or <c>null</c> for the card's own.</param>
+    /// <param name="caption">The header's caption, such as "Up Next".</param>
+    /// <param name="logger">Where failures are reported.</param>
+    /// <param name="cancellationToken">Ends the render.</param>
+    /// <returns>The layer, or <c>null</c> when it could not be rendered.</returns>
+    internal static async Task<string?> EnsureLayerAsync(string ffmpeg, string directory, Channel channel, int width, int height, string? logoPath, BumperFonts fonts, BreakLook? look, string caption, ILogger logger, CancellationToken cancellationToken)
     {
-        var directory = ChannelDir(channel);
-        var key = Hash(string.Join('|', "layer", Revision.ToString(CultureInfo.InvariantCulture), width.ToString(CultureInfo.InvariantCulture), IntroService.LogoStamp(logoPath)) + LookStamp(look));
+        var key = Hash(string.Join('|', "layer", Revision.ToString(CultureInfo.InvariantCulture), width.ToString(CultureInfo.InvariantCulture), IntroService.LogoStamp(logoPath), caption) + LookStamp(look));
         var path = Path.Combine(directory, "layer-" + key + ".mp4");
         if (File.Exists(path))
         {
-            Touch(path);
+            Touch(path, logger);
             return path;
         }
 
@@ -536,8 +563,10 @@ public sealed class BumperService : IDisposable
         var scene = styled ? PlaceholderArguments.Layers(PlaceholderArguments.EffectiveStyle(look!.Style, look.MediaPath), prefix + ".scene", width, height) : null;
         var sceneClip = prefix + ".scene.mp4";
         var scrim = prefix + ".scrim.png";
-        var caption = prefix + ".caption.txt";
+        var captionFile = prefix + ".caption.txt";
         var temp = prefix + ".tmp.mp4";
+        var details = ShowsDetails(look);
+        var tone = look?.Tone ?? CardTone.Chord;
         try
         {
             int exit;
@@ -547,32 +576,35 @@ public sealed class BumperService : IDisposable
                 (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, IntroService.BuildStripArguments(strips), captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
                 if (exit != 0 || !strips.AllExist())
                 {
-                    _logger.LogWarning("Live Channels: Up Next layer lines failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
+                    logger.LogWarning("Live Channels: card layer lines failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
                     return null;
                 }
             }
-            else if (!await RenderSceneAsync(ffmpeg, channel, scene, look!.MediaPath, sceneClip, _logger, cancellationToken).ConfigureAwait(false))
+            else if (!await RenderSceneAsync(ffmpeg, channel, scene, look!.MediaPath, sceneClip, logger, cancellationToken).ConfigureAwait(false))
             {
                 return null;
             }
 
-            (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, BumperArguments.BuildScrimArguments(width, height, scrim), captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
-            if (exit != 0 || !File.Exists(scrim))
+            if (details)
             {
-                _logger.LogWarning("Live Channels: Up Next layer scrim failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
-                return null;
+                (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, BumperArguments.BuildScrimArguments(width, height, scrim), captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
+                if (exit != 0 || !File.Exists(scrim))
+                {
+                    logger.LogWarning("Live Channels: card layer scrim failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
+                    return null;
+                }
             }
 
-            await File.WriteAllTextAsync(caption, "Up Next", cancellationToken).ConfigureAwait(false);
-            var font = fonts.For(BumperFace.DisplaySemiBold, "Up Next").Path;
+            await File.WriteAllTextAsync(captionFile, caption, cancellationToken).ConfigureAwait(false);
+            var font = fonts.For(BumperFace.DisplaySemiBold, caption).Path;
             var logoInput = IntroService.LogoInput(logoPath, BumperArguments.Seconds);
             var args = scene is null
-                ? BumperArguments.BuildLayerArguments(strips, scrim, logoInput, font, caption, height / 720.0, temp)
-                : BumperArguments.BuildLayerArguments(sceneClip, BumperArguments.DimFor(scene.Style), width, scrim, logoInput, font, caption, height / 720.0, temp);
+                ? BumperArguments.BuildLayerArguments(strips, scrim, logoInput, font, captionFile, height / 720.0, temp, tone)
+                : BumperArguments.BuildLayerArguments(sceneClip, details ? BumperArguments.DimFor(scene.Style) : 0, width, scrim, logoInput, font, captionFile, height / 720.0, temp, tone, details);
             (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(temp) || new FileInfo(temp).Length == 0)
             {
-                _logger.LogWarning("Live Channels: Up Next layer render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
+                logger.LogWarning("Live Channels: card layer render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
                 return null;
             }
 
@@ -581,13 +613,9 @@ public sealed class BumperService : IDisposable
         }
         finally
         {
-            TryDelete(temp);
-            TryDelete(scrim);
-            TryDelete(caption);
-            TryDelete(sceneClip);
-            foreach (var file in strips.Files.Concat(scene?.Files ?? []))
+            foreach (var file in new[] { temp, scrim, captionFile, sceneClip }.Concat(strips.Files).Concat(scene?.Files ?? []))
             {
-                TryDelete(file);
+                TryDelete(file, logger);
             }
         }
     }
@@ -630,9 +658,25 @@ public sealed class BumperService : IDisposable
     // Whether a look draws its cards over a placeholder style rather than the Next up card's own backdrop.
     internal static bool HasStyle(BreakLook? look) => look is not null && look.Style != PlaceholderStyle.Default;
 
-    // What a look adds to a cache key: nothing for the Next up card's own look, so its cards keep their names.
+    // What a look adds to a cache key: nothing for the card's own look and tone, so its cards keep their names.
     internal static string LookStamp(BreakLook? look)
-        => HasStyle(look) ? "|" + look!.Style.ToString() + (look.Style == PlaceholderStyle.Custom ? "|" + look.MediaPath : string.Empty) : string.Empty;
+    {
+        if (look is null)
+        {
+            return string.Empty;
+        }
+
+        var style = HasStyle(look)
+            ? "|" + look.Style.ToString() + (look.Style == PlaceholderStyle.Custom ? "|" + look.MediaPath + (look.ShowDetails ? string.Empty : "|bare") : string.Empty)
+            : string.Empty;
+        return style + (look.Tone == CardTone.Chord ? string.Empty : "|" + look.Tone.ToString());
+    }
+
+    /// <summary>Whether a card in a look draws its details: always, except over a custom file set to show it alone.</summary>
+    /// <param name="look">The look, or <c>null</c> for the card's own.</param>
+    /// <returns><c>true</c> when the card's details are drawn.</returns>
+    internal static bool ShowsDetails(BreakLook? look)
+        => look is null || look.ShowDetails || PlaceholderArguments.EffectiveStyle(look.Style, look.MediaPath) != PlaceholderStyle.Custom;
 
     private BumperFonts? Fonts()
     {
@@ -769,7 +813,9 @@ public sealed class BumperService : IDisposable
     }
 
     // Marks a cached file as used, so the prune keeps it.
-    private void Touch(string path)
+    private void Touch(string path) => Touch(path, _logger);
+
+    private static void Touch(string path, ILogger logger)
     {
         try
         {
@@ -777,11 +823,13 @@ public sealed class BumperService : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _logger.LogDebug(ex, "Live Channels: could not touch {Path}", path);
+            logger.LogDebug(ex, "Live Channels: could not touch {Path}", path);
         }
     }
 
-    private void TryDelete(string path)
+    private void TryDelete(string path) => TryDelete(path, _logger);
+
+    private static void TryDelete(string path, ILogger logger)
     {
         try
         {
@@ -792,7 +840,7 @@ public sealed class BumperService : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _logger.LogDebug(ex, "Live Channels: could not delete {Path}", path);
+            logger.LogDebug(ex, "Live Channels: could not delete {Path}", path);
         }
     }
 

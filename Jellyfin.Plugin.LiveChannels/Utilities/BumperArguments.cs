@@ -75,6 +75,46 @@ internal static class BumperArguments
     /// <summary>The filter that softens the chord: a gentle low-pass.</summary>
     public static string ChordFilter => "lowpass=f=" + F(ChordCutoff);
 
+    /// <summary>A card's tone as a lavfi source of the given length, stereo at 48 kHz, about as loud as the chord.</summary>
+    /// <param name="tone">The tone.</param>
+    /// <param name="seconds">The clip length.</param>
+    /// <returns>The lavfi source description.</returns>
+    public static string ToneSource(CardTone tone, double seconds)
+    {
+        string expression;
+        switch (tone)
+        {
+            case CardTone.Chime:
+                // Two bell notes (E5, then B5 a beat later), each a fundamental with two inharmonic partials,
+                // ringing out on an exponential decay.
+                string Bell(double onset, double frequency, double gain)
+                    => "if(gte(t," + F(onset) + ")," + F(gain) + "*exp(-1.3*(t-" + F(onset) + "))*(sin(2*PI*" + F(frequency) + "*(t-" + F(onset) + "))+0.35*sin(2*PI*" + F(frequency * 2.76) + "*(t-" + F(onset) + "))+0.15*sin(2*PI*" + F(frequency * 5.4) + "*(t-" + F(onset) + "))),0)";
+                expression = Bell(0.6, 659.25, 0.032) + "+" + Bell(1.2, 987.77, 0.026);
+                break;
+            case CardTone.Hum:
+                // A low fifth (A2 and E3) breathing slowly, swelling in and out over the whole clip.
+                expression = F(ChordPeak) + "*pow(sin(PI*t/" + F(seconds) + "),2)*(0.6*sin(2*PI*110*t)+0.4*sin(2*PI*164.81*t))*(0.85+0.15*sin(2*PI*0.5*t))";
+                break;
+            case CardTone.Silent:
+                return "anullsrc=r=48000:cl=stereo:d=" + F(seconds);
+            default:
+                return ChordSource(seconds);
+        }
+
+        return "aevalsrc=exprs='" + expression + "|" + expression + "':s=48000:c=stereo:d=" + F(seconds);
+    }
+
+    /// <summary>The filter that shapes a card's tone: the chord's soft low-pass, a brighter one for the chime, a dark one for the hum.</summary>
+    /// <param name="tone">The tone.</param>
+    /// <returns>The audio filter.</returns>
+    public static string ToneFilter(CardTone tone) => tone switch
+    {
+        CardTone.Chime => "lowpass=f=6000",
+        CardTone.Hum => "lowpass=f=500",
+        CardTone.Silent => "anull",
+        _ => ChordFilter,
+    };
+
     /// <summary>
     /// The single-frame pass that draws the channel layer's scrim: a soft dark ellipse behind the info column so
     /// text reads over the lines. Drawn small and scaled up, which is both cheap and as smooth as the falloff is.
@@ -110,10 +150,11 @@ internal static class BumperArguments
     /// <param name="scale">The scale from the 720-line design to this frame.</param>
     /// <param name="output">The video to write.</param>
     /// <returns>The arguments.</returns>
-    public static List<string> BuildLayerArguments(LineStrips strips, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output)
+    /// <param name="tone">The tone the card plays.</param>
+    public static List<string> BuildLayerArguments(LineStrips strips, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output, CardTone tone = CardTone.Chord)
     {
         ArgumentNullException.ThrowIfNull(strips);
-        return Layer(strips, null, 0, strips.Width, scrim, logoInput, captionFont, captionFile, scale, output);
+        return Layer(strips, null, 0, strips.Width, scrim, logoInput, captionFont, captionFile, scale, output, tone, details: true);
     }
 
     /// <summary>
@@ -130,10 +171,12 @@ internal static class BumperArguments
     /// <param name="scale">The scale from the 720-line design to this frame.</param>
     /// <param name="output">The video to write.</param>
     /// <returns>The arguments.</returns>
-    public static List<string> BuildLayerArguments(string scene, double dim, int width, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output)
+    /// <param name="tone">The tone the card plays.</param>
+    /// <param name="details">Whether the scrim and header are drawn; without them the layer is the scene alone.</param>
+    public static List<string> BuildLayerArguments(string scene, double dim, int width, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output, CardTone tone = CardTone.Chord, bool details = true)
     {
         ArgumentException.ThrowIfNullOrEmpty(scene);
-        return Layer(null, scene, Math.Clamp(dim, 0, 1), width, scrim, logoInput, captionFont, captionFile, scale, output);
+        return Layer(null, scene, Math.Clamp(dim, 0, 1), width, scrim, logoInput, captionFont, captionFile, scale, output, tone, details);
     }
 
     /// <summary>
@@ -145,7 +188,7 @@ internal static class BumperArguments
     public static double DimFor(PlaceholderStyle style)
         => style is PlaceholderStyle.Static or PlaceholderStyle.Error or PlaceholderStyle.Custom ? 0.6 : 0.15;
 
-    private static List<string> Layer(LineStrips? strips, string? scene, double dim, int width, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output)
+    private static List<string> Layer(LineStrips? strips, string? scene, double dim, int width, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output, CardTone tone, bool details)
     {
         var seconds = F(Seconds);
 
@@ -181,9 +224,9 @@ internal static class BumperArguments
             background = "[" + I(next++) + ":v]" + FromBt709 + ",format=rgba,drawbox=x=0:y=0:w=iw:h=ih:t=fill:color=black@" + F(dim) + "[lines];";
         }
 
-        var scrimPad = Still(scrim, "scrimimg");
+        var scrimPad = details ? Still(scrim, "scrimimg") : null;
         string? logoPad = null;
-        if (logoInput is { } logoRead)
+        if (details && logoInput is { } logoRead)
         {
             args.AddRange(logoRead.Args);
             if (logoRead.Still)
@@ -197,10 +240,17 @@ internal static class BumperArguments
             }
         }
 
-        args.AddRange(["-f", "lavfi", "-i", ChordSource(Seconds)]);
+        args.AddRange(["-f", "lavfi", "-i", ToneSource(tone, Seconds)]);
         var audio = next++;
 
         var filter = new StringBuilder(held.ToString()).Append(background);
+        if (scrimPad is null)
+        {
+            // No details: the scene alone, as it is.
+            filter.Append("[lines]null[top];");
+            return Finish(filter, args, audio, tone, seconds, output);
+        }
+
         filter.Append(scrimPad).Append("format=rgba[scrim];[lines][scrim]overlay=format=auto[bg];");
 
         // The header (see BumperLayout.Header): the logo in its frame, then "Up Next" to its right, centred on it.
@@ -231,9 +281,15 @@ internal static class BumperArguments
                 .Append(":alpha='clip((t-").Append(F(HeaderAt)).Append(")/").Append(F(HeaderFade)).Append(",0,1)'[top];");
         }
 
+        return Finish(filter, args, audio, tone, seconds, output);
+    }
+
+    // The layer's last steps: grain, the output colours, the tone, and the file.
+    private static List<string> Finish(StringBuilder filter, List<string> args, int audio, CardTone tone, string seconds, string output)
+    {
         // A whisper of temporal noise keeps the encoder from banding the dark gradient, as on the card.
         filter.Append("[top]noise=alls=3:allf=t+u,").Append(ToBt709).Append("[v];");
-        filter.Append('[').Append(I(audio)).Append(":a]").Append(ChordFilter).Append("[a]");
+        filter.Append('[').Append(I(audio)).Append(":a]").Append(ToneFilter(tone)).Append("[a]");
 
         args.AddRange(["-filter_complex", filter.ToString(), "-map", "[v]", "-map", "[a]", "-t", seconds]);
         args.AddRange(Intermediate(output));
@@ -493,6 +549,21 @@ internal static class BumperArguments
         args.AddRange(Intermediate(output));
         return args;
     }
+
+    /// <summary>
+    /// Turns a rendered card into the animated GIF its settings preview shows: lightly smoothed so the grain does not
+    /// flicker, 10 frames a second, 480 pixels wide, with a palette made for the clip and looping.
+    /// </summary>
+    /// <param name="clip">The rendered card.</param>
+    /// <param name="output">The GIF to write.</param>
+    /// <returns>The arguments.</returns>
+    public static List<string> BuildGifArguments(string clip, string output)
+        =>
+        [
+            "-hide_banner", "-loglevel", "error", "-y", "-i", clip,
+            "-filter_complex", "[0:v]hqdn3d=6:4:10:10,fps=10,scale=480:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
+            "-loop", "0", "-f", "gif", output,
+        ];
 
     /// <summary>The progress bar along a card's bottom edge, as a filter source: the accent colour, as wide as the frame.</summary>
     /// <param name="width">The frame width.</param>

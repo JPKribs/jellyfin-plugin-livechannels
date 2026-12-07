@@ -347,6 +347,30 @@ internal sealed class BumperLayout
     }
 
     /// <summary>
+    /// The layout of a card that names no item, the warm up card: only the countdown and the progress bar, the
+    /// same as the Next up card's, with no artwork, info column or rating.
+    /// </summary>
+    /// <param name="width">The frame width.</param>
+    /// <param name="height">The frame height.</param>
+    /// <param name="fonts">The fonts, for measuring.</param>
+    /// <returns>The layout.</returns>
+    public static BumperLayout CountdownOnly(int width, int height, BumperFonts fonts)
+    {
+        ArgumentNullException.ThrowIfNull(fonts);
+        var (label, number) = Countdown(width, height, fonts);
+        return new BumperLayout
+        {
+            Width = width,
+            Height = height,
+            Scale = height / 720.0,
+            Shape = ArtShape.None,
+            CountdownLabel = label,
+            CountdownNumber = number,
+            BarHeight = BarHeightFor(height),
+        };
+    }
+
+    /// <summary>
     /// The header every card shares, at a design scale of the frame height over 720: the logo 56 pixels tall in
     /// a frame (an 18-pixel gutter inside a thin border) 36 pixels in from the top-left corner, and its caption 30
     /// pixels tall, 22 pixels to the frame's right.

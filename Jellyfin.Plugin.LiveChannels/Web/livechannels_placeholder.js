@@ -373,7 +373,7 @@ export function bindBreaks(page, prefix, t, channelId) {
     }
 
     // card
-    // Wires one card's Placement, Style, custom file and Preview, which Warm up and Next up share.
+    // Wires one card's Placement, Style, custom file, details, Tone and Preview, which Warm up and Next up share.
     //
     // Inputs
     // name [string]: The card's field and setting name, 'WarmUp' or 'NextUp'.
@@ -390,6 +390,8 @@ export function bindBreaks(page, prefix, t, channelId) {
         var side = fallback;
         var style = field(name + 'Style');
         var media = field(name + 'Media');
+        var details = field(name + 'Details');
+        var tone = field(name + 'Tone');
         if (!style.options.length) {
             PLACEHOLDER_STYLES.forEach(function (o) {
                 var option = document.createElement('option');
@@ -403,15 +405,19 @@ export function bindBreaks(page, prefix, t, channelId) {
         field(name + 'PreviewHost').appendChild(preview.element);
 
         // render
-        // Asks the server for a still of the card in the chosen style.
+        // Asks the server for a looping GIF of the card in the chosen style and tone.
         //
         // Output
-        // [Promise<Blob|null>]: The still, or null while there is nothing to show.
+        // [Promise<Blob|null>]: The GIF, or null while there is nothing to show.
         function render() {
             var custom = style.value === 'Custom';
             if (placement.value === 'Disabled' || (custom && !media.value.trim())) return Promise.resolve(null);
-            var query = { channelId: channelId() || '', style: style.value, language: t.language };
-            if (custom) query.mediaPath = media.value.trim();
+            var query = { channelId: channelId() || '', style: style.value, tone: tone.value, language: t.language };
+            if (custom) {
+                query.mediaPath = media.value.trim();
+                query.showDetails = details.checked;
+            }
+
             return ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl(endpoint, query) }).then(function (response) {
                 return response.blob();
             });
@@ -448,6 +454,7 @@ export function bindBreaks(page, prefix, t, channelId) {
         function sync() {
             field(name + 'Fields').classList.toggle('stolon-hidden', placement.value === 'Disabled');
             field(name + 'MediaRow').classList.toggle('stolon-hidden', style.value !== 'Custom');
+            field(name + 'DetailsRow').classList.toggle('stolon-hidden', style.value !== 'Custom');
         }
 
         placement.addEventListener('change', function () {
@@ -457,6 +464,8 @@ export function bindBreaks(page, prefix, t, channelId) {
         });
         style.addEventListener('change', function () { sync(); preview.update(); });
         media.addEventListener('input', function () { preview.update(); });
+        details.addEventListener('change', function () { preview.update(); });
+        tone.addEventListener('change', function () { preview.update(); });
 
         return {
             check: needed(media),
@@ -471,12 +480,14 @@ export function bindBreaks(page, prefix, t, channelId) {
                 offer(value);
                 style.value = look.Style || 'Default';
                 media.value = look.MediaPath || '';
+                details.checked = look.ShowDetails !== false;
+                tone.value = look.Tone || 'Chord';
                 sync();
                 preview.update();
             },
             apply: function (channel) {
                 channel[name + 'Placement'] = chosen();
-                channel[name + 'Look'] = { Style: style.value, MediaPath: media.value.trim() };
+                channel[name + 'Look'] = { Style: style.value, MediaPath: media.value.trim(), ShowDetails: details.checked, Tone: tone.value };
             }
         };
     }
@@ -492,12 +503,16 @@ export function bindBreaks(page, prefix, t, channelId) {
     });
     field('BumperPathHost').appendChild(path.element);
 
+    var inGuide = field('BumpersInGuide');
+
     function syncBumpers() {
         field('BumperFields').classList.toggle('stolon-hidden', bumpers.value === 'Disabled');
+        field('BumperNameRow').classList.toggle('stolon-hidden', !inGuide.checked);
         nextUp.offer();
     }
 
     bumpers.addEventListener('change', syncBumpers);
+    inGuide.addEventListener('change', syncBumpers);
     var checks = [warmUp.check, nextUp.check, needed(path.input)];
 
     return {
@@ -508,6 +523,7 @@ export function bindBreaks(page, prefix, t, channelId) {
             path.setValue(channel.BumperPath || '');
             field('BumperOrder').value = channel.BumperOrder || 'Random';
             field('BumperName').value = channel.BumperName || 'Bumper';
+            inGuide.checked = channel.BumpersInGuide !== false;
             syncBumpers();
         },
         apply: function (channel) {
@@ -517,6 +533,7 @@ export function bindBreaks(page, prefix, t, channelId) {
             channel.BumperPath = String(path.getValue() || '').trim();
             channel.BumperOrder = field('BumperOrder').value;
             channel.BumperName = field('BumperName').value.trim() || 'Bumper';
+            channel.BumpersInGuide = inGuide.checked;
             delete channel.ShowBumpers;
             delete channel.ShowTransitions;
             delete channel.UpNextLook;

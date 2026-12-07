@@ -1479,8 +1479,8 @@ public class StreamSessionService
         if (card is not null)
         {
             // The Then line is drawn on now, from the schedule as it stands; with nothing known after the item its
-            // room on the card simply stays empty.
-            var overlay = then is null ? null : _bumpers.ThenOverlay(card, named!, width, then);
+            // room on the card simply stays empty. A custom file shown alone gets no Then line either.
+            var overlay = then is null || !BumperService.ShowsDetails(current.NextUpLook) ? null : _bumpers.ThenOverlay(card, named!, width, then);
             var (played, end, _) = await StreamItemAsync(ffmpeg, channel, BumperService.ClipEntry(card, "Next up: " + title, width, BumperService.BumperLength.TotalSeconds), TimeSpan.Zero, timeline, output, burstSeconds, cancellationToken, stats, length, softwareDecodeOnly: true, overlayFilter: overlay).ConfigureAwait(false);
             if (played || cancellationToken.IsCancellationRequested)
             {

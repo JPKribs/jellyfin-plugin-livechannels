@@ -50,7 +50,8 @@ public sealed class IntroService : IDisposable
     // 8: ten seconds, a "Starting in" countdown, and images read once per render.
     // 9: the progress bar along the bottom, under the countdown.
     // 10: the logo and caption at the Next up card's header size, with more room around the logo.
-    private const int Revision = 10;
+    // 11: drawn by the Next up card's layer, with its tone and the choice to show the details over a custom file.
+    private const int Revision = 11;
 
     // The look: the logo sits top-leading inside a thin bordered frame with an inner gutter, over a slowly
     // drifting dark gradient on which two pairs of coloured lines draw in from the left and keep flowing.
@@ -59,9 +60,6 @@ public sealed class IntroService : IDisposable
     // filter that draws it is the only expensive stage, and this way it runs for a single frame) and animated by
     // cropping a moving window out of the strip. That keeps every line pixel-sharp at the channel's native
     // resolution, 4K included, for the cost of a crop per frame.
-    private const double LogoFadeInAt = 0.2;
-    private const double LogoFadeInSeconds = 0.8;
-    private const double FadeOutSeconds = 0.6;
     private const double LineDrawInSeconds = 2.4;
     private const double LayerBDrawInDelay = 0.36;
     private const int DrawInEdgePixels = 60;
@@ -295,12 +293,12 @@ public sealed class IntroService : IDisposable
         }
     }
 
-    /// <summary>A still of the warm up card in a look, for the settings page.</summary>
+    /// <summary>The warm up card in a look as a looping GIF, for the settings page.</summary>
     /// <param name="channel">The channel, for its name and logo.</param>
     /// <param name="look">The look to draw.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
     /// <param name="cancellationToken">Stops the render.</param>
-    /// <returns>A JPEG, or <c>null</c> when it could not be drawn.</returns>
+    /// <returns>A GIF, or <c>null</c> when it could not be drawn.</returns>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA3003:Review code for file path injection vulnerabilities", Justification = "An administrator's own setting: the card's custom file is read by ffmpeg, as the saved card reads it.")]
     internal async Task<byte[]?> RenderPreviewAsync(Channel channel, BreakLook look, string? logoPath, CancellationToken cancellationToken)
     {
@@ -314,8 +312,8 @@ public sealed class IntroService : IDisposable
 
         var directory = Path.Combine(_root, "preview");
         Directory.CreateDirectory(directory);
-        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('|', Revision.ToString(CultureInfo.InvariantCulture), LogoStamp(logoPath), look.Style.ToString(), look.MediaPath ?? string.Empty))))[..16].ToLowerInvariant();
-        var still = Path.Combine(directory, key + ".jpg");
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('|', Revision.ToString(CultureInfo.InvariantCulture), LogoStamp(logoPath), BumperService.LookStamp(look)))))[..16].ToLowerInvariant();
+        var still = Path.Combine(directory, key + ".gif");
         if (File.Exists(still))
         {
             return await File.ReadAllBytesAsync(still, cancellationToken).ConfigureAwait(false);
@@ -332,8 +330,7 @@ public sealed class IntroService : IDisposable
                 return null;
             }
 
-            var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-ss", "5", "-i", source, "-frames:v", "1", "-q:v", "3", still };
-            var (exit, error) = await RunAsync(ffmpeg, args, stop.Token).ConfigureAwait(false);
+            var (exit, error) = await RunAsync(ffmpeg, BumperArguments.BuildGifArguments(source, still), stop.Token).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(still))
             {
                 _logger.LogWarning("Live Channels: the warm up preview for {Name} failed (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
@@ -349,51 +346,49 @@ public sealed class IntroService : IDisposable
         }
     }
 
-    // The card's visual as an ordinary video file: the backdrop and lines (or a style's scene), the logo and its
-    // caption, the countdown and the progress bar.
+    // The card's visual as an ordinary video file, drawn the way the Next up card is: its layer (the backdrop and
+    // lines or a style's scene, the header with "Starting Channel" beside the logo, and the tone), then the countdown
+    // and the progress bar over it. A custom file shown alone is the layer itself.
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA3003:Review code for file path injection vulnerabilities", Justification = "Both paths are the plugin's own files, named inside its cache folder.")]
     private async Task<bool> RenderSourceAsync(string ffmpeg, Channel channel, BreakLook? look, string? logoPath, int frameWidth, string prefix, string source, CancellationToken cancellationToken)
     {
-        var labelFile = prefix + ".countdown-label.txt";
-        var numberFile = prefix + ".countdown-number.txt";
-        var sceneClip = prefix + ".scene.mp4";
+        if (BumperFonts.Extract(_fontsDir, FontLocator.Find()) is not { } fonts)
+        {
+            _logger.LogWarning("Live Channels: the warm up card for {Name} has no fonts to draw with", channel.Name);
+            return false;
+        }
+
         var (width, height) = FrameSize(frameWidth);
-        var strips = new LineStrips(prefix, width, height);
-        var scene = BumperService.HasStyle(look) ? PlaceholderArguments.Layers(PlaceholderArguments.EffectiveStyle(look!.Style, look.MediaPath), prefix + ".scene", width, height) : null;
+        var layers = Path.Combine(_root, "layers");
+        Directory.CreateDirectory(layers);
+        var layer = await BumperService.EnsureLayerAsync(ffmpeg, layers, channel, width, height, logoPath, fonts, look, CaptionText, _logger, cancellationToken).ConfigureAwait(false);
+        if (layer is null)
+        {
+            return false;
+        }
+
+        var texts = new List<string>();
         try
         {
-            int exit;
-            string error;
-            if (scene is null)
+            if (!BumperService.ShowsDetails(look))
             {
-                // The static line strips and the draw-in mask, one frame each at native resolution.
-                (exit, error) = await RunAsync(ffmpeg, BuildStripArguments(strips), cancellationToken).ConfigureAwait(false);
-                if (exit != 0 || !strips.AllExist())
-                {
-                    _logger.LogWarning("Live Channels: tune-in card line render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
-                    return false;
-                }
-            }
-            else if (!await BumperService.RenderSceneAsync(ffmpeg, channel, scene, look!.MediaPath, sceneClip, _logger, cancellationToken).ConfigureAwait(false))
-            {
-                return false;
+                File.Copy(layer, source, overwrite: true);
+                return true;
             }
 
-            // The countdown's texts go to files beside the render (drawtext reads them; the number is an expansion).
-            var countdown = default((PlacedText Label, PlacedText Number, string LabelFile, string NumberFile)?);
-            if (BumperFonts.Extract(_fontsDir, null) is { } fonts)
+            string TextFile(string text)
             {
-                var (label, number) = BumperLayout.Countdown(width, height, fonts);
-                await File.WriteAllTextAsync(labelFile, label.Text, cancellationToken).ConfigureAwait(false);
-                await File.WriteAllTextAsync(numberFile, BumperArguments.CountdownNumber(number, IntroSeconds).Text, cancellationToken).ConfigureAwait(false);
-                countdown = (label, number, labelFile, numberFile);
+                var file = prefix + ".text" + texts.Count.ToString(CultureInfo.InvariantCulture) + ".txt";
+                File.WriteAllText(file, text);
+                texts.Add(file);
+                return file;
             }
 
-            var sceneInput = scene is null ? default((string Clip, double Dim)?) : (sceneClip, BumperArguments.DimFor(scene.Style));
-            var sourceArgs = BuildSourceArguments(logoPath, strips, source, FontLocator.Find(), countdown, sceneInput);
-            (exit, error) = await RunAsync(ffmpeg, sourceArgs, cancellationToken).ConfigureAwait(false);
+            var args = BumperArguments.BuildItemArguments(BumperLayout.CountdownOnly(width, height, fonts), layer, null, BumperShapeFiles.Under(prefix), TextFile, source);
+            var (exit, error) = await RunAsync(ffmpeg, args, cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(source) || new FileInfo(source).Length == 0)
             {
-                _logger.LogWarning("Live Channels: tune-in card source render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
+                _logger.LogWarning("Live Channels: warm up card render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
                 return false;
             }
 
@@ -401,10 +396,9 @@ public sealed class IntroService : IDisposable
         }
         finally
         {
-            TryDelete(labelFile);
-            TryDelete(numberFile);
-            TryDelete(sceneClip);
-            foreach (var file in strips.Files.Concat(scene?.Files ?? []))
+            // The layer is only needed for this render: the card itself is what is kept.
+            TryDelete(layer);
+            foreach (var file in texts)
             {
                 TryDelete(file);
             }
@@ -481,12 +475,6 @@ public sealed class IntroService : IDisposable
         args.Insert(0, "-y");
         return args;
     }
-
-    // One line of the countdown as a drawtext filter, its text read from a file (the number's as an expansion).
-    private static string Countdown(PlacedText text, string file, bool expand, string x)
-        => "drawtext=fontfile=" + StreamArguments.QuoteFilterValue(text.FontPath) + ":textfile=" + StreamArguments.QuoteFilterValue(file)
-            + ":expansion=" + (expand ? "normal" : "none") + ":fontsize=" + text.Size.ToString(CultureInfo.InvariantCulture) + ":fontcolor=" + text.Color
-            + ":x=" + x + ":y=" + text.Baseline.ToString(CultureInfo.InvariantCulture) + "-ascent";
 
     /// <summary>
     /// The card's moving lines laid over its backdrop, as a filtergraph fragment ending in the pad
@@ -587,155 +575,6 @@ public sealed class IntroService : IDisposable
 
         // A single file, never an image sequence: a "%" in its path is part of the name.
         return (["-f", "image2", "-pattern_type", "none", "-i", logoPath!], true);
-    }
-
-    // Renders the card's visual as a plain 8-bit progressive video at the channel's frame size and rate with the
-    // soft chord the Next up card also plays. Any codec would do here since the next pass re-encodes it; x264 is
-    // universally present. Inputs: the logo (when present), the gradient backdrop, the four strips, the mask, and
-    // the chord.
-    internal static List<string> BuildSourceArguments(string? logoPath, LineStrips strips, string output)
-        => BuildSourceArguments(logoPath, strips, output, FontLocator.Find());
-
-    internal static List<string> BuildSourceArguments(string? logoPath, LineStrips strips, string output, string? fontPath)
-        => BuildSourceArguments(logoPath, strips, output, fontPath, null);
-
-    /// <summary>
-    /// The card's visual (see the overload above), with the "Starting in" countdown to the channel's content in the
-    /// bottom right and the progress bar along the bottom when <paramref name="countdown"/> is given: the same
-    /// placement, fonts, count and bar as a Next up card's, each text read from a file.
-    /// </summary>
-    /// <param name="logoPath">The channel logo, or <c>null</c>.</param>
-    /// <param name="strips">The rendered strips and mask.</param>
-    /// <param name="output">The video to write.</param>
-    /// <param name="fontPath">The caption's font, or <c>null</c> to leave the caption out.</param>
-    /// <param name="countdown">The countdown's label and number (see <see cref="BumperLayout.Countdown"/>) with the files holding their text, or <c>null</c> for none.</param>
-    /// <returns>The arguments.</returns>
-    /// <param name="scene">A style's scene clip and how far to dim it, drawn in place of the backdrop and lines, or <c>null</c>.</param>
-    internal static List<string> BuildSourceArguments(string? logoPath, LineStrips strips, string output, string? fontPath, (PlacedText Label, PlacedText Number, string LabelFile, string NumberFile)? countdown, (string Clip, double Dim)? scene = null)
-    {
-        var width = strips.Width;
-        var height = strips.Height;
-        var w = width.ToString(CultureInfo.InvariantCulture);
-        var h = height.ToString(CultureInfo.InvariantCulture);
-        var fps = StreamArguments.OutputFps.ToString(CultureInfo.InvariantCulture);
-        var size = w + "x" + h;
-        var seconds = IntroSeconds.ToString(CultureInfo.InvariantCulture);
-        var fadeOutAt = (IntroSeconds - FadeOutSeconds).ToString(CultureInfo.InvariantCulture);
-
-        // Only a file whose own bytes say it is a PNG, JPEG, WebP or GIF is drawn: it is read with that image
-        // format named outright (below), never one ffmpeg would pick from the file's content.
-        var logoInput = LogoInput(logoPath, null);
-        var hasLogo = logoInput is not null;
-        var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y" };
-        var next = 0;
-        var held = string.Empty;
-        var logoPad = string.Empty;
-        if (logoInput is { } logoRead)
-        {
-            args.AddRange(logoRead.Args);
-            var logo = next++;
-            if (logoRead.Still)
-            {
-                held += Held(logo, "logoimg", null);
-                logoPad = "[logoimg]";
-            }
-            else
-            {
-                logoPad = "[" + logo.ToString(CultureInfo.InvariantCulture) + ":v]";
-            }
-        }
-
-        string background;
-        if (scene is { } styled)
-        {
-            // A style's scene, already the card's length and frame size, dimmed so the logo and countdown read.
-            args.AddRange(["-i", styled.Clip]);
-            background = "[" + (next++).ToString(CultureInfo.InvariantCulture) + ":v]" + BumperArguments.FromBt709 + ",format=rgba,drawbox=x=0:y=0:w=iw:h=ih:t=fill:color=black@" + F(styled.Dim) + "[bg2];";
-        }
-        else
-        {
-            args.AddRange(["-f", "lavfi", "-i", BackdropSource(width, height, null)]);
-            var backdrop = "[" + (next++).ToString(CultureInfo.InvariantCulture) + ":v]";
-            var stripInputs = new string[Lines.Length];
-            for (var i = 0; i < Lines.Length; i++)
-            {
-                args.AddRange(["-i", strips.Strips[i]]);
-                held += Held(next++, "strip" + i.ToString(CultureInfo.InvariantCulture), null);
-                stripInputs[i] = "[strip" + i.ToString(CultureInfo.InvariantCulture) + "]";
-            }
-
-            args.AddRange(["-i", strips.Mask]);
-            held += Held(next++, "mask", null);
-            background = LinesFilter(strips, backdrop, stripInputs, "[mask]", lineOpacity: 1.0, output: "bg2");
-        }
-
-        args.AddRange(["-f", "lavfi", "-i", BumperArguments.ChordSource(IntroSeconds)]);
-        var audio = next++;
-
-        var filter = held + background;
-
-        if (hasLogo)
-        {
-            // The logo in the header every card shares (see BumperLayout.Header), fading in. The caption sits on the
-            // same line, vertically centred on the logo's frame: the logo layer is widened to the right by a text
-            // budget so the caption is drawn onto it (its x measured back from that budget, which is how the logo's
-            // own width, unknown until ffmpeg scales it, is found) and the two fade in as one.
-            var header = BumperLayout.Header(height / 720.0);
-            var logoHeight = header.LogoHeight;
-            var gutter = header.Gutter;
-            var border = header.Border;
-            var caption = string.Empty;
-            if (!string.IsNullOrEmpty(fontPath) && File.Exists(fontPath))
-            {
-                var budget = width / 2;
-                var gap = header.CaptionGap;
-                var fontSize = header.CaptionSize;
-                caption = "pad=iw+" + budget.ToString(CultureInfo.InvariantCulture) + ":ih:0:0:color=#00000000,"
-                    + "drawtext=fontfile=" + StreamArguments.QuoteFilterValue(fontPath) + ":text='" + CaptionText + "':fontcolor=white@0.9:fontsize=" + fontSize.ToString(CultureInfo.InvariantCulture)
-                    + ":x=w-" + budget.ToString(CultureInfo.InvariantCulture) + "+" + gap.ToString(CultureInfo.InvariantCulture) + ":y=(h-th)/2-(descent/2),";
-            }
-
-            filter += logoPad + "format=rgba,scale=-2:" + logoHeight.ToString(CultureInfo.InvariantCulture) + ":flags=lanczos,"
-                + "pad=iw+" + (2 * gutter).ToString(CultureInfo.InvariantCulture) + ":ih+" + (2 * gutter).ToString(CultureInfo.InvariantCulture) + ":" + gutter.ToString(CultureInfo.InvariantCulture) + ":" + gutter.ToString(CultureInfo.InvariantCulture) + ":color=#00000000,"
-                + "pad=iw+" + (2 * border).ToString(CultureInfo.InvariantCulture) + ":ih+" + (2 * border).ToString(CultureInfo.InvariantCulture) + ":" + border.ToString(CultureInfo.InvariantCulture) + ":" + border.ToString(CultureInfo.InvariantCulture) + ":color=white@" + F(BumperArguments.FrameOpacity) + ","
-                + caption
-                + "fade=t=in:st=" + LogoFadeInAt.ToString(CultureInfo.InvariantCulture) + ":d=" + LogoFadeInSeconds.ToString(CultureInfo.InvariantCulture) + ":alpha=1[logo];"
-                + "[bg2][logo]overlay=x=" + header.Margin.ToString(CultureInfo.InvariantCulture) + ":y=" + header.Margin.ToString(CultureInfo.InvariantCulture) + ":format=auto[bg3];";
-        }
-        else
-        {
-            filter += "[bg2]null[bg3];";
-        }
-
-        if (countdown is { } count)
-        {
-            filter += "[bg3]" + Countdown(count.Label, count.LabelFile, expand: false, x: count.Label.X.ToString(CultureInfo.InvariantCulture))
-                + "," + Countdown(BumperArguments.CountdownNumber(count.Number, IntroSeconds), count.NumberFile, expand: true, x: count.Number.X.ToString(CultureInfo.InvariantCulture) + "-tw")
-                + "[bg3t];";
-
-            // The progress bar under the countdown, as on the Next up card.
-            var barHeight = BumperLayout.BarHeightFor(height);
-            filter += BumperArguments.BarSource(width, barHeight, IntroSeconds) + "[bar];"
-                + "[bg3t][bar]overlay=x=" + BumperArguments.BarX(IntroSeconds) + ":y=" + (height - barHeight).ToString(CultureInfo.InvariantCulture) + ":format=auto[bg3c];";
-        }
-        else
-        {
-            filter += "[bg3]null[bg3c];";
-        }
-
-        // A whisper of temporal noise keeps the channel encoder from banding the dark gradient into blotches.
-        filter += "[bg3c]noise=alls=3:allf=t+u,fade=t=out:st=" + fadeOutAt + ":d=" + FadeOutSeconds.ToString(CultureInfo.InvariantCulture) + ",format=yuv420p[v]";
-
-        filter += ";[" + audio.ToString(CultureInfo.InvariantCulture) + ":a]" + BumperArguments.ChordFilter + "[a]";
-        args.AddRange(["-filter_complex", filter, "-map", "[v]", "-map", "[a]"]);
-        args.AddRange([
-            "-t", seconds,
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-g", (StreamArguments.OutputFps * StreamArguments.SegmentSeconds).ToString(CultureInfo.InvariantCulture),
-            "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-            "-movflags", "+faststart",
-            output
-        ]);
-        return args;
     }
 
     /// <summary>A line's spatial frequency and angular speed, for the strip geometry.</summary>
