@@ -211,6 +211,9 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
     {
         ArgumentNullException.ThrowIfNull(progress);
         var channels = _channels.GetEnabledChannels();
+
+        // Old Next up cards are cleared here too, so a server nobody is watching does not keep them.
+        _streams.PruneBumpers();
         _logger.LogInformation("Live Channels: generating buffer cards for {Count} channel(s)", channels.Count);
         for (var i = 0; i < channels.Count; i++)
         {

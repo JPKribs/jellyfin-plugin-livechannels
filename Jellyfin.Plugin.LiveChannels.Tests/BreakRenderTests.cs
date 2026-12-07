@@ -120,6 +120,17 @@ public sealed class BreakRenderTests : IDisposable
         Assert.True(File.Exists(layer));
         Assert.False(File.Exists(cards[^1] + ".shape"));
 
+        // Only the newest layers stay too.
+        var layers = Enumerable.Range(1, 3).Select(age =>
+        {
+            var older = Path.Combine(channel, "layer-" + age.ToString("x8", CultureInfo.InvariantCulture) + ".mp4");
+            File.WriteAllText(older, "layer");
+            File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddMinutes(-age));
+            return older;
+        }).ToList();
+        service.TrimLayers(channel);
+        Assert.Equal(new[] { layer, layers[0] }, new[] { layer }.Concat(layers).Where(File.Exists));
+
         // A card that has played is deleted with its sidecar.
         service.Release(cards[0]);
         Assert.False(File.Exists(cards[0]));

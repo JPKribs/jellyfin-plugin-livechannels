@@ -1579,6 +1579,9 @@ public class StreamSessionService
     /// <summary>Deletes every channel's cached Next up layer.</summary>
     public void ClearBumperLayers() => _bumpers?.ClearLayers();
 
+    /// <summary>Trims every channel to its newest Next up cards and deletes cached card files nobody has used for a while.</summary>
+    public void PruneBumpers() => _bumpers?.Prune();
+
     /// <summary>
     /// Renders the scenes of the channel's placeholder blocks that are missing, at the current output size, and
     /// drops the ones no block uses any more. Does nothing for a channel without placeholder blocks.

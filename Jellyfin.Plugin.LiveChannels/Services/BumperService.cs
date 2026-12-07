@@ -61,6 +61,10 @@ public sealed class BumperService : IDisposable
     // has played, so this only bounds cards rendered for slots that were never reached.
     internal const int CardsKept = 3;
 
+    // The most layers a channel keeps: the one its cards use now, and the one before it, so switching a look back
+    // does not render it again. Older ones belong to looks, logos or sizes no longer in use.
+    internal const int LayersKept = 2;
+
     // Anything else unused for this long is deleted; the sweep runs at most this often.
     private static readonly TimeSpan KeepUnused = TimeSpan.FromDays(3);
     private static readonly TimeSpan PruneInterval = TimeSpan.FromHours(1);
@@ -817,6 +821,26 @@ public sealed class BumperService : IDisposable
         }
     }
 
+    // Keeps a channel's newest layers, up to LayersKept, and deletes the rest.
+    internal void TrimLayers(string directory)
+    {
+        try
+        {
+            var stale = Directory.EnumerateFiles(directory, "layer-*.mp4")
+                .Where(f => !_inFlight.ContainsKey(f))
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .Skip(LayersKept);
+            foreach (var layer in stale)
+            {
+                TryDelete(layer);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "Live Channels: could not trim the Next up layers in {Directory}", directory);
+        }
+    }
+
     // Whether a file is an item's Next up card (named "<item id>-<key>.mp4"), not a layer, preview or render in progress.
     internal static bool IsCard(string path)
     {
@@ -829,8 +853,7 @@ public sealed class BumperService : IDisposable
 
     private string ChannelDir(Channel channel) => Path.Combine(_root, "ch" + channel.Number.ToString(CultureInfo.InvariantCulture));
 
-    // Trims each channel to its newest Next up cards, then deletes layers and fillers nobody has used for a while
-    // and leftovers of interrupted renders. Runs at most hourly, off the caller's thread.
+    // Runs the prune (see Prune) at most hourly, off the caller's thread, while channels are streaming.
     private void MaybePrune()
     {
         var now = DateTime.UtcNow.Ticks;
@@ -840,36 +863,44 @@ public sealed class BumperService : IDisposable
             return;
         }
 
-        _ = Task.Run(() =>
+        _ = Task.Run(Prune);
+    }
+
+    /// <summary>
+    /// Trims each channel to its newest Next up cards and layers, then deletes anything else nobody has used for a while
+    /// and leftovers of interrupted renders. Runs at start-up and with every Generate Buffer Cards run, and hourly
+    /// while channels are streaming. Never throws.
+    /// </summary>
+    public void Prune()
+    {
+        try
         {
-            try
+            if (!Directory.Exists(_root))
             {
-                if (!Directory.Exists(_root))
-                {
-                    return;
-                }
+                return;
+            }
 
-                foreach (var channel in Directory.EnumerateDirectories(_root, "ch*"))
-                {
-                    TrimCards(channel);
-                }
+            foreach (var channel in Directory.EnumerateDirectories(_root, "ch*"))
+            {
+                TrimCards(channel);
+                TrimLayers(channel);
+            }
 
-                var cutoff = DateTime.UtcNow - KeepUnused;
-                foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            var cutoff = DateTime.UtcNow - KeepUnused;
+            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+            {
+                var stale = File.GetLastWriteTimeUtc(file) < cutoff;
+                var leftover = file.Contains(".tmp", StringComparison.Ordinal) && File.GetLastWriteTimeUtc(file) < DateTime.UtcNow - TimeSpan.FromHours(1);
+                if ((stale || leftover) && !_inFlight.ContainsKey(file))
                 {
-                    var stale = File.GetLastWriteTimeUtc(file) < cutoff;
-                    var leftover = file.Contains(".tmp", StringComparison.Ordinal) && File.GetLastWriteTimeUtc(file) < DateTime.UtcNow - TimeSpan.FromHours(1);
-                    if ((stale || leftover) && !_inFlight.ContainsKey(file))
-                    {
-                        TryDelete(file);
-                    }
+                    TryDelete(file);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _logger.LogDebug(ex, "Live Channels: could not prune the Next up cards");
-            }
-        });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "Live Channels: could not prune the Next up cards");
+        }
     }
 
     // Marks a cached file as used, so the prune keeps it.
