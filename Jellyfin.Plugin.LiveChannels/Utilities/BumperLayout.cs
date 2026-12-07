@@ -117,6 +117,9 @@ internal sealed class BumperLayout
     /// <summary>Gets the badge's border width in pixels.</summary>
     public int BadgeBorder { get; private init; }
 
+    /// <summary>Gets the width of the thin border around the artwork, in pixels.</summary>
+    public int ArtBorder { get; private init; }
+
     /// <summary>Gets the badge's corner radius in pixels.</summary>
     public int BadgeRadius { get; private init; }
 
@@ -335,11 +338,28 @@ internal sealed class BumperLayout
             Badge = badge,
             BadgeText = badgeText,
             BadgeBorder = border,
+            ArtBorder = Math.Max(1, P(2)),
             BadgeRadius = P(8),
             CountdownLabel = label,
             CountdownNumber = number,
             BarHeight = BarHeightFor(height),
         };
+    }
+
+    /// <summary>
+    /// The header every card shares, at a design scale of the frame height over 720: the logo 56 pixels tall in
+    /// a frame (an 18-pixel gutter inside a thin border) 36 pixels in from the top-left corner, and its caption 30
+    /// pixels tall, 22 pixels to the frame's right.
+    /// </summary>
+    /// <param name="scale">The frame height over 720.</param>
+    /// <returns>The header's sizes in pixels.</returns>
+    internal static CardHeader Header(double scale)
+    {
+        int P(double design) => (int)Math.Round(design * scale);
+        var logo = P(56);
+        var gutter = P(18);
+        var border = Math.Max(1, P(2));
+        return new CardHeader(P(36), logo, gutter, border, P(30), P(22), logo + (2 * gutter) + (2 * border));
     }
 
     /// <summary>The height of the progress bar along a card's bottom edge, the same on every card.</summary>
@@ -568,3 +588,13 @@ internal sealed class BumperLayout
 
     private int Px(double design) => (int)Math.Round(design * Scale);
 }
+
+/// <summary>The sizes of the header every card shares (see <see cref="BumperLayout.Header"/>), in pixels.</summary>
+/// <param name="Margin">How far the logo's frame sits from the top and left edges.</param>
+/// <param name="LogoHeight">The logo's height.</param>
+/// <param name="Gutter">The space between the logo and its border.</param>
+/// <param name="Border">The border's width.</param>
+/// <param name="CaptionSize">The caption's font size.</param>
+/// <param name="CaptionGap">The space between the frame and the caption.</param>
+/// <param name="FrameHeight">The frame's whole height, border included.</param>
+internal readonly record struct CardHeader(int Margin, int LogoHeight, int Gutter, int Border, int CaptionSize, int CaptionGap, int FrameHeight);

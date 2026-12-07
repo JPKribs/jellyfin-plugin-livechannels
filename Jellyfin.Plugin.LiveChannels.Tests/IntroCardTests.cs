@@ -106,6 +106,29 @@ public class IntroCardTests
     }
 
     [Fact]
+    public void TheLogo_SitsInTheHeaderTheNextUpCardHas()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "lc-card-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var logo = Path.Combine(dir, "logo.png");
+            File.WriteAllBytes(logo, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+            var header = BumperLayout.Header(1080 / 720.0);
+            var filter = string.Join(" ", IntroService.BuildSourceArguments(logo, new LineStrips(Path.Combine(dir, "card"), 1920, 1080), "/tmp/out.mp4", null));
+
+            Assert.Equal((54, 84, 27, 3), (header.Margin, header.LogoHeight, header.Gutter, header.Border));
+            Assert.Contains("scale=-2:84:", filter, StringComparison.Ordinal);
+            Assert.Contains("pad=iw+54:ih+54:27:27:", filter, StringComparison.Ordinal);
+            Assert.Contains("[bg2][logo]overlay=x=54:y=54:", filter, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void AStyledCard_DrawsOverTheScene_InPlaceOfTheLines()
     {
         var strips = new LineStrips("/tmp/card", 1920, 1080);

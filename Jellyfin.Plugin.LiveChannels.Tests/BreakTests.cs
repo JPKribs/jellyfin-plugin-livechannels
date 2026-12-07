@@ -460,7 +460,7 @@ public sealed class BreakTests : IDisposable
     public void Defaults_ShowCardsBeforeBumpers_AndNoBumpers()
     {
         var channel = Channel();
-        Assert.Equal(WarmUpPlacement.OnTuneIn, channel.WarmUpPlacement);
+        Assert.Equal(WarmUpPlacement.OnChannelStart, channel.WarmUpPlacement);
         Assert.Equal(NextUpPlacement.BeforeBumpers, channel.NextUpPlacement);
         Assert.Equal(BumperPlacement.Disabled, channel.BumperPlacement);
         Assert.Equal("Bumper", channel.BumperName);

@@ -49,7 +49,8 @@ public sealed class IntroService : IDisposable
     // 7: the card plays the soft chord instead of silence.
     // 8: ten seconds, a "Starting in" countdown, and images read once per render.
     // 9: the progress bar along the bottom, under the countdown.
-    private const int Revision = 9;
+    // 10: the logo and caption at the Next up card's header size, with more room around the logo.
+    private const int Revision = 10;
 
     // The look: the logo sits top-leading inside a thin bordered frame with an inner gutter, over a slowly
     // drifting dark gradient on which two pairs of coloured lines draw in from the left and keep flowing.
@@ -675,32 +676,31 @@ public sealed class IntroService : IDisposable
 
         if (hasLogo)
         {
-            // Logo at 16% of the frame height, an inner gutter, a thin translucent border, a margin of 5% of the
-            // height from the frame's top-left corner, fading in. The caption sits on the same line, vertically
-            // centred on the logo's frame: the logo layer is widened to the right by a text budget so the caption
-            // is drawn onto it (its x measured back from that budget, which is how the logo's own width, unknown
-            // until ffmpeg scales it, is found) and the two fade in as one.
-            var pad = height * 5 / 100;
-            var logoHeight = height * 16 / 100;
-            const int Gutter = 14;
-            const int Border = 2;
+            // The logo in the header every card shares (see BumperLayout.Header), fading in. The caption sits on the
+            // same line, vertically centred on the logo's frame: the logo layer is widened to the right by a text
+            // budget so the caption is drawn onto it (its x measured back from that budget, which is how the logo's
+            // own width, unknown until ffmpeg scales it, is found) and the two fade in as one.
+            var header = BumperLayout.Header(height / 720.0);
+            var logoHeight = header.LogoHeight;
+            var gutter = header.Gutter;
+            var border = header.Border;
             var caption = string.Empty;
             if (!string.IsNullOrEmpty(fontPath) && File.Exists(fontPath))
             {
                 var budget = width / 2;
-                var gap = height * 3 / 100;
-                var fontSize = logoHeight * 38 / 100;
+                var gap = header.CaptionGap;
+                var fontSize = header.CaptionSize;
                 caption = "pad=iw+" + budget.ToString(CultureInfo.InvariantCulture) + ":ih:0:0:color=#00000000,"
                     + "drawtext=fontfile=" + StreamArguments.QuoteFilterValue(fontPath) + ":text='" + CaptionText + "':fontcolor=white@0.9:fontsize=" + fontSize.ToString(CultureInfo.InvariantCulture)
                     + ":x=w-" + budget.ToString(CultureInfo.InvariantCulture) + "+" + gap.ToString(CultureInfo.InvariantCulture) + ":y=(h-th)/2-(descent/2),";
             }
 
             filter += logoPad + "format=rgba,scale=-2:" + logoHeight.ToString(CultureInfo.InvariantCulture) + ":flags=lanczos,"
-                + "pad=iw+" + (2 * Gutter).ToString(CultureInfo.InvariantCulture) + ":ih+" + (2 * Gutter).ToString(CultureInfo.InvariantCulture) + ":" + Gutter.ToString(CultureInfo.InvariantCulture) + ":" + Gutter.ToString(CultureInfo.InvariantCulture) + ":color=#00000000,"
-                + "pad=iw+" + (2 * Border).ToString(CultureInfo.InvariantCulture) + ":ih+" + (2 * Border).ToString(CultureInfo.InvariantCulture) + ":" + Border.ToString(CultureInfo.InvariantCulture) + ":" + Border.ToString(CultureInfo.InvariantCulture) + ":color=white@0.35,"
+                + "pad=iw+" + (2 * gutter).ToString(CultureInfo.InvariantCulture) + ":ih+" + (2 * gutter).ToString(CultureInfo.InvariantCulture) + ":" + gutter.ToString(CultureInfo.InvariantCulture) + ":" + gutter.ToString(CultureInfo.InvariantCulture) + ":color=#00000000,"
+                + "pad=iw+" + (2 * border).ToString(CultureInfo.InvariantCulture) + ":ih+" + (2 * border).ToString(CultureInfo.InvariantCulture) + ":" + border.ToString(CultureInfo.InvariantCulture) + ":" + border.ToString(CultureInfo.InvariantCulture) + ":color=white@" + F(BumperArguments.FrameOpacity) + ","
                 + caption
                 + "fade=t=in:st=" + LogoFadeInAt.ToString(CultureInfo.InvariantCulture) + ":d=" + LogoFadeInSeconds.ToString(CultureInfo.InvariantCulture) + ":alpha=1[logo];"
-                + "[bg2][logo]overlay=x=" + (pad - Gutter - Border).ToString(CultureInfo.InvariantCulture) + ":y=" + (pad - Gutter - Border).ToString(CultureInfo.InvariantCulture) + ":format=auto[bg3];";
+                + "[bg2][logo]overlay=x=" + header.Margin.ToString(CultureInfo.InvariantCulture) + ":y=" + header.Margin.ToString(CultureInfo.InvariantCulture) + ":format=auto[bg3];";
         }
         else
         {

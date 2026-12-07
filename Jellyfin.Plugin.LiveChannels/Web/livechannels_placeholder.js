@@ -379,13 +379,15 @@ export function bindBreaks(page, prefix, t, channelId) {
     // name [string]: The card's field and setting name, 'WarmUp' or 'NextUp'.
     // fallback [string]: The placement a channel without one has.
     // endpoint [string]: The preview route.
-    // side [HTMLSelectElement]: Optional. Holds the saved placement while the placement select reads only
-    // Between items or Disabled.
+    // bumpersOn [Function]: Optional. Reports whether bumpers are on: then Placement offers Before bumpers and
+    // After bumpers, else Between items, which keeps the side last chosen.
     //
     // Output
-    // [Object]: setValue(channel), apply(channel) and check.
-    function card(name, fallback, endpoint, side) {
+    // [Object]: setValue(channel), apply(channel), offer() and check.
+    function card(name, fallback, endpoint, bumpersOn) {
         var placement = field(name + 'Placement');
+        var options = Array.prototype.slice.call(placement.options);
+        var side = fallback;
         var style = field(name + 'Style');
         var media = field(name + 'Media');
         if (!style.options.length) {
@@ -415,41 +417,73 @@ export function bindBreaks(page, prefix, t, channelId) {
             });
         }
 
+        // chosen
+        // The placement the select stands for: Between items is the side last chosen.
+        //
+        // Output
+        // [string]: The setting's value.
+        function chosen() {
+            return placement.value === 'BetweenItems' ? side : placement.value;
+        }
+
+        // offer
+        // Lists the placements that fit whether bumpers are on, keeping the choice.
+        //
+        // Inputs
+        // value [string]: The setting's value to show.
+        function offer(value) {
+            if (!bumpersOn) {
+                placement.value = value;
+                return;
+            }
+
+            var on = bumpersOn();
+            placement.innerHTML = '';
+            options.forEach(function (option) {
+                if (option.value === 'Disabled' || (option.value === 'BetweenItems') !== on) placement.appendChild(option);
+            });
+            placement.value = value === 'Disabled' ? 'Disabled' : on ? side : 'BetweenItems';
+        }
+
         function sync() {
             field(name + 'Fields').classList.toggle('stolon-hidden', placement.value === 'Disabled');
             field(name + 'MediaRow').classList.toggle('stolon-hidden', style.value !== 'Custom');
         }
 
-        placement.addEventListener('change', function () { sync(); preview.update(); });
+        placement.addEventListener('change', function () {
+            if (placement.value === 'BeforeBumpers' || placement.value === 'AfterBumpers') side = placement.value;
+            sync();
+            preview.update();
+        });
         style.addEventListener('change', function () { sync(); preview.update(); });
         media.addEventListener('input', function () { preview.update(); });
 
         return {
             check: needed(media),
+            offer: function () {
+                offer(chosen());
+                sync();
+            },
             setValue: function (channel) {
                 var look = channel[name + 'Look'] || {};
                 var value = channel[name + 'Placement'] || fallback;
-                if (side) {
-                    side.value = value === 'Disabled' ? fallback : value;
-                    value = value === 'Disabled' ? 'Disabled' : 'BetweenItems';
-                }
-
-                placement.value = value;
+                if (bumpersOn) side = value === 'Disabled' ? fallback : value;
+                offer(value);
                 style.value = look.Style || 'Default';
                 media.value = look.MediaPath || '';
                 sync();
                 preview.update();
             },
             apply: function (channel) {
-                channel[name + 'Placement'] = side && placement.value !== 'Disabled' ? side.value : placement.value;
+                channel[name + 'Placement'] = chosen();
                 channel[name + 'Look'] = { Style: style.value, MediaPath: media.value.trim() };
             }
         };
     }
 
-    var warmUp = card('WarmUp', 'OnTuneIn', 'livechannels/WarmUpPreview');
-    var nextUp = card('NextUp', 'BeforeBumpers', 'livechannels/NextUpPreview', field('NextUpBumpers'));
     var bumpers = field('BumperPlacement');
+    var warmUp = card('WarmUp', 'OnChannelStart', 'livechannels/WarmUpPreview');
+    var nextUp = card('NextUp', 'BeforeBumpers', 'livechannels/NextUpPreview', function () { return bumpers.value !== 'Disabled'; });
     var path = createFolderPicker({
         label: t.tr('LabelBumperPath'),
         placeholder: '/path/on/the/server/bumpers',
@@ -460,7 +494,7 @@ export function bindBreaks(page, prefix, t, channelId) {
 
     function syncBumpers() {
         field('BumperFields').classList.toggle('stolon-hidden', bumpers.value === 'Disabled');
-        field('NextUpBumpersRow').classList.toggle('stolon-hidden', bumpers.value === 'Disabled');
+        nextUp.offer();
     }
 
     bumpers.addEventListener('change', syncBumpers);
@@ -469,8 +503,8 @@ export function bindBreaks(page, prefix, t, channelId) {
     return {
         setValue: function (channel) {
             warmUp.setValue(channel);
-            nextUp.setValue(channel);
             bumpers.value = channel.BumperPlacement || 'Disabled';
+            nextUp.setValue(channel);
             path.setValue(channel.BumperPath || '');
             field('BumperOrder').value = channel.BumperOrder || 'Random';
             field('BumperName').value = channel.BumperName || 'Bumper';

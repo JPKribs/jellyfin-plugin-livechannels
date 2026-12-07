@@ -180,10 +180,11 @@
                                 <div class="selectContainer">
                                     <label class="selectLabel" for="warmUpPlacement" data-str="LabelPlacement">Placement</label>
                                     <select is="emby-select" id="warmUpPlacement">
-                                        <option value="OnTuneIn" data-str="OptionWhenTuningIn">When tuning in</option>
+                                        <option value="OnChannelStart" data-str="OptionOnChannelStart">On channel start</option>
+                                        <option value="OnConnection" data-str="OptionOnConnection">On connection</option>
                                         <option value="Disabled" data-str="Disabled">Disabled</option>
                                     </select>
-                                    <div class="fieldDescription" data-str="HelpWarmUpPlacement">A 10 second card with the channel's logo, a countdown and a progress bar while the stream starts. Disabled opens straight on the channel's content.</div>
+                                    <div class="fieldDescription" data-str="HelpWarmUpPlacement">On channel start plays a 10 second card with the logo, a countdown and a progress bar while a cold channel starts. On connection plays it for everyone who tunes in.</div>
                                 </div>
                                 <div id="warmUpFields" class="stolon-indent">
                                     <div class="selectContainer">
@@ -206,19 +207,13 @@
                                     <label class="selectLabel" for="nextUpPlacement" data-str="LabelPlacement">Placement</label>
                                     <select is="emby-select" id="nextUpPlacement">
                                         <option value="BetweenItems" data-str="OptionBetweenItems">Between items</option>
+                                        <option value="BeforeBumpers" data-str="OptionBeforeBumpers">Before bumpers</option>
+                                        <option value="AfterBumpers" data-str="OptionAfterBumpers">After bumpers</option>
                                         <option value="Disabled" data-str="Disabled">Disabled</option>
                                     </select>
-                                    <div class="fieldDescription" data-str="HelpNextUpPlacement">A 10 second card naming the next scheduled item, once between every two items. It has its own time in the guide, so nothing starts late.</div>
+                                    <div class="fieldDescription" data-str="HelpNextUpPlacement">A 10 second card naming the next scheduled item, once between every two items, before or after the bumper when bumpers are on. It has its own time in the guide, so nothing starts late.</div>
                                 </div>
                                 <div id="nextUpFields" class="stolon-indent">
-                                    <div class="selectContainer" id="nextUpBumpersRow">
-                                        <label class="selectLabel" for="nextUpBumpers" data-str="LabelWithBumpers">With bumpers</label>
-                                        <select is="emby-select" id="nextUpBumpers">
-                                            <option value="BeforeBumpers" data-str="OptionBeforeTheBumper">Before the bumper</option>
-                                            <option value="AfterBumpers" data-str="OptionAfterTheBumper">After the bumper</option>
-                                        </select>
-                                        <div class="fieldDescription" data-str="HelpNextUpBumpers">Where the card plays when a bumper comes between two items. It plays once either way.</div>
-                                    </div>
                                     <div class="selectContainer">
                                         <label class="selectLabel" for="nextUpStyle" data-str="LabelStyle">Style</label>
                                         <select is="emby-select" id="nextUpStyle"></select>

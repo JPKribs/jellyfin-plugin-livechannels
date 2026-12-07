@@ -21,6 +21,9 @@ internal static class BumperArguments
     /// <summary>The frame rate bumpers are rendered at, matching the channel output.</summary>
     public const int Fps = StreamArguments.OutputFps;
 
+    /// <summary>How opaque the thin white border around the logo and the artwork is.</summary>
+    public const double FrameOpacity = 0.35;
+
     /// <summary>The bumper's length in seconds.</summary>
     public const double Seconds = 10.0;
 
@@ -145,7 +148,6 @@ internal static class BumperArguments
     private static List<string> Layer(LineStrips? strips, string? scene, double dim, int width, string scrim, (List<string> Args, bool Still)? logoInput, string captionFont, string captionFile, double scale, string output)
     {
         var seconds = F(Seconds);
-        int P(double design) => (int)Math.Round(design * scale);
 
         // Every still image (the strips, the mask, the scrim, a still logo) is read once and held for the clip.
         var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y" };
@@ -201,30 +203,30 @@ internal static class BumperArguments
         var filter = new StringBuilder(held.ToString()).Append(background);
         filter.Append(scrimPad).Append("format=rgba[scrim];[lines][scrim]overlay=format=auto[bg];");
 
-        // The header sits at the design's 36-pixel margin: the logo framed 56 pixels tall (a 12-pixel gutter
-        // inside a thin border), then "Up Next" 22 pixels to its right, centred on the frame.
-        var margin = P(36);
-        var captionSize = P(30);
+        // The header (see BumperLayout.Header): the logo in its frame, then "Up Next" to its right, centred on it.
+        var header = BumperLayout.Header(scale);
+        var margin = header.Margin;
+        var captionSize = header.CaptionSize;
         var caption = "drawtext=fontfile=" + StreamArguments.QuoteFilterValue(captionFont) + ":textfile=" + StreamArguments.QuoteFilterValue(captionFile)
             + ":expansion=none:fontcolor=0xFFFFFF@0.9:fontsize=" + I(captionSize);
         if (logoPad is not null)
         {
-            var logoHeight = P(56);
-            var gutter = P(12);
-            var border = Math.Max(1, P(2));
+            var logoHeight = header.LogoHeight;
+            var gutter = header.Gutter;
+            var border = header.Border;
             var budget = width / 2;
             filter.Append(logoPad).Append("format=rgba,scale=-2:").Append(I(logoHeight)).Append(":flags=lanczos,")
                 .Append("pad=iw+").Append(I(2 * gutter)).Append(":ih+").Append(I(2 * gutter)).Append(':').Append(I(gutter)).Append(':').Append(I(gutter)).Append(":color=#00000000,")
-                .Append("pad=iw+").Append(I(2 * border)).Append(":ih+").Append(I(2 * border)).Append(':').Append(I(border)).Append(':').Append(I(border)).Append(":color=white@0.35,")
+                .Append("pad=iw+").Append(I(2 * border)).Append(":ih+").Append(I(2 * border)).Append(':').Append(I(border)).Append(':').Append(I(border)).Append(":color=white@").Append(F(FrameOpacity)).Append(',')
                 .Append("pad=iw+").Append(I(budget)).Append(":ih:0:0:color=#00000000,")
-                .Append(caption).Append(":x=w-").Append(I(budget)).Append('+').Append(I(P(22))).Append(":y=(h-th)/2,")
+                .Append(caption).Append(":x=w-").Append(I(budget)).Append('+').Append(I(header.CaptionGap)).Append(":y=(h-th)/2,")
                 .Append("fade=t=in:st=").Append(F(HeaderAt)).Append(":d=").Append(F(HeaderFade)).Append(":alpha=1[header];")
                 .Append("[bg][header]overlay=x=").Append(I(margin)).Append(":y=").Append(I(margin)).Append(":format=auto[top];");
         }
         else
         {
             // No logo: "Up Next" alone, on the line it would share with the logo's frame.
-            var frameHeight = P(84);
+            var frameHeight = header.FrameHeight;
             filter.Append("[bg]").Append(caption).Append(":x=").Append(I(margin)).Append(":y=").Append(I(margin)).Append("+(").Append(I(frameHeight)).Append("-th)/2")
                 .Append(":alpha='clip((t-").Append(F(HeaderAt)).Append(")/").Append(F(HeaderFade)).Append(",0,1)'[top];");
         }
@@ -254,6 +256,7 @@ internal static class BumperArguments
         if (layout.Art is { } art)
         {
             outputs.Add((Rounded(art.Width, art.Height, layout.ArtRadius, "255", "255", "255", "255", gray: true), files.ArtMask));
+            outputs.Add((Ring(art.Width, art.Height, layout.ArtRadius, layout.ArtBorder, FrameOpacity), files.ArtRing));
             var (shadowSource, _) = Shadow(art, layout);
             outputs.Add((shadowSource, files.Shadow));
         }
@@ -266,7 +269,7 @@ internal static class BumperArguments
         if (layout.Badge is { } badge)
         {
             outputs.Add((Rounded(badge.Width, badge.Height, layout.BadgeRadius, "0", "0", "0", F(255 * 0.4), gray: false), files.BadgeFill));
-            outputs.Add((Ring(badge.Width, badge.Height, layout.BadgeRadius, layout.BadgeBorder), files.BadgeRing));
+            outputs.Add((Ring(badge.Width, badge.Height, layout.BadgeRadius, layout.BadgeBorder, 1), files.BadgeRing));
         }
 
         if (outputs.Count == 0)
@@ -371,6 +374,10 @@ internal static class BumperArguments
                 .Append(",format=rgba[art0];")
                 .Append(mask).Append("format=gray[artmask];[art0][artmask]alphamerge,").Append(FadeIn(ArtAt, ArtFade)).Append("[art];");
             Overlay("[art]", I(art.X), I(art.Y));
+
+            // The thin border the logo's frame has, around the artwork's rounded edge.
+            filter.Append(Image(files.ArtRing, "artringimg")).Append("format=rgba,").Append(FadeIn(ArtAt, ArtFade)).Append("[artring];");
+            Overlay("[artring]", I(art.X), I(art.Y));
         }
 
         var pillDone = false;
@@ -544,12 +551,12 @@ internal static class BumperArguments
             : "color=c=black:" + size + ":r=1:d=1,format=rgba,geq=r='" + r + "':g='" + g + "':b='" + b + "':a='" + alpha + "*" + coverage + "'";
     }
 
-    // A rounded rectangle's border of the given width, white, antialiased.
-    private static string Ring(int width, int height, int radius, int border)
+    // A rounded rectangle's border of the given width, white at the given opacity, antialiased.
+    private static string Ring(int width, int height, int radius, int border, double opacity)
     {
         var outer = RoundedCoverage(radius, 0);
         var inner = RoundedCoverage(Math.Max(0, radius - border), border);
-        return "color=c=black:s=" + I(width) + "x" + I(height) + ":r=1:d=1,format=rgba,geq=r='255':g='255':b='255':a='255*clip(" + outer + "-" + inner + ",0,1)'";
+        return "color=c=black:s=" + I(width) + "x" + I(height) + ":r=1:d=1,format=rgba,geq=r='255':g='255':b='255':a='" + F(255 * opacity) + "*clip(" + outer + "-" + inner + ",0,1)'";
     }
 
     // Coverage (0..1) of a pixel by a rounded rectangle inset by the given amount from the canvas edges.
@@ -611,15 +618,16 @@ internal static class BumperArguments
 
 /// <summary>Where an item's static shape images are written during a render.</summary>
 /// <param name="ArtMask">The artwork's rounded mask.</param>
+/// <param name="ArtRing">The artwork's border.</param>
 /// <param name="Shadow">The artwork's shadow.</param>
 /// <param name="Pill">The season and episode tag's pill.</param>
 /// <param name="BadgeFill">The rating badge's fill.</param>
 /// <param name="BadgeRing">The rating badge's border.</param>
-internal sealed record BumperShapeFiles(string ArtMask, string Shadow, string Pill, string BadgeFill, string BadgeRing)
+internal sealed record BumperShapeFiles(string ArtMask, string ArtRing, string Shadow, string Pill, string BadgeFill, string BadgeRing)
 {
     /// <summary>The shape files for a render, named under a per-render path prefix.</summary>
     /// <param name="prefix">The path prefix.</param>
     /// <returns>The files.</returns>
     public static BumperShapeFiles Under(string prefix)
-        => new(prefix + ".artmask.png", prefix + ".shadow.png", prefix + ".pill.png", prefix + ".badgefill.png", prefix + ".badgering.png");
+        => new(prefix + ".artmask.png", prefix + ".artring.png", prefix + ".shadow.png", prefix + ".pill.png", prefix + ".badgefill.png", prefix + ".badgering.png");
 }

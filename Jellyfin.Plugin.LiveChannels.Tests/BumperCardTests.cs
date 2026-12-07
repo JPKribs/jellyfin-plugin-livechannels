@@ -370,6 +370,8 @@ public sealed class BumperCardTests : IDisposable
         var files = BumperShapeFiles.Under("/tmp/s");
         var full = BumperArguments.BuildShapeArguments(BumperLayout.Compute(BumperContent.For(Episode()), ArtShape.Landscape, 1280, 720, _fonts), files)!;
         Assert.Contains(files.ArtMask, full);
+        Assert.Contains(files.ArtRing, full);
+        Assert.Contains(full, a => a.Contains("a='89.25*clip(", StringComparison.Ordinal));
         Assert.Contains(files.Pill, full);
         Assert.Contains(files.BadgeRing, full);
 

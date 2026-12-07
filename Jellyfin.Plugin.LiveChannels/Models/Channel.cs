@@ -116,8 +116,8 @@ public class Channel
     /// </summary>
     public SubtitleBurnInMode SubtitleBurnIn { get; set; } = SubtitleBurnInMode.Never;
 
-    /// <summary>Gets or sets when the warm up card plays: 10 seconds of the channel's logo and a countdown while a stream starts.</summary>
-    public WarmUpPlacement WarmUpPlacement { get; set; } = WarmUpPlacement.OnTuneIn;
+    /// <summary>Gets or sets when the warm up card plays: 10 seconds of the channel's logo, a countdown and a progress bar.</summary>
+    public WarmUpPlacement WarmUpPlacement { get; set; } = WarmUpPlacement.OnChannelStart;
 
     /// <summary>Gets or sets the look of the warm up card.</summary>
     public BreakLook WarmUpLook { get; set; } = new();

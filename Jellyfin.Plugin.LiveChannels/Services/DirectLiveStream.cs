@@ -48,12 +48,17 @@ public sealed class DirectLiveStream : ILiveStream, IDirectStreamProvider
     /// </summary>
     public const int FreshStartBehind = (((int)StreamArguments.InitialBurstSeconds + (int)IntroService.IntroSeconds + StreamArguments.SegmentSeconds) / StreamArguments.SegmentSeconds) + 1;
 
+    /// <summary>How long after a viewer opens the stream a reader still counts as their tune-in, and opens on the warm up card.</summary>
+    public static readonly TimeSpan JoinCardWindow = TimeSpan.FromSeconds(30);
+
     private readonly string _channelName;
     private readonly string _sessionDir;
     private readonly DateTime _sessionStartedUtc;
     private readonly Func<Task> _close;
     private readonly Action? _onData;
     private readonly ILogger _logger;
+    private readonly CachedIntro? _joinCard;
+    private readonly DateTime _openedUtc = DateTime.UtcNow;
     private int _readers;
 
     /// <summary>
@@ -66,7 +71,8 @@ public sealed class DirectLiveStream : ILiveStream, IDirectStreamProvider
     /// <param name="close">Releases this viewer's consumer when Jellyfin closes the stream.</param>
     /// <param name="logger">The logger the endpoint reader lifecycle is reported to.</param>
     /// <param name="onData">Called whenever a reader actually delivers bytes, which is how the session knows a real viewer is still on the other end.</param>
-    public DirectLiveStream(string channelName, string sessionDir, DateTime sessionStartedUtc, Func<string, MediaSourceInfo> buildMediaSource, Func<Task> close, ILogger logger, Action? onData = null)
+    /// <param name="joinCard">The warm up card a viewer joining a running session opens on, or <c>null</c> for none.</param>
+    public DirectLiveStream(string channelName, string sessionDir, DateTime sessionStartedUtc, Func<string, MediaSourceInfo> buildMediaSource, Func<Task> close, ILogger logger, Action? onData = null, CachedIntro? joinCard = null)
     {
         ArgumentNullException.ThrowIfNull(channelName);
         ArgumentNullException.ThrowIfNull(sessionDir);
@@ -80,6 +86,7 @@ public sealed class DirectLiveStream : ILiveStream, IDirectStreamProvider
         _close = close;
         _onData = onData;
         _logger = logger;
+        _joinCard = joinCard;
         UniqueId = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
         MediaSource = buildMediaSource(UniqueId);
         ConsumerCount = 1;
@@ -133,12 +140,26 @@ public sealed class DirectLiveStream : ILiveStream, IDirectStreamProvider
         var startBehind = fresh ? FreshStartBehind : HoldBehind + 1;
 
         _logger.LogDebug("Live Channels: {Channel}: endpoint reader {Reader} connected (live id {Id})", _channelName, reader, MediaSource.Id);
-        return new SegmentConcatStream(
+        var segments = new SegmentConcatStream(
             _sessionDir,
             message => _logger.LogDebug("Live Channels: {Channel}: endpoint reader {Reader} {Message}", _channelName, reader, message),
             startBehind,
             () => HoldBehindFor(DateTime.UtcNow - _sessionStartedUtc),
             _onData);
+
+        // A viewer joining a running session opens on the warm up card, fitted in front of where they join. A young
+        // session's backlog already starts on the card, and a reader that connects later is a player reconnecting
+        // mid-watch, so neither gets it again.
+        if (_joinCard is not { } card || fresh || DateTime.UtcNow - _openedUtc > JoinCardWindow)
+        {
+            return segments;
+        }
+
+        return new LeadInStream(
+            segments,
+            () => File.ReadAllBytes(card.Path),
+            card.EndSeconds,
+            message => _logger.LogDebug("Live Channels: {Channel}: endpoint reader {Reader} {Message}", _channelName, reader, message));
     }
 
     /// <summary>

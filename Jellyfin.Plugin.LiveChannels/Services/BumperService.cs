@@ -39,7 +39,8 @@ public sealed class BumperService : IDisposable
     // 3: the Then line is drawn on at playback; cards keep its room and record their artwork shape beside them.
     // 4: ten seconds long, with images read once per render.
     // 5: the artwork holds still.
-    private const int Revision = 5;
+    // 6: a thin border around the artwork, and more room around the logo.
+    private const int Revision = 6;
 
     // The black filler runs a little past a bumper's length, so it can always cover a whole slot lead.
     private const double BlackSeconds = BumperArguments.Seconds + 1;
@@ -389,7 +390,7 @@ public sealed class BumperService : IDisposable
         finally
         {
             TryDelete(temp);
-            foreach (var file in new[] { shapes.ArtMask, shapes.Shadow, shapes.Pill, shapes.BadgeFill, shapes.BadgeRing }.Concat(texts))
+            foreach (var file in new[] { shapes.ArtMask, shapes.ArtRing, shapes.Shadow, shapes.Pill, shapes.BadgeFill, shapes.BadgeRing }.Concat(texts))
             {
                 TryDelete(file);
             }

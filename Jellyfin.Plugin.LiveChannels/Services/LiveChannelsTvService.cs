@@ -398,7 +398,13 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
     /// <inheritdoc />
     public async Task<ILiveStream> GetChannelStreamWithDirectStreamProvider(string channelId, string streamId, List<ILiveStream> currentLiveStreams, CancellationToken cancellationToken)
     {
-        var (session, liveStreamId) = await OpenConsumerAsync(channelId, cancellationToken).ConfigureAwait(false);
+        var (session, liveStreamId, joined) = await OpenConsumerAsync(channelId, cancellationToken).ConfigureAwait(false);
+
+        // A viewer joining a channel that is already playing opens on the warm up card too when the channel shows
+        // it on every connection. A viewer who started the channel already has it at the head of the session.
+        var joinCard = joined && _channels.FindChannel(channelId) is { WarmUpPlacement: WarmUpPlacement.OnConnection } channel
+            ? _intros.TryGetCached(channel)
+            : null;
 
         // Handing Jellyfin our own ILiveStream (instead of a MediaSourceInfo it wraps itself) keeps the plugin in
         // control of delivery: the opened source's path is Jellyfin's internal live stream endpoint, which serves
@@ -412,7 +418,8 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
             uniqueId => BuildOpenedSource(liveStreamId, uniqueId),
             () => CloseLiveStream(liveStreamId, CancellationToken.None),
             _logger,
-            session.MarkData);
+            session.MarkData,
+            joinCard);
         Hand(liveStreamId, live);
 
         _logger.LogDebug(
@@ -426,8 +433,9 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
     }
 
     // Opens a viewer on the channel (adopting the warm session when one exists, else starting a fresh producer)
-    // and returns the session with the new viewer's live stream id already attached as a consumer.
-    private async Task<(LiveSession Session, string LiveStreamId)> OpenConsumerAsync(string channelId, CancellationToken cancellationToken)
+    // and returns the session with the new viewer's live stream id already attached as a consumer, and whether the
+    // viewer joined a session that was already running.
+    private async Task<(LiveSession Session, string LiveStreamId, bool Joined)> OpenConsumerAsync(string channelId, CancellationToken cancellationToken)
     {
         var channel = _channels.FindChannel(channelId)
             ?? throw new InvalidOperationException("No enabled channel matches id " + channelId);
@@ -471,7 +479,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
             {
                 await WaitForPlaylistAsync(warmPlaylist, adopted.Worker, cancellationToken).ConfigureAwait(false);
                 _logger.LogDebug("Live Channels: adopted the warm session for {Name}", channel.Name);
-                return (adopted, liveStreamId);
+                return (adopted, liveStreamId, true);
             }
             catch (OperationCanceledException)
             {
@@ -593,7 +601,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
             _activity.ChannelStart(channel.Name);
         }
 
-        return (session, liveStreamId);
+        return (session, liveStreamId, !started);
     }
 
     // Resolves a session's logo (a no-op when it was joined and already has one), and renders the warm up card in
