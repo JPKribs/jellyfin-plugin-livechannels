@@ -74,7 +74,7 @@ Changing a source's library clears its included genres and picked items. A card 
 
 ### Filters
 
-The Filters section holds **Age ratings**, **Placeholder blocks**, **Review scores**, and **Metadata**. Here it has two time of day rating blocks, an overnight placeholder block, and both review score sliders set.
+The Filters section holds **Age ratings**, **Placeholder blocks**, the **Scheduling buffer**, **Review scores**, and **Metadata**. Here it has two time of day rating blocks, an overnight placeholder block, and both review score sliders set.
 
 ![Channel Filters](screenshots/Channel%20Filters.png)
 
@@ -107,6 +107,12 @@ Where two blocks overlap, the lowest minimum and the lowest maximum win. A chann
 
 The cards render with the other buffer cards (**Generate Buffer Cards** in Scheduled Tasks, which runs at startup, after **Reset schedule**, and after you save a channel that has a placeholder block), and only for channels that have one. The message is drawn on while the card plays, so each airing names its own time and content without another render. Until a card is rendered, or if it will not play, its window shows the message over black. Changing only a placeholder's name, style or message keeps every channel's schedule as it is.
 
+#### Scheduling Buffer
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Scheduling buffer (minutes)** | Items starting this close to a rating window change must satisfy both the current and the upcoming window, so long content stays compliant as it bleeds across the boundary. Set it to your longest content. | 0 (off) |
+
 #### Review Scores
 
 Each score is a slider with its value beside it.
@@ -126,7 +132,7 @@ Each score is a slider with its value beside it.
 
 ### Transitions
 
-The **Transitions** section holds the two kinds of break a channel can play before an item, and the **Scheduling buffer**. A break lasts 10 seconds and is part of its item's slot in the guide, so items still start on schedule. Here Up Next uses the Rain style, and transitions play videos from a folder in order.
+The **Transitions** section holds the two kinds of break a channel can play before an item. A break lasts 10 seconds and is part of its item's slot in the guide, so items still start on schedule. Here Up Next uses the Rain style, and transitions play videos from a folder in order.
 
 ![Channel Transitions](screenshots/Channel%20Transitions.png)
 
@@ -149,7 +155,6 @@ Cards and videos are made ready while the previous item plays and are cached in 
 | --- | --- | --- |
 | **Show transitions** | Plays a 10 second break before the first item after an age rating window starts or ends, or a placeholder block ends. It takes the place of that item's Up Next break. A channel with no custom windows has none. | off |
 | **Source**, **Style**, **Image, GIF or video**, **Video folder**, **Video order** | As for Up Next. A transition card shows the coming item the same way, over its own style. | Card, Static, Random |
-| **Scheduling buffer (minutes)** | Items starting this close to a rating window change must satisfy both the current and the upcoming window, so long content stays compliant as it bleeds across the boundary. Set it to your longest content. | 0 (off) |
 
 ### Channel Settings
 
@@ -193,8 +198,8 @@ The Popular tool with its Channel section open.
 | **Icon** | A Material Symbols name for the generated logo (this channel always uses the Symbol style). | diversity_1 |
 | **Show channel name on the generated logo** | As in **Channels**. | on |
 | **Subtitle burn in** | As in **Channels**. | Never |
-| **Transitions** | **Show Up Next cards**, **Show transitions**, their looks, and the **Scheduling buffer**, as in **Channels**. | Up Next on, transitions off |
-| **Age ratings** and **Placeholder blocks** | As in **Channels**. Rating blocks select the population, so the channel keeps the top titles that are valid for the cap. | none |
+| **Transitions** | **Show Up Next cards**, **Show transitions**, and their looks, as in **Channels**. | Up Next on, transitions off |
+| **Age ratings**, **Placeholder blocks**, and **Scheduling buffer** | As in **Channels**. Rating blocks select the population, so the channel keeps the top titles that are valid for the cap. | none |
 | **Category** | News or Sports tag. | None |
 | **Episodes per block**, **Episode order**, **Keep multipart episodes together** | As in **Channels**. | 4, Air order, on |
 | **Content types** | **Episodes**, **Movies**, and **Specials**. | episodes and movies on |

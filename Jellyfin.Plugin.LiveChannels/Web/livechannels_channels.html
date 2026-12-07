@@ -120,6 +120,11 @@
                                 <div id="placeholderBlocks"></div>
                                 <div class="fieldDescription" data-str="HelpPlaceholderBlocks">A placeholder block takes the channel off air for its window. The guide shows one program by the block's guide name and the channel loops a card with your message. Whatever is airing when the window opens is cut there, and the loop goes on when it ends.</div>
                                 <div class="fieldDescription" data-str="HelpPlaceholderCustom">The Custom style plays an image, GIF, or video from a path on the server. A GIF or video loops cleanly when it is exactly 10 seconds and ends where it starts, and its sound is not played. In the message, {time} becomes the time the channel resumes and {contentName} what it resumes with. Leave the title or message empty to leave it off.</div>
+                                <div class="inputContainer">
+                                    <label for="schedulingBuffer" data-str="LabelSchedulingBuffer">Scheduling buffer (minutes)</label>
+                                    <input is="emby-input" type="number" id="schedulingBuffer" min="0" max="1440" step="1" autocomplete="off" placeholder="0" />
+                                    <div class="fieldDescription" data-str="HelpSchedulingBuffer">Items starting this close to a window change must fit both windows. Set it to your longest content. 0 turns it off.</div>
+                                </div>
 
                                 <h3 class="stolon-subsection-title" data-str="HeaderReviewScores">Review scores</h3>
                                 <div class="selectContainer">
@@ -243,11 +248,6 @@
                                             </select>
                                         </div>
                                     </div>
-                                </div>
-                                <div class="inputContainer">
-                                    <label for="schedulingBuffer" data-str="LabelSchedulingBuffer">Scheduling buffer (minutes)</label>
-                                    <input is="emby-input" type="number" id="schedulingBuffer" min="0" max="1440" step="1" autocomplete="off" placeholder="0" />
-                                    <div class="fieldDescription" data-str="HelpSchedulingBuffer">Items starting this close to a window change must fit both windows. Set it to your longest content. 0 turns it off.</div>
                                 </div>
                             </div>
                         </div>
