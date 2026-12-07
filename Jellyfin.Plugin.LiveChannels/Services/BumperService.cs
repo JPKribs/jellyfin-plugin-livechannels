@@ -57,7 +57,11 @@ public sealed class BumperService : IDisposable
     // busiest catching up, and nothing needs the bumper until the item ends.
     private static readonly TimeSpan PrepareDelay = TimeSpan.FromSeconds(60);
 
-    // Bumpers unused for this long are deleted; the sweep runs at most this often.
+    // The most Next up cards a channel keeps: the one playing, the next one, and one spare. A card is deleted once it
+    // has played, so this only bounds cards rendered for slots that were never reached.
+    internal const int CardsKept = 3;
+
+    // Anything else unused for this long is deleted; the sweep runs at most this often.
     private static readonly TimeSpan KeepUnused = TimeSpan.FromDays(3);
     private static readonly TimeSpan PruneInterval = TimeSpan.FromHours(1);
 
@@ -511,6 +515,8 @@ public sealed class BumperService : IDisposable
             {
                 _renderGate.Release();
             }
+
+            TrimCards(ChannelDir(channel), path);
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException && _shutdown.IsCancellationRequested)
         {
@@ -769,13 +775,62 @@ public sealed class BumperService : IDisposable
         }
     }
 
+    /// <summary>Deletes a Next up card that has played. Its item renders a new one the next time it comes up.</summary>
+    /// <param name="card">The card, as <see cref="TryGetCached"/> returned it.</param>
+    public void Release(string card)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(card);
+        if (_inFlight.ContainsKey(card) || !card.StartsWith(_root, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        TryDelete(card);
+        TryDelete(ShapePath(card));
+    }
+
+    // Keeps a channel's newest Next up cards, up to CardsKept, and deletes the rest. Layers, previews and renders
+    // still running are left alone.
+    internal void TrimCards(string directory, string? keep = null)
+    {
+        try
+        {
+            if (!Directory.Exists(directory))
+            {
+                return;
+            }
+
+            var cards = Directory.EnumerateFiles(directory, "*.mp4")
+                .Where(IsCard)
+                .Where(f => !_inFlight.ContainsKey(f) && !string.Equals(f, keep, StringComparison.Ordinal))
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .Skip(keep is null ? CardsKept : CardsKept - 1);
+            foreach (var card in cards)
+            {
+                TryDelete(card);
+                TryDelete(ShapePath(card));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "Live Channels: could not trim the Next up cards in {Directory}", directory);
+        }
+    }
+
+    // Whether a file is an item's Next up card (named "<item id>-<key>.mp4"), not a layer, preview or render in progress.
+    internal static bool IsCard(string path)
+    {
+        var name = Path.GetFileName(path);
+        return name.Length == 32 + 1 + 8 + 4 && name[32] == '-' && name.EndsWith(".mp4", StringComparison.Ordinal);
+    }
+
     // The sidecar a card keeps its artwork shape in.
     private static string ShapePath(string card) => card + ".shape";
 
     private string ChannelDir(Channel channel) => Path.Combine(_root, "ch" + channel.Number.ToString(CultureInfo.InvariantCulture));
 
-    // Deletes bumpers, layers and fillers nobody has used for a while, and leftovers of interrupted renders. Runs
-    // at most hourly, off the caller's thread.
+    // Trims each channel to its newest Next up cards, then deletes layers and fillers nobody has used for a while
+    // and leftovers of interrupted renders. Runs at most hourly, off the caller's thread.
     private void MaybePrune()
     {
         var now = DateTime.UtcNow.Ticks;
@@ -792,6 +847,11 @@ public sealed class BumperService : IDisposable
                 if (!Directory.Exists(_root))
                 {
                     return;
+                }
+
+                foreach (var channel in Directory.EnumerateDirectories(_root, "ch*"))
+                {
+                    TrimCards(channel);
                 }
 
                 var cutoff = DateTime.UtcNow - KeepUnused;

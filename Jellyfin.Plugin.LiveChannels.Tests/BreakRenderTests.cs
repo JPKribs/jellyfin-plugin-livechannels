@@ -1,10 +1,12 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Services;
+using Jellyfin.Plugin.LiveChannels.Utilities;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.MediaEncoding;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -85,6 +87,49 @@ public sealed class BreakRenderTests : IDisposable
         // A styled card has its own place in the cache, so the Up Next card is never played in its stead.
         Assert.Null(service.TryGetCached(Channel(), program, 1280, null, new BreakLook { Style = PlaceholderStyle.Rain }));
         Assert.Equal(plain, service.TryGetCached(Channel(), program, 1280, null, new BreakLook()));
+    }
+
+    [Fact]
+    public void PlayedCardsAreDeleted_AndAChannelKeepsOnlyItsNewestFew()
+    {
+        var paths = Substitute.For<IApplicationPaths>();
+        paths.CachePath.Returns(Path.Combine(_dir, "cache"));
+        paths.DataPath.Returns(Path.Combine(_dir, "data"));
+        using var service = new BumperService(Substitute.For<IMediaEncoder>(), paths, NullLogger<BumperService>.Instance);
+        var channel = Path.Combine(PluginPaths.AssetsDir(paths), "bumpers", "ch5");
+        Directory.CreateDirectory(channel);
+
+        string Card(int age)
+        {
+            var card = Path.Combine(channel, Guid.NewGuid().ToString("N") + "-" + age.ToString("x8", CultureInfo.InvariantCulture) + ".mp4");
+            File.WriteAllText(card, "card");
+            File.WriteAllText(card + ".shape", "Poster");
+            File.SetLastWriteTimeUtc(card, DateTime.UtcNow.AddMinutes(-age));
+            return card;
+        }
+
+        var cards = Enumerable.Range(0, 6).Select(Card).ToList();
+        var layer = Path.Combine(channel, "layer-0123abcd.mp4");
+        File.WriteAllText(layer, "layer");
+        Assert.True(BumperService.IsCard(cards[0]));
+        Assert.False(BumperService.IsCard(layer));
+
+        // Only the newest cards stay; the layer is not a card and is left alone.
+        service.TrimCards(channel);
+        Assert.Equal(cards.Take(BumperService.CardsKept), cards.Where(File.Exists));
+        Assert.True(File.Exists(layer));
+        Assert.False(File.Exists(cards[^1] + ".shape"));
+
+        // A card that has played is deleted with its sidecar.
+        service.Release(cards[0]);
+        Assert.False(File.Exists(cards[0]));
+        Assert.False(File.Exists(cards[0] + ".shape"));
+
+        // Nothing outside the cards' own folder is ever deleted.
+        var outside = Path.Combine(_dir, Guid.NewGuid().ToString("N") + "-00000000.mp4");
+        File.WriteAllText(outside, "x");
+        service.Release(outside);
+        Assert.True(File.Exists(outside));
     }
 
     [Fact]

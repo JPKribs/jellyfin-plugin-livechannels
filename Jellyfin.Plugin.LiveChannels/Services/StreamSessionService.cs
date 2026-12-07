@@ -1482,9 +1482,16 @@ public class StreamSessionService
             // room on the card simply stays empty. A custom file shown alone gets no Then line either.
             var overlay = then is null || !BumperService.ShowsDetails(current.NextUpLook) ? null : _bumpers.ThenOverlay(card, named!, width, then);
             var (played, end, _) = await StreamItemAsync(ffmpeg, channel, BumperService.ClipEntry(card, "Next up: " + title, width, BumperService.BumperLength.TotalSeconds), TimeSpan.Zero, timeline, output, burstSeconds, cancellationToken, stats, length, softwareDecodeOnly: true, overlayFilter: overlay).ConfigureAwait(false);
-            if (played || cancellationToken.IsCancellationRequested)
+            if (played)
             {
-                return played ? NextTimeline(timeline, length, end) : timeline;
+                // A card plays once: its slot has passed, so it is not kept.
+                _bumpers.Release(card);
+                return NextTimeline(timeline, length, end);
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return timeline;
             }
         }
         else
