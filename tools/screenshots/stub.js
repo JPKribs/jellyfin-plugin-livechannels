@@ -114,7 +114,7 @@ function source(kind, lib, selection, genres, exclude, ids, collection) {
 function channel(o) {
     var base = { LogoData: '', LogoContentType: '', LogoStyle: 'Number', LogoSymbol: '', LogoShowName: true, AudioLanguage: '', RatingBlocks: [],
         TransitionWindowMinutes: 0, MinOfficialRating: '', MaxOfficialRating: '', IncludeUnrated: true, Category: 'None', Years: [], MinCommunityRating: 0,
-        MinCriticRating: 0, Studios: [], People: [], EpisodesPerBlock: 1, KeepMultiPartTogether: true, NextUpPlacement: 'AfterAll', NextUpLook: { Style: 'Default', MediaPath: '' }, BumperPlacement: 'Disabled', BumperPath: '', BumperOrder: 'Random', BumperName: 'Bumper', IncludeEpisodes: true,
+        MinCriticRating: 0, Studios: [], People: [], EpisodesPerBlock: 1, KeepMultiPartTogether: true, WarmUpPlacement: 'OnTuneIn', WarmUpLook: { Style: 'Default', MediaPath: '' }, NextUpPlacement: 'AfterAll', NextUpLook: { Style: 'Default', MediaPath: '' }, BumperPlacement: 'Disabled', BumperPath: '', BumperOrder: 'Random', BumperName: 'Bumper', IncludeEpisodes: true,
         IncludeMovies: true, IncludeSpecials: false, IncludeMusicVideos: true, IncludeHomeVideos: false, Shuffle: true, LoopMode: 'Shuffle',
         ShuffleEpisodes: false, FavorKind: 'None', FavorStrength: 'Moderate', SubtitleBurnIn: 'Never', Enabled: true };
     Object.keys(o).forEach(function (k) { base[k] = o[k]; });
@@ -193,6 +193,7 @@ function route(o) {
     if (/livechannels\/sessions/.test(url) && type === 'GET') return json(SESSIONS);
     if (/livechannels\/encoders/.test(url)) return json({ acceleration: 'QSV (Intel Quick Sync)', hardware: true });
     if (/livechannels\/NextUpPreview/.test(url)) return fetch('next-up-preview.jpg');
+    if (/livechannels\/WarmUpPreview/.test(url)) return fetch('warm-up-preview.jpg');
     if (/livechannels\/popular/.test(url)) return json({ movies: 25, episodes: 142 });
     if (/livechannels\/stresstest/.test(url)) return json(window.__stress);
     if (/Library\/VirtualFolders/.test(url)) return json(LIBRARIES);

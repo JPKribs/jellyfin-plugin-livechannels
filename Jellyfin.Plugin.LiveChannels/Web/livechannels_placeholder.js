@@ -350,8 +350,8 @@ export function createBlockEditors(options) {
 }
 
 // bindBreaks
-// Wires a channel's Next up and Bumpers fields: the card styles, which fields show, the card preview, the bumper
-// path picker and the fields that must be filled in.
+// Wires a channel's Warm up, Next up and Bumpers fields: the card styles, which fields show, the card previews, the
+// bumper path picker and the fields that must be filled in.
 //
 // Inputs
 // page [Element]: The page.
@@ -363,55 +363,6 @@ export function createBlockEditors(options) {
 // [Object]: setValue(channel) shows a channel's settings, apply(channel) writes them back, and isValid() checks them.
 export function bindBreaks(page, prefix, t, channelId) {
     function field(name) { return page.querySelector('#' + (prefix ? prefix + name : name.charAt(0).toLowerCase() + name.slice(1))); }
-    var placement = field('NextUpPlacement');
-    var style = field('NextUpStyle');
-    var media = field('NextUpMedia');
-    var bumpers = field('BumperPlacement');
-    if (!style.options.length) {
-        PLACEHOLDER_STYLES.forEach(function (o) {
-            var option = document.createElement('option');
-            option.value = o.value;
-            option.textContent = t.tr(o.key);
-            style.appendChild(option);
-        });
-    }
-
-    var path = createFolderPicker({
-        label: t.tr('LabelBumperPath'),
-        placeholder: '/path/on/the/server/bumpers',
-        includeFiles: true,
-        onChange: function () { path.element.dispatchEvent(new Event('change', { bubbles: true })); }
-    });
-    field('BumperPathHost').appendChild(path.element);
-
-    var preview = createPreviewFrame({
-        label: t.tr('Preview'),
-        delay: 400,
-        backgrounds: false,
-        render: renderPreview
-    });
-    field('NextUpPreviewHost').appendChild(preview.element);
-
-    // renderPreview
-    // Asks the server for a still of the card in the chosen style.
-    //
-    // Output
-    // [Promise<Blob|null>]: The still, or null while there is nothing to show.
-    function renderPreview() {
-        var custom = style.value === 'Custom';
-        if (placement.value === 'Disabled' || (custom && !media.value.trim())) return Promise.resolve(null);
-        var query = { channelId: channelId() || '', style: style.value, language: t.language };
-        if (custom) query.mediaPath = media.value.trim();
-        return ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('livechannels/NextUpPreview', query) }).then(function (response) {
-            return response.blob();
-        });
-    }
-
-    function sync() {
-        field('NextUpFields').classList.toggle('stolon-hidden', placement.value === 'Disabled');
-        field('NextUpMediaRow').classList.toggle('stolon-hidden', style.value !== 'Custom');
-        field('BumperFields').classList.toggle('stolon-hidden', bumpers.value === 'Disabled');
-    }
 
     function needed(input) {
         return bindValidation(input, {
@@ -421,29 +372,104 @@ export function bindBreaks(page, prefix, t, channelId) {
         });
     }
 
-    var checks = [needed(media), needed(path.input)];
+    // card
+    // Wires one card's Placement, Style, custom file and Preview, which Warm up and Next up share.
+    //
+    // Inputs
+    // name [string]: The card's field and setting name, 'WarmUp' or 'NextUp'.
+    // fallback [string]: The placement a channel without one has.
+    // endpoint [string]: The preview route.
+    //
+    // Output
+    // [Object]: setValue(channel), apply(channel) and check.
+    function card(name, fallback, endpoint) {
+        var placement = field(name + 'Placement');
+        var style = field(name + 'Style');
+        var media = field(name + 'Media');
+        if (!style.options.length) {
+            PLACEHOLDER_STYLES.forEach(function (o) {
+                var option = document.createElement('option');
+                option.value = o.value;
+                option.textContent = t.tr(o.key);
+                style.appendChild(option);
+            });
+        }
 
-    placement.addEventListener('change', function () { sync(); preview.update(); });
-    style.addEventListener('change', function () { sync(); preview.update(); });
-    media.addEventListener('input', function () { preview.update(); });
-    bumpers.addEventListener('change', sync);
+        var preview = createPreviewFrame({ label: t.tr('Preview'), delay: 400, backgrounds: false, render: render });
+        field(name + 'PreviewHost').appendChild(preview.element);
+
+        // render
+        // Asks the server for a still of the card in the chosen style.
+        //
+        // Output
+        // [Promise<Blob|null>]: The still, or null while there is nothing to show.
+        function render() {
+            var custom = style.value === 'Custom';
+            if (placement.value === 'Disabled' || (custom && !media.value.trim())) return Promise.resolve(null);
+            var query = { channelId: channelId() || '', style: style.value, language: t.language };
+            if (custom) query.mediaPath = media.value.trim();
+            return ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl(endpoint, query) }).then(function (response) {
+                return response.blob();
+            });
+        }
+
+        function sync() {
+            field(name + 'Fields').classList.toggle('stolon-hidden', placement.value === 'Disabled');
+            field(name + 'MediaRow').classList.toggle('stolon-hidden', style.value !== 'Custom');
+        }
+
+        placement.addEventListener('change', function () { sync(); preview.update(); });
+        style.addEventListener('change', function () { sync(); preview.update(); });
+        media.addEventListener('input', function () { preview.update(); });
+
+        return {
+            check: needed(media),
+            setValue: function (channel) {
+                var look = channel[name + 'Look'] || {};
+                placement.value = channel[name + 'Placement'] || fallback;
+                style.value = look.Style || 'Default';
+                media.value = look.MediaPath || '';
+                sync();
+                preview.update();
+            },
+            apply: function (channel) {
+                channel[name + 'Placement'] = placement.value;
+                channel[name + 'Look'] = { Style: style.value, MediaPath: media.value.trim() };
+            }
+        };
+    }
+
+    var warmUp = card('WarmUp', 'OnTuneIn', 'livechannels/WarmUpPreview');
+    var nextUp = card('NextUp', 'AfterAll', 'livechannels/NextUpPreview');
+    var bumpers = field('BumperPlacement');
+    var path = createFolderPicker({
+        label: t.tr('LabelBumperPath'),
+        placeholder: '/path/on/the/server/bumpers',
+        includeFiles: true,
+        onChange: function () { path.element.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    field('BumperPathHost').appendChild(path.element);
+
+    function syncBumpers() {
+        field('BumperFields').classList.toggle('stolon-hidden', bumpers.value === 'Disabled');
+    }
+
+    bumpers.addEventListener('change', syncBumpers);
+    var checks = [warmUp.check, nextUp.check, needed(path.input)];
 
     return {
         setValue: function (channel) {
-            var look = channel.NextUpLook || {};
-            placement.value = channel.NextUpPlacement || 'AfterAll';
-            style.value = look.Style || 'Default';
-            media.value = look.MediaPath || '';
+            warmUp.setValue(channel);
+            nextUp.setValue(channel);
             bumpers.value = channel.BumperPlacement || 'Disabled';
             path.setValue(channel.BumperPath || '');
             field('BumperOrder').value = channel.BumperOrder || 'Random';
             field('BumperName').value = channel.BumperName || 'Bumper';
-            sync();
-            preview.update();
+            syncBumpers();
         },
         apply: function (channel) {
-            channel.NextUpPlacement = placement.value;
-            channel.NextUpLook = { Style: style.value, MediaPath: media.value.trim() };
+            warmUp.apply(channel);
+            nextUp.apply(channel);
             channel.BumperPlacement = bumpers.value;
             channel.BumperPath = String(path.getValue() || '').trim();
             channel.BumperOrder = field('BumperOrder').value;

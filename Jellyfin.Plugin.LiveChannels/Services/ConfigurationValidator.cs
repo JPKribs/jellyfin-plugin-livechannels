@@ -139,6 +139,8 @@ public static class ConfigurationValidator
             person.Name ??= string.Empty;
         }
 
+        channel.WarmUpLook ??= new BreakLook();
+        channel.WarmUpLook.MediaPath = (channel.WarmUpLook.MediaPath ?? string.Empty).Trim();
         channel.NextUpLook ??= new BreakLook();
         channel.NextUpLook.MediaPath = (channel.NextUpLook.MediaPath ?? string.Empty).Trim();
         channel.BumperPath = (channel.BumperPath ?? string.Empty).Trim();
@@ -311,10 +313,16 @@ public static class ConfigurationValidator
     // offline) shows black or airs no bumpers, and must not block saving anything else.
     private static void ValidateBreaks(Channel channel, string? language)
     {
-        if (!Enum.IsDefined(channel.NextUpPlacement) || !Enum.IsDefined(channel.NextUpLook.Style)
+        if (!Enum.IsDefined(channel.WarmUpPlacement) || !Enum.IsDefined(channel.WarmUpLook.Style)
+            || !Enum.IsDefined(channel.NextUpPlacement) || !Enum.IsDefined(channel.NextUpLook.Style)
             || !Enum.IsDefined(channel.BumperPlacement) || !Enum.IsDefined(channel.BumperOrder))
         {
             throw Reject(language, TranslationKeys.ErrorBreakLook, Describe(channel, language));
+        }
+
+        if (channel.WarmUpPlacement != WarmUpPlacement.Disabled && channel.WarmUpLook.Style == PlaceholderStyle.Custom && string.IsNullOrWhiteSpace(channel.WarmUpLook.MediaPath))
+        {
+            throw Reject(language, TranslationKeys.ErrorBreakNeedsPath, Describe(channel, language));
         }
 
         if (channel.NextUpPlacement != NextUpPlacement.Disabled && channel.NextUpLook.Style == PlaceholderStyle.Custom && string.IsNullOrWhiteSpace(channel.NextUpLook.MediaPath))

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Services;
@@ -95,6 +96,79 @@ public class IntroCardTests
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    [Fact]
+    public void AStyledCard_DrawsOverTheScene_InPlaceOfTheLines()
+    {
+        var strips = new LineStrips("/tmp/card", 1920, 1080);
+        var args = IntroService.BuildSourceArguments(null, strips, "/tmp/out.mp4", null, null, ("/tmp/scene.mp4", 0.15));
+        var joined = string.Join(" ", args);
+
+        Assert.Contains("-i /tmp/scene.mp4", joined, StringComparison.Ordinal);
+        Assert.Contains("color=black@0.15", joined, StringComparison.Ordinal);
+        Assert.DoesNotContain(strips.Strips[0], joined, StringComparison.Ordinal);
+        Assert.DoesNotContain(strips.Mask, joined, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(PlaceholderStyle.Rain)]
+    [InlineData(PlaceholderStyle.Static)]
+    public async Task AStyledCard_Renders_AndAChangedLookIsNotPlayed(PlaceholderStyle style)
+    {
+        if (FfmpegHarness.Instance is not { } ffmpeg)
+        {
+            return;
+        }
+
+        var dir = Path.Combine(Path.GetTempPath(), "lc-card-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            var encoder = Substitute.For<IMediaEncoder>();
+            encoder.EncoderPath.Returns(ffmpeg.Ffmpeg);
+            var paths = Substitute.For<IApplicationPaths>();
+            paths.CachePath.Returns(Path.Combine(dir, "cache"));
+            paths.DataPath.Returns(Path.Combine(dir, "data"));
+            var config = Substitute.For<IServerConfigurationManager>();
+            config.GetConfiguration(Arg.Any<string>()).Returns(new EncodingOptions());
+            using var intros = new IntroService(encoder, new EncoderResolver(config, NullLogger<EncoderResolver>.Instance), paths, NullLogger<IntroService>.Instance);
+            var channel = new Channel { Id = "c1", Name = "Card", Number = 13, WarmUpLook = new BreakLook { Style = style } };
+
+            await intros.EnsureAsync(channel, null);
+            var card = intros.TryGetCached(channel);
+            Assert.NotNull(card);
+            Assert.InRange(card!.EndSeconds, 9.9, 10.2);
+
+            var preview = await intros.RenderPreviewAsync(channel, channel.WarmUpLook, null, CancellationToken.None);
+            Assert.NotNull(preview);
+            Assert.Equal(0xFF, preview![0]);
+
+            // A card in another look is never played in its stead.
+            channel.WarmUpLook = new BreakLook();
+            Assert.Null(intros.TryGetCached(channel));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WithWarmUpOff_NoCardIsPlayedOrRendered()
+    {
+        var paths = Substitute.For<IApplicationPaths>();
+        var dir = Path.Combine(Path.GetTempPath(), "lc-card-" + Guid.NewGuid().ToString("N")[..8]);
+        paths.CachePath.Returns(Path.Combine(dir, "cache"));
+        paths.DataPath.Returns(Path.Combine(dir, "data"));
+        var encoder = Substitute.For<IMediaEncoder>();
+        encoder.EncoderPath.Returns("/bin/false");
+        var config = Substitute.For<IServerConfigurationManager>();
+        config.GetConfiguration(Arg.Any<string>()).Returns(new EncodingOptions());
+        using var intros = new IntroService(encoder, new EncoderResolver(config, NullLogger<EncoderResolver>.Instance), paths, NullLogger<IntroService>.Instance);
+        var channel = new Channel { Id = "c1", Name = "Card", Number = 14, WarmUpPlacement = WarmUpPlacement.Disabled };
+
+        Assert.True(intros.EnsureAsync(channel, null).IsCompleted);
+        Assert.Null(intros.TryGetCached(channel));
     }
 
     [Fact]

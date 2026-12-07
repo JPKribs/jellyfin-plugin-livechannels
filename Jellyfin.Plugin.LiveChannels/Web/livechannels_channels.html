@@ -176,6 +176,31 @@
                                 <span class="stolon-collapsible-icon"></span>
                             </button>
                             <div id="sectionTransitions" class="stolon-collapsible-content stolon-collapsed">
+                                <h3 class="stolon-subsection-title" data-str="HeaderWarmUp">Warm up</h3>
+                                <div class="selectContainer">
+                                    <label class="selectLabel" for="warmUpPlacement" data-str="LabelPlacement">Placement</label>
+                                    <select is="emby-select" id="warmUpPlacement">
+                                        <option value="OnTuneIn" data-str="OptionWhenTuningIn">When tuning in</option>
+                                        <option value="Disabled" data-str="Disabled">Disabled</option>
+                                    </select>
+                                    <div class="fieldDescription" data-str="HelpWarmUpPlacement">A 10 second card with the channel's logo and a countdown while the stream starts. Disabled opens straight on the channel's content.</div>
+                                </div>
+                                <div id="warmUpFields" class="stolon-indent">
+                                    <div class="selectContainer">
+                                        <label class="selectLabel" for="warmUpStyle" data-str="LabelStyle">Style</label>
+                                        <select is="emby-select" id="warmUpStyle"></select>
+                                        <div class="fieldDescription" data-str="HelpWarmUpStyle">The logo and countdown are drawn over the style. A custom image, GIF or video plays for 10 seconds without sound.</div>
+                                    </div>
+                                    <div class="inputContainer" id="warmUpMediaRow">
+                                        <label for="warmUpMedia" data-str="LabelPlaceholderMedia">Image, GIF or video</label>
+                                        <input is="emby-input" type="text" id="warmUpMedia" autocomplete="off" placeholder="/path/on/the/server/card.gif" />
+                                    </div>
+                                    <div class="selectContainer">
+                                        <label class="selectLabel" data-str="Preview">Preview</label>
+                                        <div id="warmUpPreviewHost"></div>
+                                        <div class="fieldDescription" data-str="HelpWarmUpPreview">The card with the channel's logo, or a sample before the channel is saved.</div>
+                                    </div>
+                                </div>
                                 <h3 class="stolon-subsection-title" data-str="HeaderNextUpCard">Next up</h3>
                                 <div class="selectContainer">
                                     <label class="selectLabel" for="nextUpPlacement" data-str="LabelPlacement">Placement</label>
@@ -212,7 +237,7 @@
                                         <option value="Random" data-str="OptionRandom">Random</option>
                                         <option value="Disabled" data-str="Disabled">Disabled</option>
                                     </select>
-                                    <div class="fieldDescription" data-str="HelpBumperPlacement">A video of its own between scheduled items, listed in the guide. Between scheduling blocks needs blocks under Scheduling, and Random plays one after about one item in three.</div>
+                                    <div class="fieldDescription" data-str="HelpBumperPlacement">A video of its own between scheduled items, listed in the guide. Between scheduling blocks plays one after each block of a series, each movie and each time window change, and Random after about one item in three.</div>
                                 </div>
                                 <div id="bumperFields" class="stolon-indent">
                                     <div class="inputContainer">
@@ -230,7 +255,7 @@
                                     <div class="inputContainer">
                                         <label for="bumperName" data-str="LabelGuideName">Guide name</label>
                                         <input is="emby-input" type="text" id="bumperName" autocomplete="off" maxlength="200" placeholder="Bumper" />
-                                        <div class="fieldDescription" data-str="HelpBumperName">What the guide calls a bumper.</div>
+                                        <div class="fieldDescription" data-str="HelpBumperName">Shown before each bumper's title in the guide, such as Bumper · Station ID. The title is the video's own, or its file name.</div>
                                     </div>
                                 </div>
                             </div>

@@ -32,10 +32,9 @@ internal static class BumperArguments
     private const double HeaderAt = 0.2;
     private const double HeaderFade = 0.8;
 
-    // When the artwork fades in, how long it takes, and how far it slowly pushes in over the rest of the clip.
+    // When the artwork fades in, and how long it takes.
     private const double ArtAt = 0.7;
     private const double ArtFade = 0.9;
-    private const double ArtPush = 0.07;
 
     // The soft chord: a D major chord (D3, A3, D4, F#4) on triangle waves, peaking near -26 dBFS so it sits well
     // under programme audio. Each note's gain is relative; the sum is scaled to the peak.
@@ -290,7 +289,7 @@ internal static class BumperArguments
     }
 
     /// <summary>
-    /// Composites an item's bumper over its channel's layer: the artwork (pushed in slowly, with rounded corners
+    /// Composites an item's bumper over its channel's layer: the artwork (held still, with rounded corners
     /// and a soft shadow) fading in, each row of the info column sliding in from the left in turn, the rating
     /// badge fading in, the countdown and the progress bar along the bottom, and the whole scene fading up from
     /// black and back down at the end. The layer's chord is carried over as is.
@@ -353,8 +352,6 @@ internal static class BumperArguments
             filter.Append(shadow).Append("format=rgba,").Append(FadeIn(ArtAt, ArtFade)).Append("[shadow];");
             Overlay("[shadow]", I(shadowAt.X), I(shadowAt.Y));
 
-            // Cover-fit at twice the frame's size, push in from there, then scale down: the push moves by whole
-            // pixels of the doubled image, which is half a pixel on screen, so the slow zoom does not step.
             // The artwork is read with its image format named (never one ffmpeg picks from the file's content); a still
             // one is held like the shapes, an animated one plays.
             args.AddRange(artInput.Value.Args);
@@ -370,11 +367,9 @@ internal static class BumperArguments
             }
 
             var mask = Image(files.ArtMask, "artmaskimg");
-            var w2 = I(2 * art.Width);
-            var h2 = I(2 * art.Height);
-            filter.Append(picture).Append("scale=").Append(w2).Append(':').Append(h2).Append(":force_original_aspect_ratio=increase:flags=lanczos,crop=").Append(w2).Append(':').Append(h2)
-                .Append(",scale=w='").Append(w2).Append("*(1+").Append(F(ArtPush)).Append("*clip((t-").Append(F(ArtAt)).Append(")/").Append(F(Seconds - ArtAt)).Append(",0,1))':h=-2:eval=frame:flags=bicubic")
-                .Append(",crop=").Append(w2).Append(':').Append(h2).Append(",scale=").Append(I(art.Width)).Append(':').Append(I(art.Height)).Append(":flags=area,format=rgba[art0];")
+            // Cover-fit to the frame and held still.
+            filter.Append(picture).Append("scale=").Append(I(art.Width)).Append(':').Append(I(art.Height)).Append(":force_original_aspect_ratio=increase:flags=lanczos,crop=").Append(I(art.Width)).Append(':').Append(I(art.Height))
+                .Append(",format=rgba[art0];")
                 .Append(mask).Append("format=gray[artmask];[art0][artmask]alphamerge,").Append(FadeIn(ArtAt, ArtFade)).Append("[art];");
             Overlay("[art]", I(art.X), I(art.Y));
         }
@@ -504,7 +499,7 @@ internal static class BumperArguments
     private static string ToBt709 => "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p";
 
     // Reads a bt709 limited-range picture into RGB for compositing.
-    private static string FromBt709 => "scale=in_color_matrix=bt709:in_range=tv,format=gbrp";
+    internal static string FromBt709 => "scale=in_color_matrix=bt709:in_range=tv,format=gbrp";
 
     // The intermediate's encode: near-lossless x264 the stream re-encodes later, keyframes every second, tagged bt709.
     private static List<string> Intermediate(string output, bool copyAudio = false)

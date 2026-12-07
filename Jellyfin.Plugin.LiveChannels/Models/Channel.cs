@@ -116,6 +116,12 @@ public class Channel
     /// </summary>
     public SubtitleBurnInMode SubtitleBurnIn { get; set; } = SubtitleBurnInMode.Never;
 
+    /// <summary>Gets or sets when the warm up card plays: 10 seconds of the channel's logo and a countdown while a stream starts.</summary>
+    public WarmUpPlacement WarmUpPlacement { get; set; } = WarmUpPlacement.OnTuneIn;
+
+    /// <summary>Gets or sets the look of the warm up card.</summary>
+    public BreakLook WarmUpLook { get; set; } = new();
+
     /// <summary>Gets or sets where the Next up card plays: 10 seconds naming the next scheduled item, with its artwork, title, episode and rating. The card is part of the slot it opens on the guide (a one-hour movie airs in a slot of one hour and ten seconds), so it never pushes anything later.</summary>
     public NextUpPlacement NextUpPlacement { get; set; } = NextUpPlacement.AfterAll;
 

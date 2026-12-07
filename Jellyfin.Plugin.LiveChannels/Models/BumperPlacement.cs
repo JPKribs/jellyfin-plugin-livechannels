@@ -6,7 +6,7 @@ public enum BumperPlacement
     /// <summary>No bumpers.</summary>
     Disabled = 0,
 
-    /// <summary>When an age rating window starts or ends, and when a placeholder block ends. Only a channel with custom windows has these.</summary>
+    /// <summary>After each block of content (a series' episodes per block, or a single item), and where a time window changes.</summary>
     BetweenBlocks = 1,
 
     /// <summary>After every scheduled item.</summary>

@@ -38,7 +38,8 @@ public sealed class BumperService : IDisposable
     // Bump whenever a bumper's rendering changes, so cached bumpers regenerate.
     // 3: the Then line is drawn on at playback; cards keep its room and record their artwork shape beside them.
     // 4: ten seconds long, with images read once per render.
-    private const int Revision = 4;
+    // 5: the artwork holds still.
+    private const int Revision = 5;
 
     // The black filler runs a little past a bumper's length, so it can always cover a whole slot lead.
     private const double BlackSeconds = BumperArguments.Seconds + 1;
@@ -549,7 +550,7 @@ public sealed class BumperService : IDisposable
                     return null;
                 }
             }
-            else if (!await RenderSceneAsync(ffmpeg, channel, scene, look!.MediaPath, sceneClip, cancellationToken).ConfigureAwait(false))
+            else if (!await RenderSceneAsync(ffmpeg, channel, scene, look!.MediaPath, sceneClip, _logger, cancellationToken).ConfigureAwait(false))
             {
                 return null;
             }
@@ -591,14 +592,14 @@ public sealed class BumperService : IDisposable
     }
 
     // A placeholder style's scene with nothing drawn on it, for a styled layer to sit on.
-    private async Task<bool> RenderSceneAsync(string ffmpeg, Channel channel, PlaceholderArguments.PlaceholderLayers scene, string mediaPath, string output, CancellationToken cancellationToken)
+    internal static async Task<bool> RenderSceneAsync(string ffmpeg, Channel channel, PlaceholderArguments.PlaceholderLayers scene, string mediaPath, string output, ILogger logger, CancellationToken cancellationToken)
     {
         if (PlaceholderArguments.BuildPrepassArguments(scene) is { } prepass)
         {
             var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, prepass, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
             if (exit != 0)
             {
-                _logger.LogWarning("Live Channels: {Style} break layers failed for {Name} (exit {Exit}): {Error}", scene.Style, channel.Name, exit, error.Trim());
+                logger.LogWarning("Live Channels: {Style} break layers failed for {Name} (exit {Exit}): {Error}", scene.Style, channel.Name, exit, error.Trim());
                 return false;
             }
         }
@@ -611,14 +612,14 @@ public sealed class BumperService : IDisposable
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             // The custom file went away, or stopped answering, between the check and the render.
-            _logger.LogWarning(ex, "Live Channels: the break file for {Name} could not be read", channel.Name);
+            logger.LogWarning(ex, "Live Channels: the break file for {Name} could not be read", channel.Name);
             return false;
         }
 
         var (code, _, stderr) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
         if (code != 0 || !File.Exists(output))
         {
-            _logger.LogWarning("Live Channels: {Style} break scene failed for {Name} (exit {Exit}): {Error}", scene.Style, channel.Name, code, stderr.Trim());
+            logger.LogWarning("Live Channels: {Style} break scene failed for {Name} (exit {Exit}): {Error}", scene.Style, channel.Name, code, stderr.Trim());
             return false;
         }
 
@@ -626,10 +627,10 @@ public sealed class BumperService : IDisposable
     }
 
     // Whether a look draws its cards over a placeholder style rather than the Next up card's own backdrop.
-    private static bool HasStyle(BreakLook? look) => look is not null && look.Style != PlaceholderStyle.Default;
+    internal static bool HasStyle(BreakLook? look) => look is not null && look.Style != PlaceholderStyle.Default;
 
     // What a look adds to a cache key: nothing for the Next up card's own look, so its cards keep their names.
-    private static string LookStamp(BreakLook? look)
+    internal static string LookStamp(BreakLook? look)
         => HasStyle(look) ? "|" + look!.Style.ToString() + (look.Style == PlaceholderStyle.Custom ? "|" + look.MediaPath : string.Empty) : string.Empty;
 
     private BumperFonts? Fonts()

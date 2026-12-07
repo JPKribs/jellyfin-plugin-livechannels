@@ -15,36 +15,58 @@ public static class BumperPicks
     public const int RandomEvery = 3;
 
     /// <summary>
-    /// The loop with a bumper after every item, or after about one in <see cref="RandomEvery"/>, for a channel
-    /// that schedules from its loop. Never two bumpers in a row.
+    /// The loop with a bumper after each block (after <paramref name="blockSize"/> episodes of a series in a row, where
+    /// the next item is from another series, or after an item that stands alone), after every item, or after about one in <see cref="RandomEvery"/>, for a channel that schedules from
+    /// its loop. Never two bumpers in a row.
     /// </summary>
     /// <param name="items">The scheduled items.</param>
     /// <param name="pool">The bumper videos.</param>
     /// <param name="placement">Where bumpers go.</param>
     /// <param name="order">How the videos are picked.</param>
     /// <param name="seed">The channel's seed.</param>
+    /// <param name="blockSize">The most episodes of one series in a block, the channel's episodes per block.</param>
     /// <returns>The loop, unchanged when no bumper goes in.</returns>
-    public static IReadOnlyList<ProgramEntry> Interleave(IReadOnlyList<ProgramEntry> items, IReadOnlyList<ProgramEntry> pool, BumperPlacement placement, VideoOrder order, string seed)
+    public static IReadOnlyList<ProgramEntry> Interleave(IReadOnlyList<ProgramEntry> items, IReadOnlyList<ProgramEntry> pool, BumperPlacement placement, VideoOrder order, string seed, int blockSize = 1)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(pool);
-        if (pool.Count == 0 || items.Count == 0 || placement is not (BumperPlacement.AfterEveryItem or BumperPlacement.Random))
+        if (pool.Count == 0 || items.Count == 0 || placement == BumperPlacement.Disabled)
         {
             return items;
         }
 
-        var result = new List<ProgramEntry>(placement == BumperPlacement.AfterEveryItem ? items.Count * 2 : items.Count + (items.Count / RandomEvery) + 1);
+        var result = new List<ProgramEntry>(items.Count * 2);
         var placed = 0;
+        var run = 0;
         for (var i = 0; i < items.Count; i++)
         {
             result.Add(items[i]);
-            if (!items[i].IsBumper && Follows(placement, seed, items[i], i))
+            var next = items[(i + 1) % items.Count];
+            run++;
+            var follows = placement == BumperPlacement.BetweenBlocks ? run >= Math.Max(1, blockSize) || EndsBlock(items[i], next) : Follows(placement, seed, items[i], i);
+            if (placement == BumperPlacement.BetweenBlocks && follows)
+            {
+                run = 0;
+            }
+
+            if (!items[i].IsBumper && !next.IsBumper && follows)
             {
                 result.Add(Pick(pool, order, placed++, seed));
             }
         }
 
         return result;
+    }
+
+    /// <summary>Whether a block ends between two items: the next is from another series, or either is not an episode of one.</summary>
+    /// <param name="item">The item.</param>
+    /// <param name="next">The item after it.</param>
+    /// <returns><c>true</c> when the block ends after <paramref name="item"/>.</returns>
+    public static bool EndsBlock(ProgramEntry item, ProgramEntry next)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(next);
+        return item.SeriesId is not { } series || next.SeriesId != series;
     }
 
     /// <summary>Whether a bumper follows a scheduled item under <see cref="BumperPlacement.AfterEveryItem"/> or <see cref="BumperPlacement.Random"/>.</summary>

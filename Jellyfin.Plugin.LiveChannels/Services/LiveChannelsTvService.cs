@@ -596,13 +596,15 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         return (session, liveStreamId);
     }
 
-    // Resolves a session's logo (a no-op when it was joined and already has one). Never throws: a logo is a nicety.
+    // Resolves a session's logo (a no-op when it was joined and already has one), and renders the warm up card in
+    // the background when it is missing or out of date, so the next tune-in has it. Never throws: both are niceties.
     private async Task AttachLogoAsync(LiveSession session, Channel channel)
     {
         try
         {
             session.LogoPath ??= await EnsureLogoAsync(channel, CancellationToken.None).ConfigureAwait(false);
             session.Stats.LogoPath = session.LogoPath;
+            _ = _intros.EnsureAsync(channel, session.LogoPath);
         }
         catch (Exception ex)
         {
@@ -1941,6 +1943,20 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         var program = saved is null ? null : ComingItem(saved);
         program ??= new ProgramEntry(Guid.Empty, StolonTranslations.Format(TranslationKeys.PreviewSampleTitle, language), null, TimeSpan.FromMinutes(30).Ticks, null) { ItemKind = "Movie", IsMovie = true };
         return await _streams.RenderNextUpPreviewAsync(channel, program, look, logo, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A still of a channel's warm up card in a look, with its logo, or a sample channel's when it is not saved yet.</summary>
+    /// <param name="channelId">The channel, or blank.</param>
+    /// <param name="look">The look to draw.</param>
+    /// <param name="cancellationToken">Stops the render.</param>
+    /// <returns>A JPEG, or <c>null</c>.</returns>
+    public async Task<byte[]?> RenderWarmUpPreviewAsync(string? channelId, BreakLook look, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        var saved = _channels.FindChannel(channelId);
+        var channel = saved ?? new Channel { Id = "preview", Name = "Live Channels", Number = 0 };
+        var logo = saved is null ? null : await EnsureLogoAsync(saved, cancellationToken).ConfigureAwait(false);
+        return await _intros.RenderPreviewAsync(channel, look, logo, cancellationToken).ConfigureAwait(false);
     }
 
     // The next item the channel's schedule airs, or null.

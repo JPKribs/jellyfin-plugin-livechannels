@@ -123,7 +123,7 @@ Where two blocks overlap, the lowest minimum and the lowest maximum win. A chann
 | --- | --- | --- |
 | **Start time** and **End time** | The window. It may wrap past midnight (23:30 to 06:00 works). | 00:00 to 06:00 |
 | **Guide name** | What the guide calls the window. It shows no year, episode or rating. Left empty, it saves as `-`. | `-` |
-| **Style** | The card's look: **Default** (the tune-in card's flowing lines), **Static**, **Error** (color bars), **Ocean**, **Night sky**, **Lava lamp**, **Rain**, **Embers**, **Aurora**, or **Custom**. Every card is silent. | Default |
+| **Style** | The card's look: **Default** (the warm up card's flowing lines), **Static**, **Error** (color bars), **Ocean**, **Night sky**, **Lava lamp**, **Rain**, **Embers**, **Aurora**, or **Custom**. Every card is silent. | Default |
 | **Image, GIF or video** | For **Custom**, a path on the server (required for Custom), shown once Custom is picked. A GIF or video should be exactly 10 seconds long and end where it starts, so it loops cleanly; a shorter one repeats and a longer one is cut at 10 seconds. A file that is missing when the cards render falls back to the Default look. | none |
 | **Title** | The large line of the message. Leave it empty to leave it off. | Thank you for watching! |
 | **Message** | The smaller line. `{time}` becomes the time the channel resumes and `{contentName}` what it resumes with (an episode by its series name). | We will resume at {time} with {contentName}. |
@@ -138,9 +138,20 @@ The cards render with the other buffer cards (**Generate Buffer Cards** in Sched
 
 ### Transitions
 
-The **Transitions** section holds **Next up** cards and **Bumpers**. Here Next up cards use the Rain style after all content, and bumpers play at random from a folder.
+The **Transitions** section holds the **Warm up** card, **Next up** cards and **Bumpers**. Here Next up cards use the Rain style after all content, and bumpers play at random from a folder.
 
 ![Channel Transitions](screenshots/Channel%20Transitions.png)
+
+#### Warm Up
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Placement** | **When tuning in** plays a 10 second card with the channel's logo and a "Starting in" countdown while the stream starts. **Disabled** opens straight on the channel's content. | When tuning in |
+| **Style** | What the card is drawn over: **Default** (the card's own flowing lines), or any placeholder style, **Static**, **Error**, **Ocean**, **Night sky**, **Lava lamp**, **Rain**, **Embers**, **Aurora**, or **Custom**. Busy styles and custom files are darkened so the logo and countdown read. | Default |
+| **Image, GIF or video** | For **Custom**, a path on the server, shown once Custom is picked. A GIF or video plays for 10 seconds, cut there if it is longer, and its sound is not played. | none |
+| **Preview** | A still of the card in the chosen style, with the channel's logo, or a sample before the channel is saved. | |
+
+The card renders with the other buffer cards, and again in the background the first time someone tunes in after its look changes. Until then a tune-in opens without it.
 
 #### Next Up
 
@@ -157,10 +168,10 @@ The card shows the item's artwork (a movie's poster; for anything else a landsca
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Placement** | Where a bumper airs: **Between scheduling blocks** (where an age rating window starts or ends, or a placeholder block ends), **After every item**, **Random** (after about one item in three), or **Disabled**. Between scheduling blocks needs blocks under [Scheduling](#scheduling). A bumper that would run into a placeholder block is left out. | Disabled |
+| **Placement** | Where a bumper airs: **Between scheduling blocks** (after each block of a series, as set by **Episodes per block**, after each movie or other single item, and where an age rating window starts or ends or a placeholder block ends), **After every item**, **Random** (after about one item in three), or **Disabled**. Never two bumpers in a row. A bumper that would run into a placeholder block is left out. | Disabled |
 | **Video or folder** | A video on the server, or a folder of videos (mp4, m4v, mkv, mov, webm, avi, ts, m2ts, mpg, mpeg or wmv, not its subfolders). **Browse** lists files as well as folders. A path with no videos that can be read airs no bumpers and logs a warning. | none |
 | **Video order** | **Random** plays every video once in a shuffled order before any repeats, never the same one twice in a row. **In order** plays them by name, starting over after the last. | Random |
-| **Guide name** | What the guide calls each bumper. | Bumper |
+| **Guide name** | Shown before each bumper's title in the guide, such as **Bumper · Station ID**. The title is the one in the video's own metadata, or else its file name without the extension. | Bumper |
 
 Each bumper plays in full, with its sound, and is its own entry in the guide at its real length. It streams like any other item. Turning bumpers off leaves a channel's schedule exactly as it is without them.
 
@@ -206,7 +217,7 @@ The Popular tool with its Channel section open.
 | **Icon** | A Material Symbols name for the generated logo (this channel always uses the Symbol style). | diversity_1 |
 | **Show channel name on the generated logo** | As in **Channels**. | on |
 | **Subtitle burn in** | As in **Channels**. | Never |
-| **Next up** and **Bumpers** | Placement, style, video or folder, video order and guide name, as in **Channels**. | Next up after all content, bumpers off |
+| **Warm up**, **Next up** and **Bumpers** | Placement, style, video or folder, video order and guide name, as in **Channels**. | Warm up when tuning in, Next up after all content, bumpers off |
 | **Age ratings**, **Placeholder blocks**, and **Scheduling buffer** | As in **Channels**. Rating blocks select the population, so the channel keeps the top titles that are valid for the cap. | none |
 | **Category** | News or Sports tag. | None |
 | **Episodes per block**, **Episode order**, **Keep multipart episodes together** | As in **Channels**. | 4, Air order, on |
@@ -307,7 +318,7 @@ The Sessions section caps how many streams encode and where their files go.
 | --- | --- | --- |
 | **Maximum concurrent streams** | The most channels that may encode at once. Over the cap, the oldest stream nobody is watching is closed to make room. Streams being watched are never closed for it, so the count can run over while everything is in use. 0 means no limit. The [stress test](#troubleshooting) measures the right value for your server. | 3 |
 | **Stream time limit (minutes)** | Closes any stream open longer than this once nobody is watching it, a backstop for clients that never send a stop. 0 turns it off. | 0 |
-| **Stream file location** | Where each channel's playlist and rolling stream segments are written while playing, along with everything else the plugin can rebuild (tune-in cards, Next up cards, generated logos and fonts), taking effect on restart. Blank uses Jellyfin's cache. Schedules and learned item lengths live in Jellyfin's data folder instead, so clearing the cache never moves what is on air. Pick a new or empty folder: the plugin cleans up old stream files inside its folder automatically, so it refuses a directory that already contains other content. Only a short rolling window of segments is kept per channel, so disk use stays small regardless of watch time. | blank |
+| **Stream file location** | Where each channel's playlist and rolling stream segments are written while playing, along with everything else the plugin can rebuild (warm up cards, Next up cards, generated logos and fonts), taking effect on restart. Blank uses Jellyfin's cache. Schedules and learned item lengths live in Jellyfin's data folder instead, so clearing the cache never moves what is on air. Pick a new or empty folder: the plugin cleans up old stream files inside its folder automatically, so it refuses a directory that already contains other content. Only a short rolling window of segments is kept per channel, so disk use stays small regardless of watch time. | blank |
 
 ---
 
@@ -337,7 +348,7 @@ The test refuses to start while channel streams are active, and a viewer tuning 
 
 **Reset schedule.** A row led by a red icon tile, with a **Reset** button. Rebuilds everything from the current settings: it clears the cached schedules and buffer cards, then runs Jellyfin's Refresh Guide task (which rebuilds every schedule and the guide) and the **Generate Buffer Cards** task. The program on air keeps its slot. Use it to clear a stale schedule, like after changing a channel's filters.
 
-**Generate Buffer Cards.** A scheduled task in the Live TV section of **Dashboard > Scheduled Tasks**. For every enabled channel that does not have current ones, it renders the 10 second tune-in card (the channel's logo and a "Starting in" countdown, shown while the stream starts) and, on channels with Next up cards, everything those cards share: the animated backdrop, the "Up Next" header, the logo and the chord. The card before each item then only adds the item's text, artwork and ratings. It works from your channel settings rather than the guide. It runs at start-up and after **Reset schedule**, and you can run it by hand after changing a logo or the output settings. Tuning in never renders a card: a channel without one opens straight on its content.
+**Generate Buffer Cards.** A scheduled task in the Live TV section of **Dashboard > Scheduled Tasks**. For every enabled channel that does not have current ones, it renders the 10 second warm up card (the channel's logo and a "Starting in" countdown over its style, shown while the stream starts) and, on channels with Next up cards, everything those cards share: the animated backdrop, the "Up Next" header, the logo and the chord. The card before each item then only adds the item's text, artwork and ratings. It works from your channel settings rather than the guide. It runs at start-up and after **Reset schedule**, and you can run it by hand after changing a logo or the output settings. Tuning in never renders a card: a channel without one opens straight on its content.
 
 **Missing media files.** The guide still lists an item whose file was deleted or sits on storage that is offline. When a channel is tuned (or its encoder restarts), it starts on the program the guide shows, steps past a missing item to the next one, and leaves missing files out of the next 24 hours of its playlist. Skipping an item starts the next one early, so the picture can run ahead of the guide by up to the skipped item's length. A file that goes missing more than 24 hours ahead of a viewer who keeps watching can also put the stream out of step until the encoder restarts. A **Reset schedule** after removing or restoring media puts everything back in line.
 

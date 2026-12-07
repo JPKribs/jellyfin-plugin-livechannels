@@ -137,11 +137,17 @@ public sealed class IntroService : IDisposable
     public CachedIntro? TryGetCached(Channel channel)
     {
         ArgumentNullException.ThrowIfNull(channel);
+        if (channel.WarmUpPlacement == WarmUpPlacement.Disabled)
+        {
+            return null;
+        }
+
         try
         {
             var sidecar = ReadSidecar(channel.Number);
             var ts = TsPath(channel.Number);
-            if (sidecar is null || sidecar.Revision != Revision || !string.Equals(sidecar.Profile, CurrentProfile().Key, StringComparison.Ordinal) || !File.Exists(ts))
+            if (sidecar is null || sidecar.Revision != Revision || !string.Equals(sidecar.Profile, CurrentProfile().Key, StringComparison.Ordinal)
+                || !string.Equals(sidecar.LookStamp ?? string.Empty, BumperService.LookStamp(channel.WarmUpLook), StringComparison.Ordinal) || !File.Exists(ts))
             {
                 return null;
             }
@@ -168,13 +174,13 @@ public sealed class IntroService : IDisposable
     public Task EnsureAsync(Channel channel, string? logoPath, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(channel);
-        if (string.IsNullOrEmpty(_encoder.EncoderPath))
+        if (string.IsNullOrEmpty(_encoder.EncoderPath) || channel.WarmUpPlacement == WarmUpPlacement.Disabled)
         {
             return Task.CompletedTask;
         }
 
         var profile = CurrentProfile();
-        var logoStamp = LogoStamp(logoPath);
+        var logoStamp = LogoStamp(logoPath) + BumperService.LookStamp(channel.WarmUpLook);
         try
         {
             var sidecar = ReadSidecar(channel.Number);
@@ -242,45 +248,20 @@ public sealed class IntroService : IDisposable
         var stopwatch = Stopwatch.StartNew();
         var token = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture);
         var prefix = Path.Combine(_root, channel.Number.ToString(CultureInfo.InvariantCulture) + "-" + token);
-        var labelFile = prefix + ".countdown-label.txt";
-        var numberFile = prefix + ".countdown-number.txt";
         var source = prefix + ".src.mp4";
         var rendered = prefix + ".tmp.ts";
-        var (width, height) = FrameSize(profile.Width);
-        var strips = new LineStrips(prefix, width, height);
         try
         {
-            // Pass one: the static line strips and the draw-in mask, one frame each at native resolution.
-            var (exit, error) = await RunAsync(ffmpeg, BuildStripArguments(strips), cancellationToken).ConfigureAwait(false);
-            if (exit != 0 || !strips.AllExist())
+            // Passes one and two: the visual, as an ordinary video file at the channel's frame size.
+            if (!await RenderSourceAsync(ffmpeg, channel, channel.WarmUpLook, logoPath, profile.Width, prefix, source, cancellationToken).ConfigureAwait(false))
             {
-                _logger.LogWarning("Live Channels: tune-in card line render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
-                return;
-            }
-
-            // Pass two: the visual, as an ordinary video file at the channel's frame size.
-            // The countdown's texts go to files beside the render (drawtext reads them; the number is an expansion).
-            var countdown = default((PlacedText Label, PlacedText Number, string LabelFile, string NumberFile)?);
-            if (BumperFonts.Extract(_fontsDir, null) is { } fonts)
-            {
-                var (label, number) = BumperLayout.Countdown(width, height, fonts);
-                await File.WriteAllTextAsync(labelFile, label.Text, cancellationToken).ConfigureAwait(false);
-                await File.WriteAllTextAsync(numberFile, BumperArguments.CountdownNumber(number, IntroSeconds).Text, cancellationToken).ConfigureAwait(false);
-                countdown = (label, number, labelFile, numberFile);
-            }
-
-            var sourceArgs = BuildSourceArguments(logoPath, strips, source, FontLocator.Find(), countdown);
-            (exit, error) = await RunAsync(ffmpeg, sourceArgs, cancellationToken).ConfigureAwait(false);
-            if (exit != 0 || !File.Exists(source) || new FileInfo(source).Length == 0)
-            {
-                _logger.LogWarning("Live Channels: tune-in card source render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
                 return;
             }
 
             // Pass three: that file through the channel's real encoder and arguments, output to a file instead
             // of the segmenter. A burst longer than the card reads it flat out instead of at realtime.
             var args = BuildEncodeArguments(source, profile.Width, profile.Bitrate, profile.Video, profile.AudioEncoder, profile.AudioBitrate, rendered);
-            (exit, error) = await RunAsync(ffmpeg, args, cancellationToken).ConfigureAwait(false);
+            var (exit, error) = await RunAsync(ffmpeg, args, cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(rendered) || new FileInfo(rendered).Length == 0)
             {
                 _logger.LogWarning("Live Channels: tune-in card encode failed for {Name} with {Encoder} (exit {Exit}): {Error}", channel.Name, profile.Video.Name, exit, error.Trim());
@@ -293,7 +274,7 @@ public sealed class IntroService : IDisposable
 
             var final = TsPath(channel.Number);
             File.Move(rendered, final, overwrite: true);
-            var sidecar = new Sidecar(Revision, profile.Key, logoStamp, IntroSeconds, end);
+            var sidecar = new Sidecar(Revision, profile.Key, logoStamp, IntroSeconds, end, BumperService.LookStamp(channel.WarmUpLook));
             var sidecarTmp = SidecarPath(channel.Number) + ".tmp";
             await File.WriteAllTextAsync(sidecarTmp, JsonSerializer.Serialize(sidecar), CancellationToken.None).ConfigureAwait(false);
             File.Move(sidecarTmp, SidecarPath(channel.Number), overwrite: true);
@@ -308,10 +289,120 @@ public sealed class IntroService : IDisposable
         finally
         {
             TryDelete(source);
+            TryDelete(rendered);
+        }
+    }
+
+    /// <summary>A still of the warm up card in a look, for the settings page.</summary>
+    /// <param name="channel">The channel, for its name and logo.</param>
+    /// <param name="look">The look to draw.</param>
+    /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
+    /// <param name="cancellationToken">Stops the render.</param>
+    /// <returns>A JPEG, or <c>null</c> when it could not be drawn.</returns>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA3003:Review code for file path injection vulnerabilities", Justification = "An administrator's own setting: the card's custom file is read by ffmpeg, as the saved card reads it.")]
+    internal async Task<byte[]?> RenderPreviewAsync(Channel channel, BreakLook look, string? logoPath, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(channel);
+        ArgumentNullException.ThrowIfNull(look);
+        var ffmpeg = _encoder.EncoderPath;
+        if (string.IsNullOrEmpty(ffmpeg))
+        {
+            return null;
+        }
+
+        var directory = Path.Combine(_root, "preview");
+        Directory.CreateDirectory(directory);
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('|', Revision.ToString(CultureInfo.InvariantCulture), LogoStamp(logoPath), look.Style.ToString(), look.MediaPath ?? string.Empty))))[..16].ToLowerInvariant();
+        var still = Path.Combine(directory, key + ".jpg");
+        if (File.Exists(still))
+        {
+            return await File.ReadAllBytesAsync(still, cancellationToken).ConfigureAwait(false);
+        }
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        await _renderGate.WaitAsync(stop.Token).ConfigureAwait(false);
+        var prefix = Path.Combine(directory, Guid.NewGuid().ToString("N"));
+        var source = prefix + ".src.mp4";
+        try
+        {
+            if (!await RenderSourceAsync(ffmpeg, channel, look, logoPath, BumperService.PreviewWidth, prefix, source, stop.Token).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-ss", "5", "-i", source, "-frames:v", "1", "-q:v", "3", still };
+            var (exit, error) = await RunAsync(ffmpeg, args, stop.Token).ConfigureAwait(false);
+            if (exit != 0 || !File.Exists(still))
+            {
+                _logger.LogWarning("Live Channels: the warm up preview for {Name} failed (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
+                return null;
+            }
+
+            return await File.ReadAllBytesAsync(still, stop.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            _renderGate.Release();
+            TryDelete(source);
+        }
+    }
+
+    // The card's visual as an ordinary video file: the backdrop and lines (or a style's scene), the logo and its
+    // caption, and the countdown.
+    private async Task<bool> RenderSourceAsync(string ffmpeg, Channel channel, BreakLook? look, string? logoPath, int frameWidth, string prefix, string source, CancellationToken cancellationToken)
+    {
+        var labelFile = prefix + ".countdown-label.txt";
+        var numberFile = prefix + ".countdown-number.txt";
+        var sceneClip = prefix + ".scene.mp4";
+        var (width, height) = FrameSize(frameWidth);
+        var strips = new LineStrips(prefix, width, height);
+        var scene = BumperService.HasStyle(look) ? PlaceholderArguments.Layers(PlaceholderArguments.EffectiveStyle(look!.Style, look.MediaPath), prefix + ".scene", width, height) : null;
+        try
+        {
+            int exit;
+            string error;
+            if (scene is null)
+            {
+                // The static line strips and the draw-in mask, one frame each at native resolution.
+                (exit, error) = await RunAsync(ffmpeg, BuildStripArguments(strips), cancellationToken).ConfigureAwait(false);
+                if (exit != 0 || !strips.AllExist())
+                {
+                    _logger.LogWarning("Live Channels: tune-in card line render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
+                    return false;
+                }
+            }
+            else if (!await BumperService.RenderSceneAsync(ffmpeg, channel, scene, look!.MediaPath, sceneClip, _logger, cancellationToken).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            // The countdown's texts go to files beside the render (drawtext reads them; the number is an expansion).
+            var countdown = default((PlacedText Label, PlacedText Number, string LabelFile, string NumberFile)?);
+            if (BumperFonts.Extract(_fontsDir, null) is { } fonts)
+            {
+                var (label, number) = BumperLayout.Countdown(width, height, fonts);
+                await File.WriteAllTextAsync(labelFile, label.Text, cancellationToken).ConfigureAwait(false);
+                await File.WriteAllTextAsync(numberFile, BumperArguments.CountdownNumber(number, IntroSeconds).Text, cancellationToken).ConfigureAwait(false);
+                countdown = (label, number, labelFile, numberFile);
+            }
+
+            var sceneInput = scene is null ? default((string Clip, double Dim)?) : (sceneClip, BumperArguments.DimFor(scene.Style));
+            var sourceArgs = BuildSourceArguments(logoPath, strips, source, FontLocator.Find(), countdown, sceneInput);
+            (exit, error) = await RunAsync(ffmpeg, sourceArgs, cancellationToken).ConfigureAwait(false);
+            if (exit != 0 || !File.Exists(source) || new FileInfo(source).Length == 0)
+            {
+                _logger.LogWarning("Live Channels: tune-in card source render failed for {Name} (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
+                return false;
+            }
+
+            return true;
+        }
+        finally
+        {
             TryDelete(labelFile);
             TryDelete(numberFile);
-            TryDelete(rendered);
-            foreach (var file in strips.Files)
+            TryDelete(sceneClip);
+            foreach (var file in strips.Files.Concat(scene?.Files ?? []))
             {
                 TryDelete(file);
             }
@@ -517,7 +608,8 @@ public sealed class IntroService : IDisposable
     /// <param name="fontPath">The caption's font, or <c>null</c> to leave the caption out.</param>
     /// <param name="countdown">The countdown's label and number (see <see cref="BumperLayout.Countdown"/>) with the files holding their text, or <c>null</c> for none.</param>
     /// <returns>The arguments.</returns>
-    internal static List<string> BuildSourceArguments(string? logoPath, LineStrips strips, string output, string? fontPath, (PlacedText Label, PlacedText Number, string LabelFile, string NumberFile)? countdown)
+    /// <param name="scene">A style's scene clip and how far to dim it, drawn in place of the backdrop and lines, or <c>null</c>.</param>
+    internal static List<string> BuildSourceArguments(string? logoPath, LineStrips strips, string output, string? fontPath, (PlacedText Label, PlacedText Number, string LabelFile, string NumberFile)? countdown, (string Clip, double Dim)? scene = null)
     {
         var width = strips.Width;
         var height = strips.Height;
@@ -551,23 +643,34 @@ public sealed class IntroService : IDisposable
             }
         }
 
-        args.AddRange(["-f", "lavfi", "-i", BackdropSource(width, height, null)]);
-        var backdrop = "[" + (next++).ToString(CultureInfo.InvariantCulture) + ":v]";
-        var stripInputs = new string[Lines.Length];
-        for (var i = 0; i < Lines.Length; i++)
+        string background;
+        if (scene is { } styled)
         {
-            args.AddRange(["-i", strips.Strips[i]]);
-            held += Held(next++, "strip" + i.ToString(CultureInfo.InvariantCulture), null);
-            stripInputs[i] = "[strip" + i.ToString(CultureInfo.InvariantCulture) + "]";
+            // A style's scene, already the card's length and frame size, dimmed so the logo and countdown read.
+            args.AddRange(["-i", styled.Clip]);
+            background = "[" + (next++).ToString(CultureInfo.InvariantCulture) + ":v]" + BumperArguments.FromBt709 + ",format=rgba,drawbox=x=0:y=0:w=iw:h=ih:t=fill:color=black@" + F(styled.Dim) + "[bg2];";
+        }
+        else
+        {
+            args.AddRange(["-f", "lavfi", "-i", BackdropSource(width, height, null)]);
+            var backdrop = "[" + (next++).ToString(CultureInfo.InvariantCulture) + ":v]";
+            var stripInputs = new string[Lines.Length];
+            for (var i = 0; i < Lines.Length; i++)
+            {
+                args.AddRange(["-i", strips.Strips[i]]);
+                held += Held(next++, "strip" + i.ToString(CultureInfo.InvariantCulture), null);
+                stripInputs[i] = "[strip" + i.ToString(CultureInfo.InvariantCulture) + "]";
+            }
+
+            args.AddRange(["-i", strips.Mask]);
+            held += Held(next++, "mask", null);
+            background = LinesFilter(strips, backdrop, stripInputs, "[mask]", lineOpacity: 1.0, output: "bg2");
         }
 
-        args.AddRange(["-i", strips.Mask]);
-        held += Held(next++, "mask", null);
-        const string mask = "[mask]";
         args.AddRange(["-f", "lavfi", "-i", BumperArguments.ChordSource(IntroSeconds)]);
         var audio = next++;
 
-        var filter = held + LinesFilter(strips, backdrop, stripInputs, mask, lineOpacity: 1.0, output: "bg2");
+        var filter = held + background;
 
         if (hasLogo)
         {
@@ -888,7 +991,7 @@ public sealed class IntroService : IDisposable
 
     // What the cache knows about a rendered card: which output profile and logo it was rendered for (so it can be
     // judged stale), and where its timeline really ends.
-    private sealed record Sidecar(int Revision, string Profile, string LogoStamp, double DurationSeconds, double EndSeconds);
+    private sealed record Sidecar(int Revision, string Profile, string LogoStamp, double DurationSeconds, double EndSeconds, string LookStamp = "");
 }
 
 /// <summary>

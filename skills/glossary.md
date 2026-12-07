@@ -80,14 +80,14 @@ The agreed name for every concept in this plugin. The UI, the docs, messages, an
 
 | Term | Meaning | In Code | Not |
 | :--- | :--- | :--- | :--- |
+| Warm up card | The 10 second card with the logo and a countdown while a stream starts | `IntroService`, `Channel.WarmUpPlacement` | Tune-in card, intro, splash, start-up card |
 | Next up card | The 10 second card naming the next scheduled item, with its artwork, title, and what airs after | `BumperService` | Up Next break, interstitial |
 | Lead | The 10 second head of a slot where its Next up card plays, before its item | `ScheduledProgram.Lead` | Pre-roll, break |
 | Placement | Where a channel's Next up cards or bumpers air | `NextUpPlacement`, `BumperPlacement` | Mode, when |
 | Bumper | A video of the channel's own between scheduled items, its own guide entry at its real length | `BumperLibrary`, `ProgramEntry.IsBumper` | Transition, ident, filler |
 | Look | What a break plays: a card over a style, or a video from a folder | `BreakLook` | Theme, skin |
-| Tune-in card | The countdown card shown while a stream starts | `IntroService` | Intro, splash |
 | Standby card | The card a channel that cannot play shows, saying why | Standby | Error screen, offline card |
-| Buffer cards | The tune-in card and what every Next up card shares, rendered ahead of time | `GenerateBufferCardsTask` | Pre-renders, assets |
+| Buffer cards | The warm up card and what every Next up card shares, rendered ahead of time | `GenerateBufferCardsTask` | Pre-renders, assets |
 | Generate Buffer Cards | The scheduled task that renders buffer cards | `GenerateBufferCardsTask` | Card task |
 
 ## Streams and Sessions

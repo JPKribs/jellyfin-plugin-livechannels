@@ -96,14 +96,36 @@ public sealed class BreakTests : IDisposable
         }
     }
 
-    [Theory]
-    [InlineData(BumperPlacement.Disabled)]
-    [InlineData(BumperPlacement.BetweenBlocks)]
-    public void Interleave_LeavesTheLoopAlone_WhenItPlacesNoBumpers(BumperPlacement placement)
+    [Fact]
+    public void Interleave_LeavesTheLoopAlone_WhenItPlacesNoBumpers()
     {
         var items = Items(4);
-        Assert.Same(items, BumperPicks.Interleave(items, Pool(2), placement, VideoOrder.Random, "ch"));
+        Assert.Same(items, BumperPicks.Interleave(items, Pool(2), BumperPlacement.Disabled, VideoOrder.Random, "ch"));
         Assert.Same(items, BumperPicks.Interleave(items, Array.Empty<ProgramEntry>(), BumperPlacement.AfterEveryItem, VideoOrder.Random, "ch"));
+    }
+
+    [Fact]
+    public void Interleave_BetweenBlocks_PutsABumperAfterEachSeriesBlockAndEachMovie()
+    {
+        var show = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        ProgramEntry Episode(Guid series, string title) => new(Guid.NewGuid(), title, null, Hour.Ticks, "/media/" + title + ".mkv") { SeriesId = series };
+        var items = new List<ProgramEntry> { Episode(show, "a1"), Episode(show, "a2"), Items(1)[0], Episode(other, "b1"), Items(1)[0] };
+
+        var loop = BumperPicks.Interleave(items, Pool(2), BumperPlacement.BetweenBlocks, VideoOrder.InOrder, "ch", blockSize: 2);
+
+        Assert.Equal(["a1", "a2", "Bumper", "item0", "Bumper", "b1", "Bumper", "item0", "Bumper"], loop.Select(e => e.IsBumper ? "Bumper" : e.Title));
+    }
+
+    [Fact]
+    public void Interleave_BetweenBlocks_SplitsOneSeriesByEpisodesPerBlock()
+    {
+        var show = Guid.NewGuid();
+        var items = Enumerable.Range(1, 6).Select(i => new ProgramEntry(Guid.NewGuid(), "e" + i, null, Hour.Ticks, "/media/e" + i + ".mkv") { SeriesId = show }).ToList();
+
+        var loop = BumperPicks.Interleave(items, Pool(1), BumperPlacement.BetweenBlocks, VideoOrder.InOrder, "ch", blockSize: 2);
+
+        Assert.Equal(["e1", "e2", "Bumper", "e3", "e4", "Bumper", "e5", "e6", "Bumper"], loop.Select(e => e.IsBumper ? "Bumper" : e.Title));
     }
 
     [Fact]
@@ -155,13 +177,17 @@ public sealed class BreakTests : IDisposable
     }
 
     [Fact]
-    public void Daypart_BetweenBlocks_PutsABumperWhereTheWindowsChange()
+    public void Daypart_BetweenBlocks_PutsABumperAfterEachBlock()
     {
-        var schedule = Walk(Items(8), BumperPlacement.BetweenBlocks);
+        var series = Guid.NewGuid();
+        var items = Enumerable.Range(0, 8).Select(i => new ProgramEntry(Guid.NewGuid(), "ep" + i, null, Hour.Ticks, "/media/ep" + i + ".mkv") { SeriesId = series, SeasonNumber = 1, EpisodeNumber = i + 1 }).ToList();
+        var loop = new ProgramLoop(items, null, 0, NextUpPlacement.AfterAll, Pool(2));
 
-        var bumpers = schedule.Where(s => s.Program.IsBumper).ToList();
-        Assert.Equal([Midnight.AddHours(2), Midnight.AddHours(4) + BumperLength], bumpers.Select(s => s.Start));
-        Assert.All(bumpers, s => Assert.Equal(s.Start + BumperLength, s.Stop));
+        var schedule = DaypartSchedule.BuildResumable(loop, [], 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(6), "ch", null, out _, maxBlock: 2, exactStart: true, bumperPlacement: BumperPlacement.BetweenBlocks);
+
+        // The chain opens on its start item alone, then picks blocks of two.
+        Assert.Equal(["ep0", "Bumper", "ep1", "ep2", "Bumper", "ep3", "ep4", "Bumper"], schedule.Take(8).Select(s => s.Program.IsBumper ? "Bumper" : s.Program.Title));
+        Assert.All(schedule.Where(s => s.Program.IsBumper), s => Assert.Equal(s.Start + BumperLength, s.Stop));
         for (var i = 1; i < schedule.Count; i++)
         {
             Assert.Equal(schedule[i - 1].Stop, schedule[i].Start);
@@ -286,6 +312,8 @@ public sealed class BreakTests : IDisposable
         Assert.True(probe.HasAudio);
         Assert.Equal("aac", probe.AudioCodec);
         Assert.Equal(2, probe.AudioChannels);
+        Assert.Null(probe.Title);
+        Assert.Equal("Our Ident", BumperLibrary.Parse("""{ "streams": [ { "codec_type": "video" } ], "format": { "duration": "3", "tags": { "TITLE": "Our Ident" } } }""")!.Title);
 
         Assert.Null(BumperLibrary.Parse("""{ "streams": [ { "codec_type": "audio" } ], "format": { "duration": "3" } }"""));
         Assert.Null(BumperLibrary.Parse("""{ "streams": [ { "codec_type": "video" } ] }"""));
@@ -301,7 +329,8 @@ public sealed class BreakTests : IDisposable
 
         Assert.True(entry.IsBumper);
         Assert.Equal("Bumper", entry.ItemKind);
-        Assert.Equal("Station ID", entry.Title);
+        Assert.Equal("Station ID · a", entry.Title);
+        Assert.Equal("Station ID · Big Night", BumperLibrary.Entry("/bumpers/a.mp4", "Station ID", probe with { Title = " Big Night " }).Title);
         Assert.Equal(BumperLength.Ticks, entry.DurationTicks);
         Assert.True(entry.IsVideoOnly);
         Assert.Equal(BumperLibrary.IdOf("/bumpers/a.mp4"), entry.ItemId);
@@ -379,9 +408,30 @@ public sealed class BreakTests : IDisposable
     }
 
     [Fact]
+    public void Validator_RejectsACustomWarmUpWithNoFile_UnlessItIsOff()
+    {
+        var channel = Channel();
+        channel.WarmUpLook = new BreakLook { Style = PlaceholderStyle.Custom };
+        Assert.Throws<ArgumentException>(() => ConfigurationValidator.Validate(WithChannel(channel)));
+
+        channel.WarmUpPlacement = WarmUpPlacement.Disabled;
+        ConfigurationValidator.Validate(WithChannel(channel));
+    }
+
+    [Fact]
+    public void TheWarmUpCard_DoesNotAffectTheSchedule()
+    {
+        var changed = WithChannel(Channel());
+        changed.Channels[0].WarmUpPlacement = WarmUpPlacement.Disabled;
+        changed.Channels[0].WarmUpLook.Style = PlaceholderStyle.Ocean;
+        Assert.False(Plugin.AffectsSchedule(changed, WithChannel(Channel())));
+    }
+
+    [Fact]
     public void Defaults_ShowCardsAfterAllContent_AndNoBumpers()
     {
         var channel = Channel();
+        Assert.Equal(WarmUpPlacement.OnTuneIn, channel.WarmUpPlacement);
         Assert.Equal(NextUpPlacement.AfterAll, channel.NextUpPlacement);
         Assert.Equal(BumperPlacement.Disabled, channel.BumperPlacement);
         Assert.Equal("Bumper", channel.BumperName);

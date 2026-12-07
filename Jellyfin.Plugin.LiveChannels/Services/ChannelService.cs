@@ -230,7 +230,7 @@ public partial class ChannelService
         {
             // A channel that schedules from its loop carries its bumpers as entries of their own; a daypart chain
             // places them itself, from the pool, where the windows and ratings allow.
-            built = BumperPicks.Interleave(built, pool, channel.BumperPlacement, channel.BumperOrder, channel.Id);
+            built = BumperPicks.Interleave(built, pool, channel.BumperPlacement, channel.BumperOrder, channel.Id, channel.EpisodesPerBlock);
         }
 
         var programs = Splice(channel, previous, built, DateTime.UtcNow, LeadFor(channel), pool);

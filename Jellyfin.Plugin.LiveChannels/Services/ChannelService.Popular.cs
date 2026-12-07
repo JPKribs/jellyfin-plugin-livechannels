@@ -101,6 +101,8 @@ public partial class ChannelService
             IncludeUnrated = src.IncludeUnrated,
             RatingBlocks = src.RatingBlocks,
             TransitionWindowMinutes = src.TransitionWindowMinutes,
+            WarmUpPlacement = src.WarmUpPlacement,
+            WarmUpLook = src.WarmUpLook,
             NextUpPlacement = src.NextUpPlacement,
             NextUpLook = src.NextUpLook,
             BumperPlacement = src.BumperPlacement,

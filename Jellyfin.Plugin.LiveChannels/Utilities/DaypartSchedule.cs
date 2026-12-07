@@ -346,7 +346,8 @@ public static class DaypartSchedule
             }
 
             afterBumper = false;
-            bumperDue = bumpersOn && BumperPicks.Follows(bumperPlacement, seed, item, t.Ticks);
+            // A bumper between blocks follows the last item of a block, as well as going where the windows change.
+            bumperDue = bumpersOn && (BumperPicks.Follows(bumperPlacement, seed, item, t.Ticks) || (bumperPlacement == BumperPlacement.BetweenBlocks && pending == 0));
             t = stop;
         }
 

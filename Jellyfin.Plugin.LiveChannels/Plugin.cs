@@ -133,10 +133,12 @@ public class Plugin : PluginBase<Plugin, PluginConfiguration>
         nameof(RatingBlock.PlaceholderMediaPath),
     };
 
-    // A channel's Next up look changes only what its cards show, never what airs when.
+    // A channel's card looks and its warm up card change only what its cards show, never what airs when.
     private static readonly HashSet<string> BreakOnly = new(StringComparer.Ordinal)
     {
         nameof(Channel.NextUpLook),
+        nameof(Channel.WarmUpPlacement),
+        nameof(Channel.WarmUpLook),
     };
 
     // The channels as the schedule sees them: a placeholder block's name and card (style, file, message) and a

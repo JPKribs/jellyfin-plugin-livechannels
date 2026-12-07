@@ -100,13 +100,17 @@ public sealed class BumperLibrary
             : Array.Empty<string>();
     }
 
-    /// <summary>A bumper's schedule entry, known by its path so the same video is the same entry in every build.</summary>
+    /// <summary>
+    /// A bumper's schedule entry, known by its path so the same video is the same entry in every build. The guide
+    /// shows the channel's name for bumpers, a dot, and the video's own title, or its file name without the
+    /// extension when it has none.
+    /// </summary>
     /// <param name="path">The video.</param>
-    /// <param name="name">The guide name.</param>
+    /// <param name="name">The channel's guide name for bumpers.</param>
     /// <param name="probe">What the video holds.</param>
     /// <returns>The entry.</returns>
     internal static ProgramEntry Entry(string path, string name, Probe probe)
-        => new(IdOf(path), name, null, probe.Duration.Ticks, path)
+        => new(IdOf(path), TitleOf(path, name, probe), null, probe.Duration.Ticks, path)
         {
             IsBumper = true,
             ItemKind = "Bumper",
@@ -122,6 +126,17 @@ public sealed class BumperLibrary
             SourceAudioCodec = probe.AudioCodec,
             SourceAudioChannels = probe.AudioChannels,
         };
+
+    /// <summary>What the guide calls a bumper: the channel's name for bumpers, a dot, then the video's title.</summary>
+    /// <param name="path">The video.</param>
+    /// <param name="name">The channel's guide name for bumpers.</param>
+    /// <param name="probe">What the video holds.</param>
+    /// <returns>The title.</returns>
+    internal static string TitleOf(string path, string name, Probe probe)
+    {
+        var own = string.IsNullOrWhiteSpace(probe.Title) ? Path.GetFileNameWithoutExtension(path) : probe.Title.Trim();
+        return string.IsNullOrWhiteSpace(own) ? name : name + " · " + own;
+    }
 
     /// <summary>The id a bumper's entry carries: derived from its path.</summary>
     /// <param name="path">The video.</param>
@@ -176,7 +191,8 @@ public sealed class BumperLibrary
                 string.Equals(transfer, "smpte2084", StringComparison.OrdinalIgnoreCase) || string.Equals(transfer, "arib-std-b67", StringComparison.OrdinalIgnoreCase),
                 audio is not null,
                 audio is { } au ? Text(au, "codec_name") : null,
-                audio is { } ac && Number(ac, "channels") is { } ch ? (int)ch : null);
+                audio is { } ac && Number(ac, "channels") is { } ch ? (int)ch : null,
+                TagTitle(format));
         }
         catch (JsonException)
         {
@@ -227,6 +243,25 @@ public sealed class BumperLibrary
         }
     }
 
+    // The title tag in the file's own metadata, whatever its case, or null.
+    private static string? TagTitle(JsonElement format)
+    {
+        if (format.ValueKind != JsonValueKind.Object || !format.TryGetProperty("tags", out var tags) || tags.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var tag in tags.EnumerateObject())
+        {
+            if (string.Equals(tag.Name, "title", StringComparison.OrdinalIgnoreCase) && tag.Value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(tag.Value.GetString()))
+            {
+                return tag.Value.GetString();
+            }
+        }
+
+        return null;
+    }
+
     private static string? Text(JsonElement element, string name)
         => element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
@@ -274,5 +309,6 @@ public sealed class BumperLibrary
     /// <param name="HasAudio">Whether it has sound.</param>
     /// <param name="AudioCodec">Its audio codec, or <c>null</c>.</param>
     /// <param name="AudioChannels">Its audio channel count, or <c>null</c>.</param>
-    internal sealed record Probe(TimeSpan Duration, int Height, string? VideoCodec, int? BitDepth, string? PixelFormat, string? ColorSpace, int? Rotation, bool IsHdr, bool HasAudio, string? AudioCodec, int? AudioChannels);
+    /// <param name="Title">The title in its own metadata, or <c>null</c>.</param>
+    internal sealed record Probe(TimeSpan Duration, int Height, string? VideoCodec, int? BitDepth, string? PixelFormat, string? ColorSpace, int? Rotation, bool IsHdr, bool HasAudio, string? AudioCodec, int? AudioChannels, string? Title = null);
 }
