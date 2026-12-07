@@ -133,15 +133,14 @@ public class Plugin : PluginBase<Plugin, PluginConfiguration>
         nameof(RatingBlock.PlaceholderMediaPath),
     };
 
-    // A channel's break looks change only what its breaks show, never what airs when.
+    // A channel's Next up look changes only what its cards show, never what airs when.
     private static readonly HashSet<string> BreakOnly = new(StringComparer.Ordinal)
     {
-        nameof(Channel.UpNextLook),
-        nameof(Channel.TransitionLook),
+        nameof(Channel.NextUpLook),
     };
 
     // The channels as the schedule sees them: a placeholder block's name and card (style, file, message) and a
-    // channel's break looks change only what the guide and the breaks show, never what airs when, so editing them
+    // channel's Next up look change only what the guide and the cards show, never what airs when, so editing them
     // keeps every schedule.
     private static readonly JsonSerializerOptions ScheduleJson = new()
     {

@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 using System.Security.Claims;
+using System.Threading;
+using System.Threading.Tasks;
+using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Services;
 using Jellyfin.Plugin.LiveChannels.Tasks;
 using Siphonophore.Stolon;
@@ -65,6 +68,33 @@ public class LiveChannelsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status304NotModified)]
     public IActionResult Translations([FromQuery] string? language)
         => StolonTranslations.Serve(language, Request, Response);
+
+    /// <summary>
+    /// A still of a channel's Next up card in a style, for the settings page. It names the channel's coming item, or
+    /// a sample when the channel is not saved yet.
+    /// </summary>
+    /// <param name="channelId">The channel, or blank for one not saved yet.</param>
+    /// <param name="style">The card's style.</param>
+    /// <param name="mediaPath">The image, GIF or video on the server a Custom card is drawn over.</param>
+    /// <param name="language">The language the sample is named in.</param>
+    /// <param name="cancellationToken">Ends the render when the page goes away.</param>
+    /// <returns>The JPEG; 400 for an unknown style; 404 when it cannot be rendered. A Custom file that is missing shows the Default look, as the card itself does.</returns>
+    [HttpGet("NextUpPreview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [Produces("image/jpeg")]
+    public async Task<ActionResult> NextUpPreview([FromQuery] string? channelId, [FromQuery] PlaceholderStyle style, [FromQuery] string? mediaPath, [FromQuery] string? language, CancellationToken cancellationToken)
+    {
+        if (!Enum.IsDefined(style))
+        {
+            return BadRequest();
+        }
+
+        var look = new BreakLook { Style = style, MediaPath = mediaPath?.Trim() ?? string.Empty };
+        var jpeg = await _tv.RenderNextUpPreviewAsync(channelId, look, language, cancellationToken).ConfigureAwait(false);
+        return jpeg is null ? NotFound() : File(jpeg, "image/jpeg");
+    }
 
     /// <summary>
     /// Resets every channel from scratch: clears the cached schedules and buffer cards, then starts Jellyfin's

@@ -113,18 +113,6 @@
                                 <span class="stolon-collapsible-icon"></span>
                             </button>
                             <div id="sectionFilters" class="stolon-collapsible-content stolon-collapsed">
-                                <h3 class="stolon-subsection-title" data-str="HeaderAgeRatings">Age ratings</h3>
-                                <div id="ratingBlocks"></div>
-                                <div class="fieldDescription" data-str="HelpRatingBlocks">Limit which ratings air, optionally by time of day. No blocks means anything airs. On overlap, the lowest min and max win.</div>
-                                <h3 class="stolon-subsection-title" data-str="HeaderPlaceholderBlocks">Placeholder blocks</h3>
-                                <div id="placeholderBlocks"></div>
-                                <div class="fieldDescription" data-str="HelpPlaceholderBlocks">A placeholder block takes the channel off air for its window. The guide shows one program by the block's guide name and the channel loops a card with your message. Whatever is airing when the window opens is cut there, and the loop goes on when it ends.</div>
-                                <div class="fieldDescription" data-str="HelpPlaceholderCustom">The Custom style plays an image, GIF, or video from a path on the server. A GIF or video loops cleanly when it is exactly 10 seconds and ends where it starts, and its sound is not played. In the message, {time} becomes the time the channel resumes and {contentName} what it resumes with. Leave the title or message empty to leave it off.</div>
-                                <div class="inputContainer">
-                                    <label for="schedulingBuffer" data-str="LabelSchedulingBuffer">Scheduling buffer (minutes)</label>
-                                    <input is="emby-input" type="number" id="schedulingBuffer" min="0" max="1440" step="1" autocomplete="off" placeholder="0" />
-                                    <div class="fieldDescription" data-str="HelpSchedulingBuffer">Items starting this close to a window change must fit both windows. Set it to your longest content. 0 turns it off.</div>
-                                </div>
 
                                 <h3 class="stolon-subsection-title" data-str="HeaderReviewScores">Review scores</h3>
                                 <div class="selectContainer">
@@ -157,6 +145,29 @@
                             </div>
                         </div>
 
+                        <!-- Scheduling -->
+                        <div class="stolon-collapsible-section">
+                            <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionScheduling">
+                                <span class="stolon-collapsible-tile" aria-hidden="true"><span class="material-icons">schedule</span></span>
+                                <span class="stolon-collapsible-title" data-str="HeaderScheduling">Scheduling</span>
+                                <span class="stolon-collapsible-icon"></span>
+                            </button>
+                            <div id="sectionScheduling" class="stolon-collapsible-content stolon-collapsed">
+                                <h3 class="stolon-subsection-title" data-str="HeaderAgeRatings">Age ratings</h3>
+                                <div id="ratingBlocks"></div>
+                                <div class="fieldDescription" data-str="HelpRatingBlocks">Limit which ratings air, optionally by time of day. No blocks means anything airs. On overlap, the lowest min and max win.</div>
+                                <h3 class="stolon-subsection-title" data-str="HeaderPlaceholderBlocks">Placeholder blocks</h3>
+                                <div id="placeholderBlocks"></div>
+                                <div class="fieldDescription" data-str="HelpPlaceholderBlocks">A placeholder block takes the channel off air for its window. The guide shows one program by the block's guide name and the channel loops a card with your message. Whatever is airing when the window opens is cut there, and the loop goes on when it ends.</div>
+                                <div class="fieldDescription" data-str="HelpPlaceholderCustom">The Custom style plays an image, GIF, or video from a path on the server. A GIF or video loops cleanly when it is exactly 10 seconds and ends where it starts, and its sound is not played. In the message, {time} becomes the time the channel resumes and {contentName} what it resumes with. Leave the title or message empty to leave it off.</div>
+                                <div class="inputContainer">
+                                    <label for="schedulingBuffer" data-str="LabelSchedulingBuffer">Scheduling buffer (minutes)</label>
+                                    <input is="emby-input" type="number" id="schedulingBuffer" min="0" max="1440" step="1" autocomplete="off" placeholder="0" />
+                                    <div class="fieldDescription" data-str="HelpSchedulingBuffer">Items starting this close to a window change must fit both windows. Set it to your longest content. 0 turns it off.</div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Transitions -->
                         <div class="stolon-collapsible-section">
                             <button type="button" class="stolon-collapsible-header stolon-collapsed" aria-expanded="false" data-target="sectionTransitions">
@@ -165,88 +176,61 @@
                                 <span class="stolon-collapsible-icon"></span>
                             </button>
                             <div id="sectionTransitions" class="stolon-collapsible-content stolon-collapsed">
-                                <h3 class="stolon-subsection-title" data-str="HeaderUpNext">Up Next</h3>
-                                <div class="checkboxContainer checkboxContainer-withDescription">
-                                    <label class="emby-checkbox-label">
-                                        <input type="checkbox" is="emby-checkbox" id="showBumpers" />
-                                        <span class="checkboxLabel" data-str="LabelShowUpNextCards">Show Up Next cards</span>
-                                    </label>
-                                    <div class="fieldDescription" data-str="HelpShowUpNextCards">Plays a 10 second break before each item. The break is part of the item's time in the guide, so the item still starts on schedule.</div>
+                                <h3 class="stolon-subsection-title" data-str="HeaderNextUpCard">Next up</h3>
+                                <div class="selectContainer">
+                                    <label class="selectLabel" for="nextUpPlacement" data-str="LabelPlacement">Placement</label>
+                                    <select is="emby-select" id="nextUpPlacement">
+                                        <option value="AfterScheduled" data-str="OptionAfterScheduledContent">After scheduled content</option>
+                                        <option value="AfterBumpers" data-str="OptionAfterBumperContent">After bumper content</option>
+                                        <option value="AfterAll" data-str="OptionAfterAllContent">After all content</option>
+                                        <option value="Disabled" data-str="Disabled">Disabled</option>
+                                    </select>
+                                    <div class="fieldDescription" data-str="HelpNextUpPlacement">A 10 second card naming the next scheduled item. It is part of that item's time in the guide, so nothing starts late.</div>
                                 </div>
-                                <div id="upNextFields" class="stolon-indent">
+                                <div id="nextUpFields" class="stolon-indent">
                                     <div class="selectContainer">
-                                        <label class="selectLabel" for="upNextSource" data-str="LabelSource">Source</label>
-                                        <select is="emby-select" id="upNextSource">
-                                            <option value="Card" data-str="OptionBreakCard">Card</option>
-                                            <option value="Videos" data-str="OptionBreakVideos">Videos from a folder</option>
-                                        </select>
+                                        <label class="selectLabel" for="nextUpStyle" data-str="LabelStyle">Style</label>
+                                        <select is="emby-select" id="nextUpStyle"></select>
+                                        <div class="fieldDescription" data-str="HelpBreakCard">The card shows the item's artwork, title, episode and rating over the style. A custom image, GIF or video plays for 10 seconds without sound.</div>
                                     </div>
-                                    <div id="upNextCardFields">
-                                        <div class="selectContainer">
-                                            <label class="selectLabel" for="upNextStyle" data-str="LabelStyle">Style</label>
-                                            <select is="emby-select" id="upNextStyle"></select>
-                                            <div class="fieldDescription" data-str="HelpBreakCard">The card shows the coming item's artwork, title, episode and rating over the style. A custom GIF or video loops cleanly when it is exactly 10 seconds, and its sound is not played.</div>
-                                        </div>
-                                        <div class="inputContainer" id="upNextMediaRow">
-                                            <label for="upNextMedia" data-str="LabelPlaceholderMedia">Image, GIF or video</label>
-                                            <input is="emby-input" type="text" id="upNextMedia" autocomplete="off" placeholder="/path/on/the/server/card.gif" />
-                                        </div>
+                                    <div class="inputContainer" id="nextUpMediaRow">
+                                        <label for="nextUpMedia" data-str="LabelPlaceholderMedia">Image, GIF or video</label>
+                                        <input is="emby-input" type="text" id="nextUpMedia" autocomplete="off" placeholder="/path/on/the/server/card.gif" />
                                     </div>
-                                    <div id="upNextVideoFields" class="stolon-hidden">
-                                        <div class="inputContainer">
-                                            <label for="upNextFolder" data-str="LabelVideoFolder">Video folder</label>
-                                            <input is="emby-input" type="text" id="upNextFolder" autocomplete="off" placeholder="/path/on/the/server/breaks" />
-                                            <div class="fieldDescription" data-str="HelpVideoFolder">A folder on the server. Each break plays one of its videos for up to 10 seconds with its sound, and a shorter one ends on black.</div>
-                                        </div>
-                                        <div class="selectContainer">
-                                            <label class="selectLabel" for="upNextOrder" data-str="LabelVideoOrder">Video order</label>
-                                            <select is="emby-select" id="upNextOrder">
-                                                <option value="Random" data-str="OptionRandom">Random</option>
-                                                <option value="InOrder" data-str="OptionInOrder">In order</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                </div>
-                                <h3 class="stolon-subsection-title" data-str="HeaderWindowChanges">Window changes</h3>
-                                <div class="checkboxContainer checkboxContainer-withDescription">
-                                    <label class="emby-checkbox-label">
-                                        <input type="checkbox" is="emby-checkbox" id="showTransitions" />
-                                        <span class="checkboxLabel" data-str="LabelShowTransitions">Show transitions</span>
-                                    </label>
-                                    <div class="fieldDescription" data-str="HelpShowTransitions">Plays a 10 second break before the first item after an age rating window starts or ends, or a placeholder block ends. It takes the place of that item's Up Next break.</div>
-                                </div>
-                                <div id="transitionFields" class="stolon-indent">
                                     <div class="selectContainer">
-                                        <label class="selectLabel" for="transitionSource" data-str="LabelSource">Source</label>
-                                        <select is="emby-select" id="transitionSource">
-                                            <option value="Card" data-str="OptionBreakCard">Card</option>
-                                            <option value="Videos" data-str="OptionBreakVideos">Videos from a folder</option>
+                                        <label class="selectLabel" data-str="Preview">Preview</label>
+                                        <div id="nextUpPreviewHost"></div>
+                                        <div class="fieldDescription" data-str="HelpNextUpPreview">The card for the channel's next item, or a sample before the channel is saved.</div>
+                                    </div>
+                                </div>
+                                <h3 class="stolon-subsection-title" data-str="HeaderBumpers">Bumpers</h3>
+                                <div class="selectContainer">
+                                    <label class="selectLabel" for="bumperPlacement" data-str="LabelPlacement">Placement</label>
+                                    <select is="emby-select" id="bumperPlacement">
+                                        <option value="BetweenBlocks" data-str="OptionBetweenSchedulingBlocks">Between scheduling blocks</option>
+                                        <option value="AfterEveryItem" data-str="OptionAfterEveryItem">After every item</option>
+                                        <option value="Random" data-str="OptionRandom">Random</option>
+                                        <option value="Disabled" data-str="Disabled">Disabled</option>
+                                    </select>
+                                    <div class="fieldDescription" data-str="HelpBumperPlacement">A video of its own between scheduled items, listed in the guide. Between scheduling blocks needs blocks under Scheduling, and Random plays one after about one item in three.</div>
+                                </div>
+                                <div id="bumperFields" class="stolon-indent">
+                                    <div class="inputContainer">
+                                        <div id="bumperPathHost"></div>
+                                        <div class="fieldDescription" data-str="HelpBumperPath">A video, or a folder of videos. Each one plays in full.</div>
+                                    </div>
+                                    <div class="selectContainer">
+                                        <label class="selectLabel" for="bumperOrder" data-str="LabelVideoOrder">Video order</label>
+                                        <select is="emby-select" id="bumperOrder">
+                                            <option value="Random" data-str="OptionRandom">Random</option>
+                                            <option value="InOrder" data-str="OptionInOrder">In order</option>
                                         </select>
+                                        <div class="fieldDescription" data-str="HelpVideoOrder">How videos are picked from a folder.</div>
                                     </div>
-                                    <div id="transitionCardFields">
-                                        <div class="selectContainer">
-                                            <label class="selectLabel" for="transitionStyle" data-str="LabelStyle">Style</label>
-                                            <select is="emby-select" id="transitionStyle"></select>
-                                            <div class="fieldDescription" data-str="HelpBreakCard">The card shows the coming item's artwork, title, episode and rating over the style. A custom GIF or video loops cleanly when it is exactly 10 seconds, and its sound is not played.</div>
-                                        </div>
-                                        <div class="inputContainer" id="transitionMediaRow">
-                                            <label for="transitionMedia" data-str="LabelPlaceholderMedia">Image, GIF or video</label>
-                                            <input is="emby-input" type="text" id="transitionMedia" autocomplete="off" placeholder="/path/on/the/server/card.gif" />
-                                        </div>
-                                    </div>
-                                    <div id="transitionVideoFields" class="stolon-hidden">
-                                        <div class="inputContainer">
-                                            <label for="transitionFolder" data-str="LabelVideoFolder">Video folder</label>
-                                            <input is="emby-input" type="text" id="transitionFolder" autocomplete="off" placeholder="/path/on/the/server/breaks" />
-                                            <div class="fieldDescription" data-str="HelpVideoFolder">A folder on the server. Each break plays one of its videos for up to 10 seconds with its sound, and a shorter one ends on black.</div>
-                                        </div>
-                                        <div class="selectContainer">
-                                            <label class="selectLabel" for="transitionOrder" data-str="LabelVideoOrder">Video order</label>
-                                            <select is="emby-select" id="transitionOrder">
-                                                <option value="Random" data-str="OptionRandom">Random</option>
-                                                <option value="InOrder" data-str="OptionInOrder">In order</option>
-                                            </select>
-                                        </div>
+                                    <div class="inputContainer">
+                                        <label for="bumperName" data-str="LabelGuideName">Guide name</label>
+                                        <input is="emby-input" type="text" id="bumperName" autocomplete="off" maxlength="200" placeholder="Bumper" />
+                                        <div class="fieldDescription" data-str="HelpBumperName">What the guide calls a bumper.</div>
                                     </div>
                                 </div>
                             </div>

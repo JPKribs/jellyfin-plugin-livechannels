@@ -18,7 +18,7 @@ namespace Jellyfin.Plugin.LiveChannels.Utilities;
 /// </summary>
 internal static class PlaceholderArguments
 {
-    /// <summary>The clip length in seconds, the same as the tune-in and Up Next cards.</summary>
+    /// <summary>The clip length in seconds, the same as the tune-in and Next up cards.</summary>
     public const double Seconds = BumperArguments.Seconds;
 
     private const int Supersample = 4;

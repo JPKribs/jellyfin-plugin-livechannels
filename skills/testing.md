@@ -35,7 +35,7 @@ Tests sit flat in `Jellyfin.Plugin.LiveChannels.Tests/`, one file per behavior o
 | Subject | Test |
 | :--- | :--- |
 | `Utilities/ScheduleCalculator.cs` | `ScheduleCalculatorTests.cs` |
-| How Up Next cards render | `BumperRenderTests.cs` |
+| How Next up cards render | `BumperRenderTests.cs` |
 | Encoders that stall | `StallWatchdogTests.cs` |
 
 * `FfmpegHarness.cs` finds jellyfin-ffmpeg and measures what a real run produces.

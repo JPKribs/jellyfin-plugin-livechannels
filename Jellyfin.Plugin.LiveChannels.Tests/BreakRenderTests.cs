@@ -14,9 +14,9 @@ using Xunit;
 namespace Jellyfin.Plugin.LiveChannels.Tests;
 
 /// <summary>
-/// Renders real breaks with jellyfin-ffmpeg: cards over placeholder styles and a custom image, and videos from a
-/// folder turned into break clips, with and without their own sound. Set <c>LIVECHANNELS_BUMPER_PREVIEW</c> to a
-/// folder to also save a still of each card, for looking at. Skipped quietly without jellyfin-ffmpeg.
+/// Renders real Next up cards with jellyfin-ffmpeg: over placeholder styles and a custom image, and as a still for
+/// the settings preview. Set <c>LIVECHANNELS_BUMPER_PREVIEW</c> to a folder to also save a still of each card, for
+/// looking at. Skipped quietly without jellyfin-ffmpeg.
 /// </summary>
 public sealed class BreakRenderTests : IDisposable
 {
@@ -87,48 +87,20 @@ public sealed class BreakRenderTests : IDisposable
         Assert.Equal(plain, service.TryGetCached(Channel(), program, 1280, null, new BreakLook()));
     }
 
-    [Theory]
-    [InlineData(false, 4)]
-    [InlineData(true, 15)]
-    public async Task TurnsAFolderVideoIntoABreak(bool withSound, int seconds)
+    [Fact]
+    public async Task RendersAStillForThePreview()
     {
         if (FfmpegHarness.Instance is not { } ffmpeg)
         {
             return;
         }
 
-        var folder = Path.Combine(_dir, "breaks");
-        Directory.CreateDirectory(folder);
-        var source = Path.Combine(folder, "ident.mp4");
-        var args = new System.Collections.Generic.List<string> { "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x480:r=25:d=" + seconds.ToString(CultureInfo.InvariantCulture) };
-        if (withSound)
-        {
-            args.AddRange(["-f", "lavfi", "-i", "sine=frequency=440:d=" + seconds.ToString(CultureInfo.InvariantCulture)]);
-        }
+        var jpeg = await Service(ffmpeg).RenderPreviewAsync(Channel(), Episode(), new BreakLook { Style = PlaceholderStyle.Rain }, null, CancellationToken.None);
 
-        args.AddRange(["-c:v", "libx264", "-pix_fmt", "yuv420p", source]);
-        ffmpeg.Exec([.. args]);
-
-        var channel = Channel();
-        channel.UpNextLook = new BreakLook { Source = BreakSource.Videos, VideoFolder = folder, VideoOrder = VideoOrder.InOrder };
-        var program = Episode();
-        var service = Service(ffmpeg);
-        service.PrepareBreak(channel, program, transition: false, 1280, null, TimeSpan.Zero, CancellationToken.None);
-
-        string? clip = null;
-        var card = true;
-        for (var i = 0; i < 600 && clip is null; i++)
-        {
-            await Task.Delay(100);
-            clip = service.TryGetBreak(channel, program, transition: false, 1280, null, out card);
-        }
-
-        Assert.NotNull(clip);
-        Assert.False(card);
-        AssertBreak(ffmpeg, clip!);
-
-        // A pick is played once; the next break picks again.
-        Assert.Null(service.TryGetBreak(channel, program, transition: false, 1280, null, out _));
+        Assert.NotNull(jpeg);
+        Assert.True(jpeg!.Length > 1000);
+        Assert.Equal(0xFF, jpeg[0]);
+        Assert.Equal(0xD8, jpeg[1]);
     }
 
     private static void AssertBreak(FfmpegHarness ffmpeg, string path)

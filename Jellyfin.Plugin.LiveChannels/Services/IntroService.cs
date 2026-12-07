@@ -35,7 +35,7 @@ namespace Jellyfin.Plugin.LiveChannels.Services;
 public sealed class IntroService : IDisposable
 {
     /// <summary>
-    /// The length of the card in seconds, the same as an Up Next card's. Jellyfin's delivery remux refuses to serve
+    /// The length of the card in seconds, the same as a Next up card's. Jellyfin's delivery remux refuses to serve
     /// its playlist until it has cut three segments, and it cuts them on the encoder's keyframes: a card that spans
     /// three segments plus one more keyframe lets all three close from the card alone, so the moment playback can
     /// start no longer depends on how quickly the real content is seeked into and encoded behind it. Ten seconds
@@ -93,7 +93,7 @@ public sealed class IntroService : IDisposable
     // How long to wait for a killed process to actually exit before giving up on it.
     internal static readonly TimeSpan ReapTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>The backdrop's gradient colours and drift, shared with the Up Next bumper.</summary>
+    /// <summary>The backdrop's gradient colours and drift, shared with the Next up card.</summary>
     internal const string BackdropColorSpec = "c0=#0b1020:c1=#1a0f33:c2=#0a1c2e:c3=#12082a:nb_colors=4:speed=0.012";
 
     private readonly IMediaEncoder _encoder;
@@ -399,7 +399,7 @@ public sealed class IntroService : IDisposable
     /// The card's moving lines laid over its backdrop, as a filtergraph fragment ending in the pad
     /// <paramref name="output"/>. Each strip scrolls at its line's speed; the two lines of a layer screen together;
     /// the layer is then gated by the sliding reveal (layer B a beat behind layer A), coloured through its own
-    /// alpha, and laid over the backdrop. Shared with the Up Next bumper, which dims the lines so text reads over
+    /// alpha, and laid over the backdrop. Shared with the Next up card, which dims the lines so text reads over
     /// them.
     /// </summary>
     /// <param name="strips">The rendered strips and mask.</param>
@@ -469,7 +469,7 @@ public sealed class IntroService : IDisposable
             + ",scale=" + width.ToString(CultureInfo.InvariantCulture) + ":" + height.ToString(CultureInfo.InvariantCulture) + ":flags=bicubic";
 
     /// <summary>
-    /// The input arguments that read an image (a channel logo, or an Up Next card's artwork) strictly as an image
+    /// The input arguments that read an image (a channel logo, or a Next up card's artwork) strictly as an image
     /// (never with a demuxer ffmpeg picks from the file's content), or <c>null</c> when the file is missing or its own
     /// bytes do not say it is a PNG, JPEG, WebP or GIF. A still image is read once, for the caller to hold (see
     /// <see cref="Held"/>); a GIF, which may be animated, loops through its own demuxer for
@@ -497,7 +497,7 @@ public sealed class IntroService : IDisposable
     }
 
     // Renders the card's visual as a plain 8-bit progressive video at the channel's frame size and rate with the
-    // soft chord the Up Next bumper also plays. Any codec would do here since the next pass re-encodes it; x264 is
+    // soft chord the Next up card also plays. Any codec would do here since the next pass re-encodes it; x264 is
     // universally present. Inputs: the logo (when present), the gradient backdrop, the four strips, the mask, and
     // the chord.
     internal static List<string> BuildSourceArguments(string? logoPath, LineStrips strips, string output)

@@ -22,7 +22,7 @@ How this plugin shows its text in the viewer's language. Stolon builds the strin
 * Log lines and exception text for admins in the log stay in English and need no key.
 * Text the server writes for everyone, such as a refused save, an activity log entry, or a scheduled task name, is in the server's display language, from `StolonTranslations.ServerLanguage`.
 * Text a `livechannels` route returns to a page, such as a stress test message, is in the page's language, from `StolonTranslations.RequestLanguage(Request)`. A page that calls a route through `ApiClient` adds `language: t.language` to the address.
-* Text drawn into a channel's video, such as the Up Next and tune-in cards and the standby slate, stays in English. The bundled fonts cover Latin only, and the cards are shared by every viewer.
+* Text drawn into a channel's video, such as the Next up and tune-in cards and the standby slate, stays in English. The bundled fonts cover Latin only, and the cards are shared by every viewer.
 * A page loads its strings once in `load`, before it builds any Stolon component, so every component gets its text in the viewer's language. Until then the markup shows its English.
 * Stolon's components show their own default text in the viewer's language. Pass a text option only when it says something different from Stolon's default, such as the Save Bar's saved line.
 

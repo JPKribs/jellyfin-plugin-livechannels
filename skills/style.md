@@ -41,7 +41,7 @@ Every string is in sentence case, mirroring Jellyfin, such as "Allow media playb
 | Tool name | Channels |
 | Section and collapsible title | Channel settings |
 | Field label | Episodes per block |
-| Checkbox label | Show Up Next cards |
+| Checkbox label | Show channel name on the generated logo |
 | Button, verb first | Add source |
 | Dialog title | Delete channel |
 | Badge and status chip | Keeping up |
@@ -49,7 +49,7 @@ Every string is in sentence case, mirroring Jellyfin, such as "Allow media playb
 | Activity log name | Channel stopped |
 | Description, message, placeholder sentence | Plays a 10 second card before each item. |
 
-* Write product names, features with a proper name, formats, and acronyms as they are written, such as "Live TV", "Popular Channel", "Up Next", "ffmpeg", "GIF", and "kbps". Each one is in `Localization/casing.json`. See [translations.md](translations.md#casing).
+* Write product names, features with a proper name, formats, and acronyms as they are written, such as "Live TV", "Popular Channel", "ffmpeg", "GIF", and "kbps". Each one is in `Localization/casing.json`. See [translations.md](translations.md#casing).
 * A Jellyfin string keeps Jellyfin's casing. Add `Case="sentence"` only when it reads wrong beside its neighbors.
 * Scheduled task names follow Jellyfin's own tasks, which are in title case, such as **Generate Buffer Cards**.
 
@@ -82,7 +82,7 @@ The control names its own result. **Remove** on a source takes it out of the cha
 * Two to four words. Name the thing the field holds, not the action.
 * Put a unit at the end in lowercase parentheses, such as **Scheduling buffer (minutes)** or **Video bitrate (kbps)**. Use symbols for standard units, such as `MB` and `kbps`.
 * No colons, periods, or question marks.
-* A checkbox label names the feature it turns on, never "Enable X". Write **Show Up Next cards**, not **Enable Up Next cards**. The one exception is the master switch at the top of a page, which reads **Enable** followed by its name, such as **Enable the Popular Channel**. It is a large `createCheckbox` in `stolon-check-tiles`, with its help as the `description`.
+* A checkbox label names the feature it turns on, never "Enable X". Write **Show channel name on the generated logo**, not **Enable channel name**. The one exception is the master switch at the top of a page, which reads **Enable** followed by its name, such as **Enable the Popular Channel**. It is a large `createCheckbox` in `stolon-check-tiles`, with its help as the `description`.
 
 ### Descriptions
 
@@ -99,7 +99,7 @@ A `fieldDescription` sits under every field that is not obvious from its label.
 | Bakes subtitles in; Forced only burns the forced track. | Bakes subtitles into the picture for everyone. |
 | Even one stream could not hold realtime; consider lowering resolution. | Even one stream could not hold realtime. Lower the resolution or bitrate. |
 | Set to 3 — remember to Save. | Set to 3. Select Save to keep it. |
-| This setting enables the generation of Up Next cards. | Plays a 10 second card before each item. |
+| This setting enables the generation of Next up cards. | Plays a 10 second card naming the next item. |
 
 A section intro is one `fieldDescription` right under the section title. It says what the section is for in one sentence.
 

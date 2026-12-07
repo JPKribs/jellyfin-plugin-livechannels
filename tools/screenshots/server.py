@@ -11,7 +11,7 @@ VERSION = re.search(r'Include="Siphonophore\.Stolon"\s+Version="([^"]+)"', open(
 PACKAGE = os.path.expanduser('~/.nuget/packages/siphonophore.stolon/%s' % os.environ.get('STOLONVER', VERSION))
 STOLON = os.path.join(PACKAGE, 'assets')
 TYPES = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml',
-         '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.png': 'image/png'}
+         '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.png': 'image/png', '.jpg': 'image/jpeg'}
 
 
 def stylesheets():

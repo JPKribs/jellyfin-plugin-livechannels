@@ -19,13 +19,16 @@ namespace Jellyfin.Plugin.LiveChannels.Utilities;
 /// <param name="Pending">How many items of an already-accepted block are still to air from the cursor, so a resumed
 /// walk finishes the block exactly as a fresh walk would instead of re-checking its tail as a new block.</param>
 /// <param name="Window">The time windows active at the last slot's start (see <see cref="DaypartSchedule.WindowKey"/>),
-/// so a resumed walk opens the next slot with a transition exactly when a fresh walk would.</param>
-internal readonly record struct DaypartChainState(DateTime AnchorUtc, DateTime TimeUtc, int Cursor, int Pending = 0, long Window = DaypartSchedule.NoWindow);
+/// so a resumed walk places a bumper between blocks exactly where a fresh walk would.</param>
+/// <param name="Bumpers">How many bumpers the chain has placed, which picks the next one's video.</param>
+/// <param name="AfterBumper">Whether the last slot was a bumper, which decides the next slot's Next up card.</param>
+/// <param name="BumperDue">Whether a bumper follows the last slot.</param>
+internal readonly record struct DaypartChainState(DateTime AnchorUtc, DateTime TimeUtc, int Cursor, int Pending = 0, long Window = DaypartSchedule.NoWindow, int Bumpers = 0, bool AfterBumper = false, bool BumperDue = false);
 
 /// <summary>
 /// Builds a time-of-day-aware wall-clock schedule for a channel whose rating limits vary by daypart. Unlike the
 /// free-running <see cref="ScheduleCalculator"/> loop, the content that airs depends on the clock, so items are
-/// placed back to back in one continuous chain simulated from a fixed anchor: local midnight of the day the
+/// placed back to back in one continuous chain simulated from a fixed anchor (with any bumpers between them): local midnight of the day the
 /// plugin configuration was last saved. The chain is a deterministic function of the loop, the blocks, and the
 /// anchor, so the guide and the live stream independently agree. Each item is placed under the effective rating
 /// window for its start time (widened by the channel's transition buffer) and skipped when it does not comply.
@@ -48,13 +51,13 @@ public static class DaypartSchedule
     // early instead. An item that ends before the window is never affected.
     private static readonly TimeSpan MinimumCutSlot = TimeSpan.FromSeconds(30);
 
-    // A slot cut by a placeholder window keeps its Up Next bumper only when at least this much of the item follows.
+    // A slot cut by a placeholder window keeps its Next up card only when at least this much of the item follows.
     private static readonly TimeSpan MinimumCutContent = TimeSpan.FromMinutes(1);
 
-    /// <summary>The window key before the chain has placed a slot: the first slot never opens with a transition.</summary>
+    /// <summary>The window key before the chain has placed a slot: no bumper goes before the first slot.</summary>
     internal const long NoWindow = -1;
 
-    /// <summary>The window key a placeholder leaves behind: the slot after it always opens with a transition.</summary>
+    /// <summary>The window key a placeholder leaves behind: a bumper between blocks always follows one.</summary>
     internal const long AfterPlaceholder = -2;
 
     /// <summary>
@@ -134,9 +137,10 @@ public static class DaypartSchedule
     /// placeholder slot; an item that would run into one is cut at its start (one that would start less than
     /// <see cref="MinimumCutSlot"/> before it does not start: the window opens early), and the loop goes on with the
     /// next item after the window.</param>
-    /// <param name="transitionTicks">The transition break's length, or zero when the channel shows none. The first slot
-    /// after a custom window starts or ends, or after a placeholder window, opens with it in place of the Up Next
-    /// break, and its slot grows to fit it when the channel shows no Up Next break.</param>
+    /// <param name="bumperPlacement">Where the chain places bumpers, picked from the loop's <see cref="ProgramLoop.Bumpers"/>:
+    /// where a custom window starts or ends and after a placeholder window, after every item, or after about one item
+    /// in three. A bumper that would run into a placeholder window is left out.</param>
+    /// <param name="bumperOrder">How the bumpers' videos are picked.</param>
     /// <returns>The ordered, contiguous programmes covering the window (the first may start before <paramref name="fromUtc"/>; nothing precedes the anchor).</returns>
     internal static IReadOnlyList<ScheduledProgram> BuildResumable(
         IReadOnlyList<ProgramEntry> loop,
@@ -153,7 +157,8 @@ public static class DaypartSchedule
         bool exactStart = false,
         bool keepMultiPart = false,
         PlaceholderWindows? placeholders = null,
-        long transitionTicks = 0)
+        BumperPlacement bumperPlacement = BumperPlacement.Disabled,
+        VideoOrder bumperOrder = VideoOrder.Random)
     {
         ArgumentNullException.ThrowIfNull(loop);
         ArgumentNullException.ThrowIfNull(blocks);
@@ -168,8 +173,8 @@ public static class DaypartSchedule
             return schedule;
         }
 
-        // Every slot opens with the loop's Up Next bumper (none when the channel shows none).
-        var bumper = ProgramLoop.LeadOf(loop);
+        var pool = ProgramLoop.BumpersOf(loop);
+        var bumpersOn = pool.Count > 0 && bumperPlacement != BumperPlacement.Disabled;
 
         // A transition buffer past a whole day adds nothing (the span already covers every window) and, unclamped,
         // overflows the block-span sum below into a negative span that silently disables the rating check.
@@ -180,6 +185,9 @@ public static class DaypartSchedule
         var pending = 0;
         var forceFirst = false;
         var window = NoWindow;
+        var placed = 0;
+        var afterBumper = false;
+        var bumperDue = false;
         if (resume is { } prior && prior.AnchorUtc == anchorUtc && prior.TimeUtc != default
             && prior.TimeUtc <= fromUtc && prior.Cursor >= 0 && prior.Cursor < loop.Count)
         {
@@ -188,6 +196,9 @@ public static class DaypartSchedule
             cursor = prior.Cursor;
             pending = Math.Max(0, prior.Pending);
             window = prior.Window;
+            placed = Math.Max(0, prior.Bumpers);
+            afterBumper = prior.AfterBumper;
+            bumperDue = prior.BumperDue;
         }
         else if (exactStart)
         {
@@ -227,8 +238,37 @@ public static class DaypartSchedule
                 t = windowEnd;
                 pending = 0;
                 window = AfterPlaceholder;
+                afterBumper = false;
+                bumperDue = false;
                 continue;
             }
+
+            // A bumper goes before the next pick: after an item that calls for one, or where the time windows change.
+            var startLocal = TimeZoneInfo.ConvertTimeFromUtc(t, timeZone);
+            var key = WindowKey(blocks, (startLocal.Hour * 60) + startLocal.Minute);
+            if (bumpersOn && !afterBumper && !forceFirst
+                && (bumperDue || (bumperPlacement == BumperPlacement.BetweenBlocks && window != NoWindow && window != key)))
+            {
+                bumperDue = false;
+                var video = BumperPicks.Pick(pool, bumperOrder, placed, seed);
+                var cardTicks = ProgramLoop.LeadAfter(loop, afterBumper: false);
+                var bumperStop = t + TimeSpan.FromTicks(video.DurationTicks + cardTicks);
+                if (video.DurationTicks > 0 && !(placeholders?.NextStartAfter(t) is { } blocked && blocked < bumperStop))
+                {
+                    if (bumperStop > fromUtc)
+                    {
+                        schedule.Add(new ScheduledProgram(video, t, bumperStop) { Lead = TimeSpan.FromTicks(cardTicks) });
+                    }
+
+                    placed++;
+                    afterBumper = true;
+                    window = key;
+                    t = bumperStop;
+                    continue;
+                }
+            }
+
+            window = key;
 
             // Where the pick starts from, so a pick the next window would cut to a sliver can be put back.
             var (pickCursor, pickForced) = (cursor, forceFirst);
@@ -264,12 +304,8 @@ public static class DaypartSchedule
                 }
             }
 
-            // The first slot in a new window opens with the transition break, in place of its Up Next break.
-            var startLocal = TimeZoneInfo.ConvertTimeFromUtc(t, timeZone);
-            var key = WindowKey(blocks, (startLocal.Hour * 60) + startLocal.Minute);
-            var transition = transitionTicks > 0 && window != NoWindow && window != key;
-            window = key;
-            var leadTicks = transition ? Math.Max(bumper, transitionTicks) : bumper;
+            // The slot opens with the Next up card when the channel shows it after what came before.
+            var leadTicks = ProgramLoop.LeadAfter(loop, afterBumper);
 
             var stop = t + TimeSpan.FromTicks(item.DurationTicks + leadTicks);
             if (stop <= t)
@@ -278,8 +314,8 @@ public static class DaypartSchedule
             }
 
             // An item running into a placeholder window is cut where the window opens; the loop goes on with the next
-            // item after the window. A cut slot with little of the item left drops its bumper, so what there is
-            // shows the item itself rather than its Up Next card and a moment of it.
+            // item after the window. A cut slot with little of the item left drops its card, so what there is
+            // shows the item itself rather than its Next up card and a moment of it.
             var lead = TimeSpan.FromTicks(leadTicks);
             if (placeholders?.NextStartAfter(t) is { } opens && opens < stop)
             {
@@ -287,7 +323,7 @@ public static class DaypartSchedule
                 // the item is picked again (afresh) when the window ends.
                 if (opens - t < MinimumCutSlot && placeholders.TryFindAt(opens, out var earlyEnd, out var early))
                 {
-                    (cursor, forceFirst, pending, window) = (pickCursor, pickForced, 0, AfterPlaceholder);
+                    (cursor, forceFirst, pending, window, afterBumper, bumperDue) = (pickCursor, pickForced, 0, AfterPlaceholder, false, false);
                     if (earlyEnd > fromUtc)
                     {
                         schedule.Add(ScheduledProgram.ForPlaceholder(early, t, earlyEnd));
@@ -301,19 +337,20 @@ public static class DaypartSchedule
                 if (stop - t - lead < MinimumCutContent)
                 {
                     lead = TimeSpan.Zero;
-                    transition = false;
                 }
             }
 
             if (stop > fromUtc)
             {
-                schedule.Add(new ScheduledProgram(item, t, stop) { Lead = lead, IsTransition = transition });
+                schedule.Add(new ScheduledProgram(item, t, stop) { Lead = lead });
             }
 
+            afterBumper = false;
+            bumperDue = bumpersOn && BumperPicks.Follows(bumperPlacement, seed, item, t.Ticks);
             t = stop;
         }
 
-        state = new DaypartChainState(anchorUtc, t, cursor, pending, window);
+        state = new DaypartChainState(anchorUtc, t, cursor, pending, window, placed, afterBumper, bumperDue);
         return schedule;
     }
 

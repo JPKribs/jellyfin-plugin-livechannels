@@ -6,7 +6,7 @@ using Siphonophore.Stolon;
 
 namespace Jellyfin.Plugin.LiveChannels.Utilities;
 
-/// <summary>The typefaces the Up Next bumper sets its text in.</summary>
+/// <summary>The typefaces the Next up card sets its text in.</summary>
 internal enum BumperFace
 {
     /// <summary>Outfit SemiBold: the "Up Next" caption.</summary>

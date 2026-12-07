@@ -7,7 +7,7 @@ using Jellyfin.Plugin.LiveChannels.Models;
 namespace Jellyfin.Plugin.LiveChannels.Utilities;
 
 /// <summary>
-/// What an item's Up Next bumper says, decided from the item alone: the title, the tag before the second line (an
+/// What an item's Next up card says, decided from the item alone: the title, the tag before the second line (an
 /// episode's season and episode), the second line (an episode's name or a movie's tagline), the details line, the
 /// review score, and the parental rating for the corner badge. Any of them but the title may be missing, and a
 /// missing one is simply left out of the card.

@@ -9,7 +9,7 @@ using Jellyfin.Plugin.LiveChannels.Services;
 namespace Jellyfin.Plugin.LiveChannels.Utilities;
 
 /// <summary>
-/// The ffmpeg command lines that render the Up Next bumper, and the soft chord it shares with the tune-in card. A
+/// The ffmpeg command lines that render the Next up card, and the soft chord it shares with the tune-in card. A
 /// bumper is rendered in two parts so a channel's many bumpers share the costly part: the channel layer (the
 /// drifting backdrop, the flowing lines, the logo and "Up Next" header, and the chord) is rendered once per channel
 /// and frame size; each item then composites its artwork, text, rating badge and countdown over that layer. Static
@@ -489,41 +489,6 @@ internal static class BumperArguments
             "-filter_complex", "[0:v]" + ToBt709 + "[v]",
             "-map", "[v]", "-map", "1:a", "-t", F(seconds),
         };
-        args.AddRange(Intermediate(output));
-        return args;
-    }
-
-    /// <summary>
-    /// Turns a video from a break's folder into a break clip: fitted to the frame on black, at the stream's frame
-    /// rate, cut at the break's length and held on black to it when shorter, with the video's own sound padded with
-    /// silence, or silence alone.
-    /// </summary>
-    /// <param name="source">The video.</param>
-    /// <param name="width">The frame width.</param>
-    /// <param name="height">The frame height.</param>
-    /// <param name="ownSound">Whether to take the video's first audio track. A video with none fails, and is turned again without it.</param>
-    /// <param name="output">The video to write.</param>
-    /// <returns>The arguments.</returns>
-    public static List<string> BuildVideoClipArguments(string source, int width, int height, bool ownSound, string output)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(source);
-        var seconds = F(Seconds);
-        var size = I(width) + ":" + I(height);
-        var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-t", seconds, "-i", source };
-        var filter = new StringBuilder("[0:v]scale=").Append(size).Append(":force_original_aspect_ratio=decrease:flags=lanczos,")
-            .Append("pad=").Append(size).Append(":(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=").Append(I(Fps))
-            .Append(",tpad=stop_mode=add:stop_duration=").Append(seconds).Append(',').Append(ToBt709).Append("[v];");
-        if (ownSound)
-        {
-            filter.Append("[0:a:0]aresample=48000,aformat=channel_layouts=stereo,apad[a]");
-        }
-        else
-        {
-            args.AddRange(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]);
-            filter.Append("[1:a]anull[a]");
-        }
-
-        args.AddRange(["-filter_complex", filter.ToString(), "-map", "[v]", "-map", "[a]", "-t", seconds]);
         args.AddRange(Intermediate(output));
         return args;
     }

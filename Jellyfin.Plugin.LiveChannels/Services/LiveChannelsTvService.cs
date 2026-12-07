@@ -202,7 +202,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
     /// <summary>
     /// Generates the buffer cards of every enabled channel in the configuration (the Popular channel included) that
     /// has no current one in the cache (missing, or made stale by a new logo or changed output settings): the tune-in
-    /// card in full, and for a channel with Up Next cards on, the layer those cards share, so a bumper render at an
+    /// card in full, and for a channel with Next up cards on, the layer those cards share, so a bumper render at an
     /// item boundary only adds the item's text, artwork and ratings. Driven by the "Generate Buffer Cards" scheduled
     /// task, from the configuration rather than the guide, so cards and guide are built independently of each
     /// other. Renders run one at a time, at idle priority.
@@ -557,7 +557,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         }
 
         // Resolve the channel logo (uploaded or generated, cached on disk, usually already written at guide time)
-        // so the Sessions tool and the session's Up Next cards can use it without re-resolving. In the background:
+        // so the Sessions tool and the session's Next up cards can use it without re-resolving. In the background:
         // the logo's first-ever generation is an ffmpeg run, and the viewer must not wait on it (nor on a hung one)
         // before the playlist is handed over. Not tied to the request token: a client cancelling the tune must not
         // leave the session with no logo for its whole life. Tune-in cards are not rendered here; the "Generate
@@ -1920,6 +1920,48 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         catch (IOException)
         {
             return 0;
+        }
+    }
+
+    /// <summary>
+    /// A still of a channel's Next up card in a look, for the settings page. It names the channel's coming item, or a
+    /// sample when the channel is not saved yet or has nothing scheduled. <c>null</c> when it cannot be rendered.
+    /// </summary>
+    /// <param name="channelId">The channel, or <c>null</c> for a channel not saved yet.</param>
+    /// <param name="look">The look to show.</param>
+    /// <param name="language">The language the sample is named in.</param>
+    /// <param name="cancellationToken">Ends the render.</param>
+    /// <returns>The JPEG, or <c>null</c>.</returns>
+    public async Task<byte[]?> RenderNextUpPreviewAsync(string? channelId, BreakLook look, string? language, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        var saved = _channels.FindChannel(channelId);
+        var channel = saved ?? new Channel { Id = "preview", Name = "Live Channels", Number = 0 };
+        var logo = saved is null ? null : await EnsureLogoAsync(saved, cancellationToken).ConfigureAwait(false);
+        var program = saved is null ? null : ComingItem(saved);
+        program ??= new ProgramEntry(Guid.Empty, StolonTranslations.Format(TranslationKeys.PreviewSampleTitle, language), null, TimeSpan.FromMinutes(30).Ticks, null) { ItemKind = "Movie", IsMovie = true };
+        return await _streams.RenderNextUpPreviewAsync(channel, program, look, logo, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The next item the channel's schedule airs, or null.
+    private ProgramEntry? ComingItem(Channel channel)
+    {
+        try
+        {
+            var programs = _channels.ResolvePrograms(channel, keepInMemory: false);
+            if (programs.Count == 0)
+            {
+                return null;
+            }
+
+            var now = DateTime.UtcNow;
+            return _channels.BuildTimeline(channel, programs, now, now.AddHours(12))
+                .FirstOrDefault(s => s.Start > now && !s.Program.IsPlaceholder && !s.Program.IsBumper)?.Program;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or ArgumentException)
+        {
+            _logger.LogDebug(ex, "Live Channels: no coming item for the Next up preview of {Name}", channel.Name);
+            return null;
         }
     }
 

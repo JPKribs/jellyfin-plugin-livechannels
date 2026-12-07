@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Jellyfin.Plugin.LiveChannels.Utilities;
 
-/// <summary>The shape of the artwork frame on an Up Next bumper, taken from the chosen image's own proportions.</summary>
+/// <summary>The shape of the artwork frame on a Next up card, taken from the chosen image's own proportions.</summary>
 internal enum ArtShape
 {
     /// <summary>No artwork: the card is text only.</summary>
@@ -46,7 +46,7 @@ internal readonly record struct PlacedText(string Text, BumperFace Face, string 
 internal sealed record PlacedRow(IReadOnlyList<PlacedText> Texts, PixelBox? Pill, double Delay, bool Slides = true, PixelBox? Divider = null);
 
 /// <summary>
-/// Where everything on an Up Next bumper goes for one item at one frame size. The design is drawn at 1280x720 and
+/// Where everything on a Next up card goes for one item at one frame size. The design is drawn at 1280x720 and
 /// scales with the frame height, so every frame size gets the same card. The info column sits on the left and the
 /// artwork on the right, both centred in the space between the header and the countdown; without artwork the
 /// column takes the width (up to a readable measure). The title takes up to two lines and drops to a smaller size
@@ -343,7 +343,7 @@ internal sealed class BumperLayout
     }
 
     /// <summary>
-    /// The countdown, bottom right ("Starting in 7"), shared by the Up Next card and the tune-in card: the number
+    /// The countdown, bottom right ("Starting in 7"), shared by the Next up card and the tune-in card: the number
     /// right-aligned, the label to its left at a fixed distance, so the label never shifts as the number shrinks
     /// from two digits to one.
     /// </summary>

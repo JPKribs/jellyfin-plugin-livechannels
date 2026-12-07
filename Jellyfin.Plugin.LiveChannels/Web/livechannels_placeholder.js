@@ -2,7 +2,7 @@
 // The tool list and the tool app, the rating and placeholder block editors that the Channels and Popular tools share,
 // the card helpers the Channels tool uses for its sources, and the translated text every page gives Stolon's components.
 
-import { VALIDATION_MESSAGES, bindValidation, createRepeater, createToolApp, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
+import { VALIDATION_MESSAGES, bindValidation, createFolderPicker, createPreviewFrame, createRepeater, createToolApp, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
 
 // The address each page loads its strings from, for loadTranslations.
 export var TRANSLATIONS_URL = 'livechannels/Translations';
@@ -349,20 +349,24 @@ export function createBlockEditors(options) {
     };
 }
 
-// bindBreakLook
-// Wires one break look's fields, all named by one prefix: the source, the card's style and custom file, and the video folder and order. Only the fields the source and style use show, and none while the break is off. A shown file or folder must be filled in.
+// bindBreaks
+// Wires a channel's Next up and Bumpers fields: the card styles, which fields show, the card preview, the bumper
+// path picker and the fields that must be filled in.
 //
 // Inputs
-// page [HTMLElement]: The page holding the fields.
-// prefix [string]: The prefix the fields' ids start with.
-// show [HTMLInputElement]: The checkbox that turns the break on.
-// t [object]: The translations handle.
+// page [Element]: The page.
+// prefix [string]: The fields' id prefix, '' on the channel editor and 'popular' on the Popular page.
+// t [Object]: The page's translations.
+// channelId [Function]: Returns the id of the channel being edited, or '' for one not saved yet.
 //
 // Output
-// [object]: setValue(look, fallbackStyle) loads a look, getValue() reads it back, and isValid() marks an empty file or folder that is shown.
-export function bindBreakLook(page, prefix, show, t) {
-    function field(name) { return page.querySelector('#' + prefix + name); }
-    var style = field('Style');
+// [Object]: setValue(channel) shows a channel's settings, apply(channel) writes them back, and isValid() checks them.
+export function bindBreaks(page, prefix, t, channelId) {
+    function field(name) { return page.querySelector('#' + (prefix ? prefix + name : name.charAt(0).toLowerCase() + name.slice(1))); }
+    var placement = field('NextUpPlacement');
+    var style = field('NextUpStyle');
+    var media = field('NextUpMedia');
+    var bumpers = field('BumperPlacement');
     if (!style.options.length) {
         PLACEHOLDER_STYLES.forEach(function (o) {
             var option = document.createElement('option');
@@ -372,46 +376,82 @@ export function bindBreakLook(page, prefix, show, t) {
         });
     }
 
-    function sync() {
-        var videos = field('Source').value === 'Videos';
-        field('Fields').classList.toggle('stolon-hidden', !show.checked);
-        field('CardFields').classList.toggle('stolon-hidden', videos);
-        field('VideoFields').classList.toggle('stolon-hidden', !videos);
-        field('MediaRow').classList.toggle('stolon-hidden', videos || style.value !== 'Custom');
+    var path = createFolderPicker({
+        label: t.tr('LabelBumperPath'),
+        placeholder: '/path/on/the/server/bumpers',
+        includeFiles: true,
+        onChange: function () { path.element.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+    field('BumperPathHost').appendChild(path.element);
+
+    var preview = createPreviewFrame({
+        label: t.tr('Preview'),
+        delay: 400,
+        backgrounds: false,
+        render: renderPreview
+    });
+    field('NextUpPreviewHost').appendChild(preview.element);
+
+    // renderPreview
+    // Asks the server for a still of the card in the chosen style.
+    //
+    // Output
+    // [Promise<Blob|null>]: The still, or null while there is nothing to show.
+    function renderPreview() {
+        var custom = style.value === 'Custom';
+        if (placement.value === 'Disabled' || (custom && !media.value.trim())) return Promise.resolve(null);
+        var query = { channelId: channelId() || '', style: style.value, language: t.language };
+        if (custom) query.mediaPath = media.value.trim();
+        return ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('livechannels/NextUpPreview', query) }).then(function (response) {
+            return response.blob();
+        });
     }
 
-    function needed(name) {
-        return bindValidation(field(name), {
+    function sync() {
+        field('NextUpFields').classList.toggle('stolon-hidden', placement.value === 'Disabled');
+        field('NextUpMediaRow').classList.toggle('stolon-hidden', style.value !== 'Custom');
+        field('BumperFields').classList.toggle('stolon-hidden', bumpers.value === 'Disabled');
+    }
+
+    function needed(input) {
+        return bindValidation(input, {
             validate: function (value) {
-                return !field(name).closest('.stolon-hidden') && !String(value || '').trim() ? VALIDATION_MESSAGES.required : '';
+                return !input.closest('.stolon-hidden') && !String(value || '').trim() ? VALIDATION_MESSAGES.required : '';
             }
         });
     }
 
-    var checks = [needed('Media'), needed('Folder')];
+    var checks = [needed(media), needed(path.input)];
 
-    field('Source').addEventListener('change', sync);
-    style.addEventListener('change', sync);
-    show.addEventListener('change', sync);
+    placement.addEventListener('change', function () { sync(); preview.update(); });
+    style.addEventListener('change', function () { sync(); preview.update(); });
+    media.addEventListener('input', function () { preview.update(); });
+    bumpers.addEventListener('change', sync);
 
     return {
-        setValue: function (look, fallbackStyle) {
-            look = look || {};
-            field('Source').value = look.Source || 'Card';
-            style.value = look.Style || fallbackStyle || 'Default';
-            field('Media').value = look.MediaPath || '';
-            field('Folder').value = look.VideoFolder || '';
-            field('Order').value = look.VideoOrder || 'Random';
+        setValue: function (channel) {
+            var look = channel.NextUpLook || {};
+            placement.value = channel.NextUpPlacement || 'AfterAll';
+            style.value = look.Style || 'Default';
+            media.value = look.MediaPath || '';
+            bumpers.value = channel.BumperPlacement || 'Disabled';
+            path.setValue(channel.BumperPath || '');
+            field('BumperOrder').value = channel.BumperOrder || 'Random';
+            field('BumperName').value = channel.BumperName || 'Bumper';
             sync();
+            preview.update();
         },
-        getValue: function () {
-            return {
-                Source: field('Source').value,
-                Style: style.value,
-                MediaPath: field('Media').value.trim(),
-                VideoFolder: field('Folder').value.trim(),
-                VideoOrder: field('Order').value
-            };
+        apply: function (channel) {
+            channel.NextUpPlacement = placement.value;
+            channel.NextUpLook = { Style: style.value, MediaPath: media.value.trim() };
+            channel.BumperPlacement = bumpers.value;
+            channel.BumperPath = String(path.getValue() || '').trim();
+            channel.BumperOrder = field('BumperOrder').value;
+            channel.BumperName = field('BumperName').value.trim() || 'Bumper';
+            delete channel.ShowBumpers;
+            delete channel.ShowTransitions;
+            delete channel.UpNextLook;
+            delete channel.TransitionLook;
         },
         isValid: function () {
             return checks.map(function (check) { return check.check(); }).every(Boolean);

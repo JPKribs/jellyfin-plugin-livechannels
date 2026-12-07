@@ -8,7 +8,7 @@ namespace Jellyfin.Plugin.LiveChannels.Utilities;
 /// Where the plugin keeps its files. Two kinds, kept apart so clearing Jellyfin's cache never changes what a
 /// channel airs: what must survive a restart or a cache clear (the schedules, whose splice anchors keep the
 /// program on air in place, and the item lengths learned by playing them) lives in Jellyfin's data folder; what
-/// can always be rebuilt (stream segments, tune-in cards, Up Next bumpers, generated logos, extracted fonts and
+/// can always be rebuilt (stream segments, tune-in cards, Next up cards, generated logos, extracted fonts and
 /// ffmpeg's working files) lives in the stream root, which is the configured stream directory or a folder in
 /// Jellyfin's cache.
 /// </summary>

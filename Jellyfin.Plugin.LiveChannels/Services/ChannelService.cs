@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Jellyfin.Plugin.LiveChannels.Models;
+using Jellyfin.Plugin.LiveChannels.Utilities;
 using Siphonophore.Stolon;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.IO;
@@ -38,6 +39,7 @@ public partial class ChannelService
     private readonly IUserManager _userManager;
     private readonly IUserDataManager _userDataManager;
     private readonly ILogger<ChannelService> _logger;
+    private readonly BumperLibrary? _bumperLibrary;
 
     // Decoded schedules held in memory while a channel is being watched, keyed by channel number. Populated on
     // tune-in (and by a DVR pass resolving a program) so repeat reads skip the disk read and JSON parse, and
@@ -71,8 +73,10 @@ public partial class ChannelService
     /// <param name="userDataManager">The user-data manager, used to read per-item play counts for the Popular channel.</param>
     /// <param name="appPaths">The application paths, used to locate the data folder the schedule cache lives in.</param>
     /// <param name="logger">The logger.</param>
-    public ChannelService(ILibraryManager libraryManager, IMediaSourceManager mediaSourceManager, ISubtitleEncoder subtitleEncoder, IPathManager pathManager, ILocalizationManager localization, IUserManager userManager, IUserDataManager userDataManager, IApplicationPaths appPaths, ILogger<ChannelService> logger)
+    /// <param name="bumperLibrary">Reads the channels' bumper videos, or <c>null</c> for none.</param>
+    public ChannelService(ILibraryManager libraryManager, IMediaSourceManager mediaSourceManager, ISubtitleEncoder subtitleEncoder, IPathManager pathManager, ILocalizationManager localization, IUserManager userManager, IUserDataManager userDataManager, IApplicationPaths appPaths, ILogger<ChannelService> logger, BumperLibrary? bumperLibrary = null)
     {
+        _bumperLibrary = bumperLibrary;
         _libraryManager = libraryManager;
         _mediaSourceManager = mediaSourceManager;
         _subtitleEncoder = subtitleEncoder;
@@ -156,10 +160,10 @@ public partial class ChannelService
         var version = ScheduleVersion(channel.Number);
         var stopwatch = Stopwatch.StartNew();
         var cached = TryReadScheduleCache(channel);
-        if (cached is not null && cached.LeadTicks != LeadFor(channel))
+        if (cached is not null && (cached.LeadTicks != LeadFor(channel) || cached.NextUp != channel.NextUpPlacement))
         {
-            // The channel's bumper setting differs from the one the cached loop was built for (a schedule cached
-            // before bumpers existed, or one the save's rebuild has not reached yet). Re-splicing the same items
+            // The channel's Next up setting differs from the one the cached loop was built for (a schedule cached
+            // before the cards existed, or one the save's rebuild has not reached yet). Re-splicing the same items
             // with the new lead is pure schedule maths, so it is done here rather than paying a full rebuild on
             // the tune-in path; it keeps what is airing in place exactly as a rebuild would.
             var releaded = Splice(channel, cached, cached, DateTime.UtcNow, LeadFor(channel));
@@ -220,7 +224,16 @@ public partial class ChannelService
         IReadOnlyList<ProgramEntry>? previous = MemorySchedules.TryGetValue(channel.Number, out var hotPrevious)
             ? hotPrevious
             : (IReadOnlyList<ProgramEntry>?)TryReadScheduleCache(channel) ?? SupersededLoop(channel);
-        var programs = Splice(channel, previous, BuildPrograms(channel), DateTime.UtcNow, LeadFor(channel));
+        var pool = _bumperLibrary?.PoolFor(channel) ?? Array.Empty<ProgramEntry>();
+        var built = BuildPrograms(channel);
+        if (!IsTimeOfDayChannel(channel))
+        {
+            // A channel that schedules from its loop carries its bumpers as entries of their own; a daypart chain
+            // places them itself, from the pool, where the windows and ratings allow.
+            built = BumperPicks.Interleave(built, pool, channel.BumperPlacement, channel.BumperOrder, channel.Id);
+        }
+
+        var programs = Splice(channel, previous, built, DateTime.UtcNow, LeadFor(channel), pool);
 
         // A build takes seconds (tens of seconds on a large channel); a configuration save during it means this loop
         // was built from the old channel settings. The caller still gets it, but it is neither cached nor pinned.
@@ -264,15 +277,18 @@ public partial class ChannelService
     /// or one after a configuration save cleared the cache).</param>
     /// <param name="built">The freshly built loop.</param>
     /// <param name="nowUtc">The rebuild instant.</param>
-    /// <param name="leadTicks">The bumper lead the new loop carries, in ticks.</param>
+    /// <param name="leadTicks">The Next up card's length the new loop carries, in ticks.</param>
+    /// <param name="bumpers">The bumper videos the new loop carries, or <c>null</c> to keep the built loop's own.</param>
     /// <returns>The loop to cache and serve.</returns>
-    internal ProgramLoop Splice(Channel channel, IReadOnlyList<ProgramEntry>? previous, IReadOnlyList<ProgramEntry> built, DateTime nowUtc, long leadTicks = 0)
+    internal ProgramLoop Splice(Channel channel, IReadOnlyList<ProgramEntry>? previous, IReadOnlyList<ProgramEntry> built, DateTime nowUtc, long leadTicks = 0, IReadOnlyList<ProgramEntry>? bumpers = null)
     {
         ArgumentNullException.ThrowIfNull(channel);
         ArgumentNullException.ThrowIfNull(built);
+        bumpers ??= ProgramLoop.BumpersOf(built);
+        ProgramLoop Loop(IReadOnlyList<ProgramEntry> items, DateTime? anchor) => new(items, anchor, leadTicks, channel.NextUpPlacement, bumpers);
         if (previous is null || previous.Count == 0 || built.Count == 0)
         {
-            return new ProgramLoop(built, null, leadTicks);
+            return Loop(built, null);
         }
 
         ScheduledProgram? airing = null;
@@ -287,18 +303,17 @@ public partial class ChannelService
 
         if (airing is null)
         {
-            return new ProgramLoop(built, null, leadTicks);
+            return Loop(built, null);
         }
 
-        // During a placeholder window the new loop carries on with what was due after it. It is still anchored at
-        // the window's start: the chain places the window first, then that item, so nothing on air moves.
+        // During a placeholder window or a bumper the new loop carries on with the item that was due after it.
         var content = airing;
-        if (airing.Program.IsPlaceholder)
+        if (airing.Program.IsPlaceholder || airing.Program.IsBumper)
         {
-            content = BuildTimeline(channel, previous, airing.Stop, airing.Stop.AddDays(2)).FirstOrDefault(s => !s.Program.IsPlaceholder && s.Start >= airing.Stop);
+            content = BuildTimeline(channel, previous, airing.Stop, airing.Stop.AddDays(2)).FirstOrDefault(s => !s.Program.IsPlaceholder && !s.Program.IsBumper && s.Start >= airing.Stop);
             if (content is null)
             {
-                return new ProgramLoop(built, null, leadTicks);
+                return Loop(built, null);
             }
         }
 
@@ -307,7 +322,7 @@ public partial class ChannelService
         var index = 0;
         for (var i = 0; i < built.Count; i++)
         {
-            if (built[i].ItemId == content.Program.ItemId)
+            if (!built[i].IsBumper && built[i].ItemId == content.Program.ItemId)
             {
                 index = i;
                 break;
@@ -315,29 +330,55 @@ public partial class ChannelService
         }
 
         // The new loop's items, without whatever lead the built list carried: the lead is the new loop's own.
-        IReadOnlyList<ProgramEntry> items = built is ProgramLoop ? built.ToList() : built;
-        var rotated = index == 0 ? items : items.Skip(index).Concat(items.Take(index)).ToList();
+        var items = built.ToList();
         var anchor = airing.Start;
-        var newLead = TimeSpan.FromTicks(Math.Max(0, leadTicks));
-        if (!airing.Program.IsPlaceholder && newLead != airing.Lead && nowUtc >= airing.ContentStart)
+        if (airing.Program.IsBumper)
         {
-            anchor = airing.ContentStart - newLead;
+            if (IsTimeOfDayChannel(channel))
+            {
+                // A daypart chain places its own bumpers: the new chain starts with the coming item where the
+                // bumper on air ends, so the bumper still plays out.
+                anchor = airing.Stop;
+            }
+            else
+            {
+                // The bumper on air stays in the new loop, in the place of the one the build put before the coming
+                // item (or just before it, when the build put none there), so it plays out where it is.
+                var before = (index - 1 + items.Count) % items.Count;
+                if (items[before].IsBumper)
+                {
+                    items[before] = airing.Program;
+                    index = before;
+                }
+                else
+                {
+                    items.Insert(index, airing.Program);
+                }
+            }
         }
 
-        return new ProgramLoop(rotated, anchor, leadTicks);
+        var rotated = index == 0 ? items : items.Skip(index).Concat(items.Take(index)).ToList();
+        var loop = Loop(rotated, anchor);
+        var newLead = TimeSpan.FromTicks(ProgramLoop.LeadAt(loop, 0));
+        if (!airing.Program.IsPlaceholder && anchor == airing.Start && newLead != airing.Lead && nowUtc >= airing.ContentStart)
+        {
+            loop = Loop(rotated, airing.ContentStart - newLead);
+        }
+
+        return loop;
     }
 
-    /// <summary>The bumper lead a channel's loop carries: the Up Next bumper's length when the channel shows bumpers, else none.</summary>
+    /// <summary>
+    /// The card lead a channel's loop carries: the Next up card's length when the channel shows it somewhere, else
+    /// none. Cards placed only after bumpers count as none on a channel without bumpers.
+    /// </summary>
     /// <param name="channel">The channel.</param>
     /// <returns>The lead in ticks.</returns>
     internal static long LeadFor(Channel channel)
-        => channel.ShowBumpers ? BumperService.BumperLength.Ticks : 0;
-
-    /// <summary>The transition break's length for a channel: a break's length when the channel shows transitions, else none.</summary>
-    /// <param name="channel">The channel.</param>
-    /// <returns>The lead in ticks.</returns>
-    internal static long TransitionLeadFor(Channel channel)
-        => channel.ShowTransitions ? BumperService.BumperLength.Ticks : 0;
+        => channel.NextUpPlacement == NextUpPlacement.Disabled
+            || (channel.NextUpPlacement == NextUpPlacement.AfterBumpers && channel.BumperPlacement == BumperPlacement.Disabled)
+            ? 0
+            : BumperService.BumperLength.Ticks;
 
     /// <summary>
     /// Releases a channel's in-memory schedule once it has no more active sessions, so an unwatched channel holds

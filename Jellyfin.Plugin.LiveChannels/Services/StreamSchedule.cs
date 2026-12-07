@@ -10,16 +10,15 @@ namespace Jellyfin.Plugin.LiveChannels.Services;
 
 /// <summary>
 /// One slot for the per-item stream loop to play: the program, how far into its slot to start, an optional playback
-/// cap (a defensive bound used only if the schedule ever hands over a slot shorter than the item), and the Up Next
-/// bumper that opens the slot. The offset is measured from the slot's start, so an offset below the lead falls in
-/// the bumper and the item itself starts at the lead.
+/// cap (a defensive bound used only if the schedule ever hands over a slot shorter than the item), and the Next up
+/// card that opens the slot. The offset is measured from the slot's start, so an offset below the lead falls in
+/// the card and the item itself starts at the lead.
 /// </summary>
 /// <param name="Program">The item to play.</param>
 /// <param name="Offset">How far into the slot to start (non-zero only on the tune-in slot).</param>
 /// <param name="DurationLimit">A playback cap from the seek point, or <c>null</c> to play to the natural end.</param>
-/// <param name="Lead">The bumper that opens the slot, or zero.</param>
-/// <param name="Transition">Whether the lead is the transition break rather than the Up Next break.</param>
-internal readonly record struct StreamStep(ProgramEntry Program, TimeSpan Offset, TimeSpan? DurationLimit, TimeSpan Lead = default, bool Transition = false);
+/// <param name="Lead">The card that opens the slot, or zero.</param>
+internal readonly record struct StreamStep(ProgramEntry Program, TimeSpan Offset, TimeSpan? DurationLimit, TimeSpan Lead = default);
 
 /// <summary>
 /// The source of the next item for the per-item stream loop: a free-running loop for ordinary channels, or a
@@ -45,12 +44,12 @@ internal interface IStreamSchedule
     (ProgramEntry Program, DateTime StartUtc)? Following(int ahead);
 
     /// <summary>
-    /// The break that opens the slot <paramref name="ahead"/> slots after the current one: its length (zero for none)
-    /// and whether it is the transition break, as the schedule stands now.
+    /// The Next up card that opens the slot <paramref name="ahead"/> slots after the current one (zero for none), as
+    /// the schedule stands now.
     /// </summary>
     /// <param name="ahead">How many slots ahead (1 is the next).</param>
-    /// <returns>The break.</returns>
-    (TimeSpan Lead, bool Transition) BreakAhead(int ahead) => (TimeSpan.Zero, false);
+    /// <returns>The card's length.</returns>
+    TimeSpan LeadAhead(int ahead) => TimeSpan.Zero;
 }
 
 /// <summary>
@@ -173,7 +172,7 @@ internal sealed class LoopStreamSchedule : IStreamSchedule
 
     public int PoolCount => _programs.Count;
 
-    public StreamStep Current => new(_programs[_index], _offset, null, TimeSpan.FromTicks(ProgramLoop.LeadOf(_programs)));
+    public StreamStep Current => new(_programs[_index], _offset, null, TimeSpan.FromTicks(ProgramLoop.LeadAt(_programs, _index)));
 
     public (ProgramEntry Program, DateTime StartUtc)? Following(int ahead)
     {
@@ -188,7 +187,7 @@ internal sealed class LoopStreamSchedule : IStreamSchedule
         return (_programs[index], start);
     }
 
-    public (TimeSpan Lead, bool Transition) BreakAhead(int ahead) => (TimeSpan.FromTicks(ProgramLoop.LeadOf(_programs)), false);
+    public TimeSpan LeadAhead(int ahead) => TimeSpan.FromTicks(ProgramLoop.LeadAt(_programs, (_index + ahead) % _programs.Count));
 
     public void Advance()
     {
@@ -330,15 +329,15 @@ internal sealed class DaypartStreamSchedule : IStreamSchedule
                 limit = null;
             }
 
-            return new StreamStep(slot.Program, offset, limit, slot.Lead, slot.IsTransition);
+            return new StreamStep(slot.Program, offset, limit, slot.Lead);
         }
     }
 
     public (ProgramEntry Program, DateTime StartUtc)? Following(int ahead)
         => SlotAhead(ahead) is { } slot ? (slot.Program, slot.Start) : null;
 
-    public (TimeSpan Lead, bool Transition) BreakAhead(int ahead)
-        => SlotAhead(ahead) is { } slot ? (slot.Lead, slot.IsTransition) : (TimeSpan.Zero, false);
+    public TimeSpan LeadAhead(int ahead)
+        => SlotAhead(ahead) is { } slot ? slot.Lead : TimeSpan.Zero;
 
     private ScheduledProgram? SlotAhead(int ahead)
     {

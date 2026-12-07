@@ -56,8 +56,8 @@ public sealed class BumperStreamTests : IClassFixture<MediaFixtures>
             await Stream(ff, channel, loop, log, output, "Bumper join item\n$ ffmpeg", after: "black before", untilSeconds: 10).ConfigureAwait(false);
 
             var text = File.ReadAllText(log);
-            Assert.Contains("Tune-in during a break", text, StringComparison.Ordinal);
-            Assert.Contains("Joined partway into Up Next break", text, StringComparison.Ordinal);
+            Assert.Contains("Tune-in during a Next up card", text, StringComparison.Ordinal);
+            Assert.Contains("Joined partway into Next up card", text, StringComparison.Ordinal);
             Assert.True(text.IndexOf("black before", StringComparison.Ordinal) < text.IndexOf("Bumper join item\n$ ffmpeg", StringComparison.Ordinal));
 
             // Black for the rest of the bumper, then the item from its first frame, about six seconds in.
@@ -96,12 +96,12 @@ public sealed class BumperStreamTests : IClassFixture<MediaFixtures>
             var loop = new ProgramLoop(new[] { first, second }, DateTime.UtcNow.AddSeconds(-11), BumperService.BumperLength.Ticks);
             var log = _media.Output("slot.log");
             var output = _media.Output("slot.ts");
-            await Stream(ff, channel, loop, log, output, "Second item\n$ ffmpeg", after: "Up Next: Second item", untilSeconds: 14, service).ConfigureAwait(false);
+            await Stream(ff, channel, loop, log, output, "Second item\n$ ffmpeg", after: "Next up: Second item", untilSeconds: 14, service).ConfigureAwait(false);
 
             var text = File.ReadAllText(log);
-            Assert.DoesNotContain("Tune-in during a break", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Tune-in during a Next up card", text, StringComparison.Ordinal);
             var firstAt = text.IndexOf("First item\n$ ffmpeg", StringComparison.Ordinal);
-            var bumperAt = text.IndexOf("Up Next: Second item", StringComparison.Ordinal);
+            var bumperAt = text.IndexOf("Next up: Second item", StringComparison.Ordinal);
             var secondAt = text.IndexOf("Second item\n$ ffmpeg", StringComparison.Ordinal);
             Assert.True(firstAt >= 0 && firstAt < bumperAt && bumperAt < secondAt);
 

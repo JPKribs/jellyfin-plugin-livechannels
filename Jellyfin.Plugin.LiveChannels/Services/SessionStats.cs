@@ -98,7 +98,7 @@ public sealed class SessionStats
 
     /// <summary>
     /// Gets or sets the channel logo the session resolved (uploaded or generated), or <c>null</c> until it has one.
-    /// The Up Next bumpers this session renders show it in their header.
+    /// The Next up cards this session renders show it in their header.
     /// </summary>
     public string? LogoPath
     {

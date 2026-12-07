@@ -8,7 +8,7 @@ namespace Jellyfin.Plugin.LiveChannels.Utilities;
 
 /// <summary>
 /// The horizontal metrics of a TrueType font, read straight from its tables: enough to measure a line of text the
-/// way ffmpeg's drawtext lays it out (glyph advances, no shaping), so the Up Next bumper can wrap, shrink and
+/// way ffmpeg's drawtext lays it out (glyph advances, no shaping), so the Next up card can wrap, shrink and
 /// ellipsize titles before it hands them to ffmpeg, and tell when a font has no glyph for a character. Reads the
 /// <c>head</c>, <c>hhea</c>, <c>hmtx</c> and <c>cmap</c> tables of a <c>.ttf</c>, or the first font of a
 /// <c>.ttc</c> collection.

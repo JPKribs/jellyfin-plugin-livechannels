@@ -11,7 +11,7 @@ namespace Jellyfin.Plugin.LiveChannels.Tasks;
 
 /// <summary>
 /// A scheduled task (Dashboard &gt; Scheduled Tasks, Live TV category) that renders the buffer cards of every enabled
-/// channel that does not have current ones in the cache: the tune-in card in full, and the layer every Up Next card
+/// channel that does not have current ones in the cache: the tune-in card in full, and the layer every Next up card
 /// of the channel shares, so the bumper render at an item boundary only adds the item's text, artwork and ratings,
 /// and the scene of each placeholder block, whose message is drawn on while it plays.
 /// It works from the plugin's configuration, not the guide, so cards and guide are built independently; it runs at

@@ -1,5 +1,5 @@
 import { createCheckbox, createConfigPage, createSaveBar, createTranslations, loadTranslations } from './configurationpage?name=livechannels_stolon.js';
-import { TRANSLATIONS_URL, bindBreakLook, createBlockEditors, loadRatings, migrateRatingBlocks, readError, saveBarText, withText } from './configurationpage?name=livechannels_placeholder.js';
+import { TRANSLATIONS_URL, bindBreaks, createBlockEditors, loadRatings, migrateRatingBlocks, readError, saveBarText, withText } from './configurationpage?name=livechannels_placeholder.js';
 
 export default function (view) {
     'use strict';
@@ -21,8 +21,7 @@ export default function (view) {
     function el(id) { return view.querySelector('#' + id); }
 
     var enableBox = null;      // the large checkbox that turns the channel on and off
-    var upNextLook = null;     // the Up Next break's look fields
-    var transitionLook = null; // the transition break's look fields
+    var breaks = null;         // the Next up and Bumpers fields
 
     // markDirty
     // Shows the Save Bar's unsaved line.
@@ -45,8 +44,7 @@ export default function (view) {
         blockEditors = createBlockEditors({ ratings: ratings, t: t, onChange: markDirty });
         el('popularRatingBlocks').appendChild(blockEditors.ratingElement);
         el('popularPlaceholderBlocks').appendChild(blockEditors.placeholderElement);
-        upNextLook = bindBreakLook(view, 'popularUpNext', el('popularShowBumpers'), t);
-        transitionLook = bindBreakLook(view, 'popularTransition', el('popularShowTransitions'), t);
+        breaks = bindBreaks(view, 'popular', t, function () { return 'livechannels-popular'; });
     }
 
     function loadPopular(config) {
@@ -62,10 +60,7 @@ export default function (view) {
         el('popularEpisodesPerBlock').value = pc.EpisodesPerBlock || 4;
         el('popularEpisodeOrder').value = pc.ShuffleEpisodes ? 'random' : 'air';
         el('popularKeepMultiPart').checked = pc.KeepMultiPartTogether !== false;
-        el('popularShowBumpers').checked = pc.ShowBumpers !== false;
-        el('popularShowTransitions').checked = !!pc.ShowTransitions;
-        upNextLook.setValue(pc.UpNextLook, 'Default');
-        transitionLook.setValue(pc.TransitionLook, 'Static');
+        breaks.setValue(pc);
         el('popularIncludeEpisodes').checked = pc.IncludeEpisodes !== false;
         el('popularIncludeMovies').checked = pc.IncludeMovies !== false;
         el('popularIncludeSpecials').checked = !!pc.IncludeSpecials;
@@ -92,7 +87,7 @@ export default function (view) {
     // Output
     // [Promise]: Settles once the save is done.
     function savePopular() {
-        if (!blockEditors || !blockEditors.isValid() || !upNextLook.isValid() || !transitionLook.isValid()) return Promise.reject(new Error(t.tr('ErrorFixMarkedFields')));
+        if (!blockEditors || !blockEditors.isValid() || !breaks.isValid()) return Promise.reject(new Error(t.tr('ErrorFixMarkedFields')));
         // Read the latest config so settings in the other tools are preserved, then update just the popular channel.
         return Shared.getConfig().then(function (fresh) {
             var pc = fresh.PopularChannel || {};
@@ -114,10 +109,7 @@ export default function (view) {
             pc.EpisodesPerBlock = Math.max(1, parseInt(el('popularEpisodesPerBlock').value, 10) || 1);
             pc.ShuffleEpisodes = el('popularEpisodeOrder').value === 'random';
             pc.KeepMultiPartTogether = el('popularKeepMultiPart').checked;
-            pc.ShowBumpers = el('popularShowBumpers').checked;
-            pc.UpNextLook = upNextLook.getValue();
-            pc.ShowTransitions = el('popularShowTransitions').checked;
-            pc.TransitionLook = transitionLook.getValue();
+            breaks.apply(pc);
             pc.IncludeEpisodes = el('popularIncludeEpisodes').checked;
             pc.IncludeMovies = el('popularIncludeMovies').checked;
             pc.IncludeSpecials = el('popularIncludeSpecials').checked;

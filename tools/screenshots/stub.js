@@ -111,13 +111,10 @@ function source(kind, lib, selection, genres, exclude, ids, collection) {
     return { Kind: kind, LibraryId: lib || '', LibraryName: l ? l.Name : '', CollectionId: collection || '', CollectionName: c ? c.Name : '',
         Genres: genres || [], ExcludeGenres: exclude || [], MatchAllGenres: false, Selection: selection || 'AllContent', ItemIds: ids || [] };
 }
-function look(source, style, folder, order) {
-    return { Source: source, Style: style, MediaPath: '', VideoFolder: folder || '', VideoOrder: order || 'Random' };
-}
 function channel(o) {
     var base = { LogoData: '', LogoContentType: '', LogoStyle: 'Number', LogoSymbol: '', LogoShowName: true, AudioLanguage: '', RatingBlocks: [],
         TransitionWindowMinutes: 0, MinOfficialRating: '', MaxOfficialRating: '', IncludeUnrated: true, Category: 'None', Years: [], MinCommunityRating: 0,
-        MinCriticRating: 0, Studios: [], People: [], EpisodesPerBlock: 1, KeepMultiPartTogether: true, ShowBumpers: true, UpNextLook: look('Card', 'Default'), ShowTransitions: false, TransitionLook: look('Card', 'Static'), IncludeEpisodes: true,
+        MinCriticRating: 0, Studios: [], People: [], EpisodesPerBlock: 1, KeepMultiPartTogether: true, NextUpPlacement: 'AfterAll', NextUpLook: { Style: 'Default', MediaPath: '' }, BumperPlacement: 'Disabled', BumperPath: '', BumperOrder: 'Random', BumperName: 'Bumper', IncludeEpisodes: true,
         IncludeMovies: true, IncludeSpecials: false, IncludeMusicVideos: true, IncludeHomeVideos: false, Shuffle: true, LoopMode: 'Shuffle',
         ShuffleEpisodes: false, FavorKind: 'None', FavorStrength: 'Moderate', SubtitleBurnIn: 'Never', Enabled: true };
     Object.keys(o).forEach(function (k) { base[k] = o[k]; });
@@ -138,7 +135,7 @@ window.__config = {
                 source('Collection', '', 'AllContent', [], [], [], 'b1')
             ],
             RatingBlocks: [block('', 'TV-Y7', true, 360, 1260), block('', 'PG', false, 1260, 360), placeholder(120, 360, 'Off Air', 'NightSky')],
-            TransitionWindowMinutes: 30, UpNextLook: look('Card', 'Rain'), ShowTransitions: true, TransitionLook: look('Videos', 'Static', '/media/Station IDs', 'InOrder'),
+            TransitionWindowMinutes: 30, NextUpLook: { Style: 'Rain', MediaPath: '' }, BumperPlacement: 'Random', BumperPath: '/media/Bumpers', BumperName: 'Station ID',
             MinCommunityRating: 6.5, MinCriticRating: 60, Years: [1985, 1986, 1987, 1988, 1989, 1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999],
             Studios: ['Sunset Animation'], EpisodesPerBlock: 2, IncludeMovies: true, IncludeMusicVideos: false, FavorKind: 'Shows', FavorStrength: 'Moderate', AudioLanguage: 'eng' }),
         channel({ Id: 'c2', Name: 'Movie Night', Number: 2, LogoStyle: 'Symbol', LogoSymbol: 'movie',
@@ -195,6 +192,7 @@ function route(o) {
     if (/livechannels\/sessions\/[^/]+\/log/.test(url)) return Promise.resolve(new Response(LOG));
     if (/livechannels\/sessions/.test(url) && type === 'GET') return json(SESSIONS);
     if (/livechannels\/encoders/.test(url)) return json({ acceleration: 'QSV (Intel Quick Sync)', hardware: true });
+    if (/livechannels\/NextUpPreview/.test(url)) return fetch('next-up-preview.jpg');
     if (/livechannels\/popular/.test(url)) return json({ movies: 25, episodes: 142 });
     if (/livechannels\/stresstest/.test(url)) return json(window.__stress);
     if (/Library\/VirtualFolders/.test(url)) return json(LIBRARIES);

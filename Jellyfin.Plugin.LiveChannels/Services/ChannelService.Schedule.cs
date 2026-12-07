@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Utilities;
 
@@ -48,7 +49,14 @@ public partial class ChannelService
             anchorUtc = fromUtc;
         }
 
-        var schedule = DaypartSchedule.BuildResumable(programs, blocks, channel.TransitionWindowMinutes, TimeZoneInfo.Local, anchorUtc, fromUtc, toUtc, channel.Id, resume, out var state, MaxDaypartBlock(channel), exactStart: spliced is not null, keepMultiPart: channel.KeepMultiPartTogether, placeholders: placeholders, transitionTicks: TransitionLeadFor(channel));
+        // A loop built before the channel had time-of-day windows carries its bumpers as entries; the chain places
+        // its own, so those are left out until the rebuild the save started lands.
+        if (programs is ProgramLoop { HasBumperEntries: true } interleaved)
+        {
+            programs = new ProgramLoop(interleaved.Where(p => !p.IsBumper).ToList(), interleaved.AnchorUtc, interleaved.LeadTicks, interleaved.NextUp, interleaved.Bumpers);
+        }
+
+        var schedule = DaypartSchedule.BuildResumable(programs, blocks, channel.TransitionWindowMinutes, TimeZoneInfo.Local, anchorUtc, fromUtc, toUtc, channel.Id, resume, out var state, MaxDaypartBlock(channel), exactStart: spliced is not null, keepMultiPart: channel.KeepMultiPartTogether, placeholders: placeholders, bumperPlacement: channel.BumperPlacement, bumperOrder: channel.BumperOrder);
         return (schedule, state);
     }
 

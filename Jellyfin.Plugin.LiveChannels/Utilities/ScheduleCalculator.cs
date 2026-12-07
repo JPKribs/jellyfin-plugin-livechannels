@@ -27,8 +27,8 @@ public static class ScheduleCalculator
 
     /// <summary>
     /// Finds which item's slot is airing at <paramref name="nowUtc"/> and how far into the slot the clock is. A
-    /// slot is the loop's bumper lead (see <see cref="ProgramLoop.LeadTicks"/>) followed by the item, so an offset
-    /// below the lead falls in the bumper.
+    /// slot is its Next up card (see <see cref="ProgramLoop.LeadAt"/>) followed by the item, so an offset below the
+    /// lead falls in the card.
     /// </summary>
     /// <param name="programs">The looped item list. Every entry must have a positive duration.</param>
     /// <param name="nowUtc">The current UTC time.</param>
@@ -42,11 +42,10 @@ public static class ScheduleCalculator
             return (0, TimeSpan.Zero);
         }
 
-        var lead = ProgramLoop.LeadOf(programs);
         long cycle = 0;
-        foreach (var p in programs)
+        for (var i = 0; i < programs.Count; i++)
         {
-            cycle += p.DurationTicks + lead;
+            cycle += ProgramLoop.SlotTicks(programs, i);
         }
 
         if (cycle <= 0)
@@ -60,7 +59,7 @@ public static class ScheduleCalculator
         long accumulated = 0;
         for (var i = 0; i < programs.Count; i++)
         {
-            var dur = programs[i].DurationTicks + lead;
+            var dur = ProgramLoop.SlotTicks(programs, i);
             if (position < accumulated + dur)
             {
                 return (i, TimeSpan.FromTicks(position - accumulated));
@@ -99,7 +98,6 @@ public static class ScheduleCalculator
 
         var (index, offset) = CurrentProgram(programs, nowUtc, epochUtc);
         var start = nowUtc - offset;
-        var lead = ProgramLoop.LeadOf(programs);
 
         while (start < endUtc && schedule.Count < MaxProgrammes)
         {
@@ -109,6 +107,7 @@ public static class ScheduleCalculator
                 break;
             }
 
+            var lead = ProgramLoop.LeadAt(programs, index);
             var stop = start + TimeSpan.FromTicks(program.DurationTicks + lead);
             schedule.Add(new ScheduledProgram(program, start, stop) { Lead = TimeSpan.FromTicks(lead) });
             start = stop;

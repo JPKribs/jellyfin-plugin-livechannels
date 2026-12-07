@@ -25,7 +25,7 @@ The Dashboard with five channels, every stream in use, and hardware encoding.
 
 Two count cards at the top show how many channels are **Enabled** (green) and **Disabled** (gray). The **Channel** dropdown below them selects the channel being edited, listed by number, with a disabled one marked as such. **New** creates a channel with the next free number, the **Enabled** button toggles whether it is served (it reads **Disabled** while it is off), and **Delete** removes the selected channel after asking. Disabled channels are absent from Live TV and can be incomplete drafts.
 
-The editor groups a channel's options into five collapsible sections: **Channel**, **Content**, **Filters**, **Transitions**, and **Channel settings**. It works on a copy. Nothing changes on the server until **Save**, and switching to another channel with unsaved edits asks before discarding them. Saving triggers a guide refresh, so edits show up in Live TV right away.
+The editor groups a channel's options into six collapsible sections: **Channel**, **Content**, **Filters**, **Scheduling**, **Transitions**, and **Channel settings**. It works on a copy. Nothing changes on the server until **Save**, and switching to another channel with unsaved edits asks before discarding them. Saving triggers a guide refresh, so edits show up in Live TV right away.
 
 The count cards, the channel list, and the editor sections with the Save Bar below.
 
@@ -74,9 +74,32 @@ Changing a source's library clears its included genres and picked items. A card 
 
 ### Filters
 
-The Filters section holds **Age ratings**, **Placeholder blocks**, the **Scheduling buffer**, **Review scores**, and **Metadata**. Here it has two time of day rating blocks, an overnight placeholder block, and both review score sliders set.
+The Filters section holds **Review scores** and **Metadata**, here with both review score sliders set.
 
 ![Channel Filters](screenshots/Channel%20Filters.png)
+
+#### Review Scores
+
+Each score is a slider with its value beside it.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Minimum community rating** | Only content the audience rated at least this, on a 0 to 10 scale in steps of 0.1 (7.5 makes a best-of channel). Content with no community rating is dropped when set. | 0 (off) |
+| **Minimum critic rating** | Only content with at least this critic score, on a 0 to 100 scale. Content with no critic rating is dropped when set. | 0 (off) |
+
+#### Metadata
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Years** | Limit to production years. Enter years and ranges separated by commas, for example `1990-1999` or `1985, 1999, 2003`. Episodes use their own year, so a long-running series contributes only its episodes from those years. | all years |
+| **Studios** | Only content from these studios or networks (an HBO channel). Search by name to add one. For shows this also matches the series' studio. | all studios |
+| **People** | Only content featuring these actors or directors, matched by person. Search by name to add one. | everyone |
+
+### Scheduling
+
+The Scheduling section holds **Age ratings**, **Placeholder blocks**, and the **Scheduling buffer**. Here it has two time of day rating blocks and an overnight placeholder block.
+
+![Channel Scheduling](screenshots/Channel%20Scheduling.png)
 
 #### Age Ratings
 
@@ -113,48 +136,33 @@ The cards render with the other buffer cards (**Generate Buffer Cards** in Sched
 | --- | --- | --- |
 | **Scheduling buffer (minutes)** | Items starting this close to a rating window change must satisfy both the current and the upcoming window, so long content stays compliant as it bleeds across the boundary. Set it to your longest content. | 0 (off) |
 
-#### Review Scores
-
-Each score is a slider with its value beside it.
-
-| Setting | What it does | Default |
-| --- | --- | --- |
-| **Minimum community rating** | Only content the audience rated at least this, on a 0 to 10 scale in steps of 0.1 (7.5 makes a best-of channel). Content with no community rating is dropped when set. | 0 (off) |
-| **Minimum critic rating** | Only content with at least this critic score, on a 0 to 100 scale. Content with no critic rating is dropped when set. | 0 (off) |
-
-#### Metadata
-
-| Setting | What it does | Default |
-| --- | --- | --- |
-| **Years** | Limit to production years. Enter years and ranges separated by commas, for example `1990-1999` or `1985, 1999, 2003`. Episodes use their own year, so a long-running series contributes only its episodes from those years. | all years |
-| **Studios** | Only content from these studios or networks (an HBO channel). Search by name to add one. For shows this also matches the series' studio. | all studios |
-| **People** | Only content featuring these actors or directors, matched by person. Search by name to add one. | everyone |
-
 ### Transitions
 
-The **Transitions** section holds the two kinds of break a channel can play before an item. A break lasts 10 seconds and is part of its item's slot in the guide, so items still start on schedule. Here Up Next uses the Rain style, and transitions play videos from a folder in order.
+The **Transitions** section holds **Next up** cards and **Bumpers**. Here Next up cards use the Rain style after all content, and bumpers play at random from a folder.
 
 ![Channel Transitions](screenshots/Channel%20Transitions.png)
 
-#### Up Next
+#### Next Up
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Show Up Next cards** | Plays a 10 second break before each item. As a card it shows the item's artwork (a movie's poster; for anything else a landscape image, the episode's thumbnail or else the series backdrop, falling back to the series poster; each in a frame shaped like the image, or none), its title, season and episode (season 0 shows **Special**, a double episode shows its first number), episode name or tagline, year, genres, runtime and review score, with the parental rating in the top right (an episode shows its series' rating), a countdown, and a smaller **Then** line naming what airs after it and when (an episode by its series and season and episode). Switching it on or off moves the guide by 10 seconds per item from then on but never moves what is airing. | on |
-| **Source** | **Card**, or **Videos from a folder**. | Card |
-| **Style** | For a card, what it is drawn over: **Default** (the card's own flowing lines), or any placeholder style, **Static**, **Error**, **Ocean**, **Night sky**, **Lava lamp**, **Rain**, **Embers**, **Aurora**, or **Custom**. Busy styles and custom files are darkened so the card reads. | Default |
-| **Image, GIF or video** | For **Custom**, a path on the server, shown once Custom is picked. A GIF or video should be exactly 10 seconds long and end where it starts, so it loops cleanly, and its sound is not played. A file that is missing when the card renders falls back to the Default look. | none |
-| **Video folder** | For **Videos from a folder**, a folder on the server. Each break plays one of its videos (mp4, m4v, mkv, mov, webm, avi, ts, m2ts, mpg, mpeg or wmv) fitted to the frame, with its sound, for up to 10 seconds. A shorter video ends on black. A folder with no videos shows black and logs a warning. | none |
-| **Video order** | **Random** picks any video each break. **In order** plays them by name, starting over after the last. | Random |
+| **Placement** | Where a 10 second card naming the next scheduled item plays: **After scheduled content**, **After bumper content**, **After all content**, or **Disabled**. The card is part of the following item's slot in the guide (a one hour movie airs in a slot of one hour and ten seconds), so nothing starts late. It always names the next scheduled item, never a bumper. Changing it moves the guide by 10 seconds per card from then on but never moves what is airing. | After all content |
+| **Style** | What the card is drawn over: **Default** (the card's own flowing lines), or any placeholder style, **Static**, **Error**, **Ocean**, **Night sky**, **Lava lamp**, **Rain**, **Embers**, **Aurora**, or **Custom**. Busy styles and custom files are darkened so the card reads. | Default |
+| **Image, GIF or video** | For **Custom**, a path on the server, shown once Custom is picked. A GIF or video plays for 10 seconds, cut there if it is longer, and its sound is not played. A file that is missing when the card renders falls back to the Default look. | none |
+| **Preview** | A still of the card in the chosen style, naming the channel's next item, or a sample title before the channel is saved. | |
 
-Cards and videos are made ready while the previous item plays and are cached in the [Stream File Location](#session-limits). A break that was not ready in time shows black until its item starts. Changing only a break's look keeps every channel's schedule as it is, and takes effect from the next break.
+The card shows the item's artwork (a movie's poster; for anything else a landscape image, the episode's thumbnail or else the series backdrop, falling back to the series poster; each in a frame shaped like the image, or none), its title, season and episode (season 0 shows **Special**, a double episode shows its first number), episode name or tagline, year, genres, runtime and review score, with the parental rating in the top right (an episode shows its series' rating), a countdown, and a smaller **Then** line naming what airs after it and when. Cards are made ready while the previous item plays and are cached in the [Stream File Location](#session-limits). A card that was not ready in time shows black until its item starts. Changing only the style keeps every channel's schedule as it is.
 
-#### Window Changes
+#### Bumpers
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Show transitions** | Plays a 10 second break before the first item after an age rating window starts or ends, or a placeholder block ends. It takes the place of that item's Up Next break. A channel with no custom windows has none. | off |
-| **Source**, **Style**, **Image, GIF or video**, **Video folder**, **Video order** | As for Up Next. A transition card shows the coming item the same way, over its own style. | Card, Static, Random |
+| **Placement** | Where a bumper airs: **Between scheduling blocks** (where an age rating window starts or ends, or a placeholder block ends), **After every item**, **Random** (after about one item in three), or **Disabled**. Between scheduling blocks needs blocks under [Scheduling](#scheduling). A bumper that would run into a placeholder block is left out. | Disabled |
+| **Video or folder** | A video on the server, or a folder of videos (mp4, m4v, mkv, mov, webm, avi, ts, m2ts, mpg, mpeg or wmv, not its subfolders). **Browse** lists files as well as folders. A path with no videos that can be read airs no bumpers and logs a warning. | none |
+| **Video order** | **Random** plays every video once in a shuffled order before any repeats, never the same one twice in a row. **In order** plays them by name, starting over after the last. | Random |
+| **Guide name** | What the guide calls each bumper. | Bumper |
+
+Each bumper plays in full, with its sound, and is its own entry in the guide at its real length. It streams like any other item. Turning bumpers off leaves a channel's schedule exactly as it is without them.
 
 ### Channel Settings
 
@@ -185,7 +193,7 @@ The Save Bar sits under the editor: a full width **Save** button with a status l
 
 ## Popular
 
-Channel 0 is a built-in channel that programs itself: a de-duplicated mix of the server's recently played, recently added, and highest rated movies and shows, measured across every user, with rotating seeded picks so it stays fresh. Its number and its content sources are fixed. Everything else is configurable and behaves exactly like the matching setting in **Channels**. The tool has a **Channel** section, a **Transitions** section and a **Channel settings** section, with its own Save Bar below them.
+Channel 0 is a built-in channel that programs itself: a de-duplicated mix of the server's recently played, recently added, and highest rated movies and shows, measured across every user, with rotating seeded picks so it stays fresh. Its number and its content sources are fixed. Everything else is configurable and behaves exactly like the matching setting in **Channels**. The tool has a **Channel** section, a **Scheduling** section, a **Transitions** section and a **Channel settings** section, with its own Save Bar below them.
 
 The Popular tool with its Channel section open.
 
@@ -198,7 +206,7 @@ The Popular tool with its Channel section open.
 | **Icon** | A Material Symbols name for the generated logo (this channel always uses the Symbol style). | diversity_1 |
 | **Show channel name on the generated logo** | As in **Channels**. | on |
 | **Subtitle burn in** | As in **Channels**. | Never |
-| **Transitions** | **Show Up Next cards**, **Show transitions**, and their looks, as in **Channels**. | Up Next on, transitions off |
+| **Next up** and **Bumpers** | Placement, style, video or folder, video order and guide name, as in **Channels**. | Next up after all content, bumpers off |
 | **Age ratings**, **Placeholder blocks**, and **Scheduling buffer** | As in **Channels**. Rating blocks select the population, so the channel keeps the top titles that are valid for the cap. | none |
 | **Category** | News or Sports tag. | None |
 | **Episodes per block**, **Episode order**, **Keep multipart episodes together** | As in **Channels**. | 4, Air order, on |
@@ -299,7 +307,7 @@ The Sessions section caps how many streams encode and where their files go.
 | --- | --- | --- |
 | **Maximum concurrent streams** | The most channels that may encode at once. Over the cap, the oldest stream nobody is watching is closed to make room. Streams being watched are never closed for it, so the count can run over while everything is in use. 0 means no limit. The [stress test](#troubleshooting) measures the right value for your server. | 3 |
 | **Stream time limit (minutes)** | Closes any stream open longer than this once nobody is watching it, a backstop for clients that never send a stop. 0 turns it off. | 0 |
-| **Stream file location** | Where each channel's playlist and rolling stream segments are written while playing, along with everything else the plugin can rebuild (tune-in cards, Up Next cards, generated logos and fonts), taking effect on restart. Blank uses Jellyfin's cache. Schedules and learned item lengths live in Jellyfin's data folder instead, so clearing the cache never moves what is on air. Pick a new or empty folder: the plugin cleans up old stream files inside its folder automatically, so it refuses a directory that already contains other content. Only a short rolling window of segments is kept per channel, so disk use stays small regardless of watch time. | blank |
+| **Stream file location** | Where each channel's playlist and rolling stream segments are written while playing, along with everything else the plugin can rebuild (tune-in cards, Next up cards, generated logos and fonts), taking effect on restart. Blank uses Jellyfin's cache. Schedules and learned item lengths live in Jellyfin's data folder instead, so clearing the cache never moves what is on air. Pick a new or empty folder: the plugin cleans up old stream files inside its folder automatically, so it refuses a directory that already contains other content. Only a short rolling window of segments is kept per channel, so disk use stays small regardless of watch time. | blank |
 
 ---
 
@@ -329,7 +337,7 @@ The test refuses to start while channel streams are active, and a viewer tuning 
 
 **Reset schedule.** A row led by a red icon tile, with a **Reset** button. Rebuilds everything from the current settings: it clears the cached schedules and buffer cards, then runs Jellyfin's Refresh Guide task (which rebuilds every schedule and the guide) and the **Generate Buffer Cards** task. The program on air keeps its slot. Use it to clear a stale schedule, like after changing a channel's filters.
 
-**Generate Buffer Cards.** A scheduled task in the Live TV section of **Dashboard > Scheduled Tasks**. For every enabled channel that does not have current ones, it renders the 10 second tune-in card (the channel's logo and a "Starting in" countdown, shown while the stream starts) and, on channels with Up Next cards, everything those cards share: the animated backdrop, the "Up Next" header, the logo and the chord. The card before each item then only adds the item's text, artwork and ratings. It works from your channel settings rather than the guide. It runs at start-up and after **Reset schedule**, and you can run it by hand after changing a logo or the output settings. Tuning in never renders a card: a channel without one opens straight on its content.
+**Generate Buffer Cards.** A scheduled task in the Live TV section of **Dashboard > Scheduled Tasks**. For every enabled channel that does not have current ones, it renders the 10 second tune-in card (the channel's logo and a "Starting in" countdown, shown while the stream starts) and, on channels with Next up cards, everything those cards share: the animated backdrop, the "Up Next" header, the logo and the chord. The card before each item then only adds the item's text, artwork and ratings. It works from your channel settings rather than the guide. It runs at start-up and after **Reset schedule**, and you can run it by hand after changing a logo or the output settings. Tuning in never renders a card: a channel without one opens straight on its content.
 
 **Missing media files.** The guide still lists an item whose file was deleted or sits on storage that is offline. When a channel is tuned (or its encoder restarts), it starts on the program the guide shows, steps past a missing item to the next one, and leaves missing files out of the next 24 hours of its playlist. Skipping an item starts the next one early, so the picture can run ahead of the guide by up to the skipped item's length. A file that goes missing more than 24 hours ahead of a viewer who keeps watching can also put the stream out of step until the encoder restarts. A **Reset schedule** after removing or restoring media puts everything back in line.
 

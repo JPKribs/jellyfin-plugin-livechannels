@@ -17,7 +17,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.LiveChannels.Services;
 
 /// <summary>
-/// The Up Next bumper: 10 seconds before each item showing its artwork, title, episode, details, review score and
+/// The Next up card: 10 seconds before each item showing its artwork, title, episode, details, review score and
 /// parental rating over the tune-in card's look, with a countdown and the soft chord. A bumper is part of its item's
 /// slot on the schedule, so it never pushes the item later. Bumpers are rendered only while someone watches: when
 /// an item starts playing, the next item's bumper renders in the background, and plays when the item ends if it is
@@ -30,9 +30,9 @@ namespace Jellyfin.Plugin.LiveChannels.Services;
 /// does and one render serves every output setting. A channel's costly part (backdrop, lines, header and chord) is
 /// rendered once per channel and frame size and shared by all of its bumpers.
 /// </remarks>
-public sealed partial class BumperService : IDisposable
+public sealed class BumperService : IDisposable
 {
-    /// <summary>The length of an Up Next bumper, and of the lead it adds to each slot.</summary>
+    /// <summary>The length of a Next up card, and of the lead it adds to each slot.</summary>
     public static readonly TimeSpan BumperLength = TimeSpan.FromSeconds(BumperArguments.Seconds);
 
     // Bump whenever a bumper's rendering changes, so cached bumpers regenerate.
@@ -96,7 +96,7 @@ public sealed partial class BumperService : IDisposable
     /// <param name="program">The item.</param>
     /// <param name="width">The channel's output width.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
-    /// <param name="look">The card's look, or <c>null</c> for the Up Next card's own look.</param>
+    /// <param name="look">The card's look, or <c>null</c> for the Next up card's own look.</param>
     /// <returns>The bumper's video, or <c>null</c>.</returns>
     public string? TryGetCached(Channel channel, ProgramEntry program, int width, string? logoPath, BreakLook? look = null)
     {
@@ -123,7 +123,7 @@ public sealed partial class BumperService : IDisposable
     /// <param name="width">The channel's output width.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
     /// <param name="delay">How long to wait before rendering (see <see cref="PrepareDelayFor"/>).</param>
-    /// <param name="look">The card's look, or <c>null</c> for the Up Next card's own look.</param>
+    /// <param name="look">The card's look, or <c>null</c> for the Next up card's own look.</param>
     /// <param name="cancellationToken">Cancelled when the stream closes; a render still waiting out its delay is dropped.</param>
     public void Prepare(Channel channel, ProgramEntry program, int width, string? logoPath, TimeSpan delay = default, BreakLook? look = null, CancellationToken cancellationToken = default)
     {
@@ -159,7 +159,7 @@ public sealed partial class BumperService : IDisposable
     /// <param name="channel">The channel.</param>
     /// <param name="width">The channel's output width.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
-    /// <param name="look">The cards' look, or <c>null</c> for the Up Next card's own look.</param>
+    /// <param name="look">The cards' look, or <c>null</c> for the Next up card's own look.</param>
     /// <param name="cancellationToken">Ends the render, such as when its task is cancelled.</param>
     /// <returns>Whether the layer is in the cache.</returns>
     public async Task<bool> PrepareLayerAsync(Channel channel, int width, string? logoPath, BreakLook? look = null, CancellationToken cancellationToken = default)
@@ -314,7 +314,7 @@ public sealed partial class BumperService : IDisposable
     /// <param name="width">The channel's output width.</param>
     /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
     /// <param name="output">Where the bumper is written.</param>
-    /// <param name="look">The card's look, or <c>null</c> for the Up Next card's own look.</param>
+    /// <param name="look">The card's look, or <c>null</c> for the Next up card's own look.</param>
     /// <param name="cancellationToken">Ends the render, such as when the plugin stops.</param>
     /// <returns>Whether the bumper was rendered.</returns>
     internal async Task<bool> RenderAsync(Channel channel, ProgramEntry program, int width, string? logoPath, string output, BreakLook? look = null, CancellationToken cancellationToken = default)
@@ -359,7 +359,7 @@ public sealed partial class BumperService : IDisposable
                 var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, shapeArgs, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
                 if (exit != 0)
                 {
-                    _logger.LogWarning("Live Channels: Up Next bumper shapes failed for \"{Title}\" on {Name} (exit {Exit}): {Error}", program.Title, channel.Name, exit, error.Trim());
+                    _logger.LogWarning("Live Channels: Next up card shapes failed for \"{Title}\" on {Name} (exit {Exit}): {Error}", program.Title, channel.Name, exit, error.Trim());
                     return false;
                 }
             }
@@ -376,13 +376,13 @@ public sealed partial class BumperService : IDisposable
             var (code, _, stderr) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true, cancellationToken).ConfigureAwait(false);
             if (code != 0 || !File.Exists(temp) || new FileInfo(temp).Length == 0)
             {
-                _logger.LogWarning("Live Channels: Up Next bumper render failed for \"{Title}\" on {Name} (exit {Exit}): {Error}", program.Title, channel.Name, code, stderr.Trim());
+                _logger.LogWarning("Live Channels: Next up card render failed for \"{Title}\" on {Name} (exit {Exit}): {Error}", program.Title, channel.Name, code, stderr.Trim());
                 return false;
             }
 
             await File.WriteAllTextAsync(ShapePath(output), shape.ToString(), cancellationToken).ConfigureAwait(false);
             File.Move(temp, output, overwrite: true);
-            _logger.LogDebug("Live Channels: rendered the Up Next bumper for \"{Title}\" on {Name} in {Seconds:F1}s", program.Title, channel.Name, stopwatch.Elapsed.TotalSeconds);
+            _logger.LogDebug("Live Channels: rendered the Next up card for \"{Title}\" on {Name} in {Seconds:F1}s", program.Title, channel.Name, stopwatch.Elapsed.TotalSeconds);
             return true;
         }
         finally
@@ -392,6 +392,69 @@ public sealed partial class BumperService : IDisposable
             {
                 TryDelete(file);
             }
+        }
+    }
+
+    /// <summary>The frame width a settings preview of the Next up card is rendered at.</summary>
+    internal const int PreviewWidth = 640;
+
+    /// <summary>
+    /// A still of the Next up card for an item in a look, for the settings page: rendered small, one at a time with
+    /// the other renders, and kept so the same preview is not rendered twice. <c>null</c> when it cannot be rendered.
+    /// </summary>
+    /// <param name="channel">The channel, for its name and seed.</param>
+    /// <param name="program">The item the card names.</param>
+    /// <param name="look">The card's look.</param>
+    /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
+    /// <param name="cancellationToken">Ends the render, such as when the page is closed.</param>
+    /// <returns>The JPEG, or <c>null</c>.</returns>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "CA3003:Review code for file path injection vulnerabilities", Justification = "The files read and written are named by a hash of the inputs inside the plugin's own folder. The look's media path is an administrator's own setting, read by ffmpeg exactly as the saved card's is.")]
+    internal async Task<byte[]?> RenderPreviewAsync(Channel channel, ProgramEntry program, BreakLook look, string? logoPath, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(channel);
+        ArgumentNullException.ThrowIfNull(program);
+        var ffmpeg = _encoder.EncoderPath;
+        if (string.IsNullOrEmpty(ffmpeg))
+        {
+            return null;
+        }
+
+        // Previews share one folder and layer cache of their own, apart from any real channel's cards.
+        var preview = new Channel { Id = channel.Id, Name = channel.Name, Number = -1 };
+        var directory = ChannelDir(preview);
+        var key = Hash(string.Join('|', "preview", Revision.ToString(CultureInfo.InvariantCulture), program.ItemId.ToString("N", CultureInfo.InvariantCulture), program.Title, IntroService.LogoStamp(logoPath)) + LookStamp(look) + "|" + look.Style.ToString());
+        var still = Path.Combine(directory, "preview-" + key + ".jpg");
+        if (File.Exists(still))
+        {
+            Touch(still);
+            return await File.ReadAllBytesAsync(still, cancellationToken).ConfigureAwait(false);
+        }
+
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        await _renderGate.WaitAsync(linked.Token).ConfigureAwait(false);
+        var clip = Path.Combine(directory, "preview-" + Guid.NewGuid().ToString("N") + ".tmp.mp4");
+        try
+        {
+            if (!await RenderAsync(preview, program, PreviewWidth, logoPath, clip, look, linked.Token).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-ss", "5", "-i", clip, "-frames:v", "1", "-q:v", "3", still };
+            var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, args, captureOutput: false, RenderPassTimeout, background: true, linked.Token).ConfigureAwait(false);
+            if (exit != 0 || !File.Exists(still))
+            {
+                _logger.LogWarning("Live Channels: the Next up preview for {Name} failed (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
+                return null;
+            }
+
+            return await File.ReadAllBytesAsync(still, linked.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            _renderGate.Release();
+            TryDelete(clip);
+            TryDelete(ShapePath(clip));
         }
     }
 
@@ -438,12 +501,12 @@ public sealed partial class BumperService : IDisposable
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException && _shutdown.IsCancellationRequested)
         {
             // The plugin is stopping. The bumper renders the next time its item comes up.
-            _logger.LogDebug("Live Channels: the Up Next bumper render for \"{Title}\" on {Name} was stopped", program.Title, channel.Name);
+            _logger.LogDebug("Live Channels: the Next up card render for \"{Title}\" on {Name} was stopped", program.Title, channel.Name);
         }
         catch (Exception ex)
         {
             // A bumper is a nicety: a failed render only means its slot shows black, and must surface nowhere else.
-            _logger.LogWarning(ex, "Live Channels: could not render the Up Next bumper for \"{Title}\" on {Name}", program.Title, channel.Name);
+            _logger.LogWarning(ex, "Live Channels: could not render the Next up card for \"{Title}\" on {Name}", program.Title, channel.Name);
         }
         finally
         {
@@ -562,10 +625,10 @@ public sealed partial class BumperService : IDisposable
         return true;
     }
 
-    // Whether a look draws its cards over a placeholder style rather than the Up Next card's own backdrop.
-    private static bool HasStyle(BreakLook? look) => look is { Source: BreakSource.Card } && look.Style != PlaceholderStyle.Default;
+    // Whether a look draws its cards over a placeholder style rather than the Next up card's own backdrop.
+    private static bool HasStyle(BreakLook? look) => look is not null && look.Style != PlaceholderStyle.Default;
 
-    // What a look adds to a cache key: nothing for the Up Next card's own look, so its cards keep their names.
+    // What a look adds to a cache key: nothing for the Next up card's own look, so its cards keep their names.
     private static string LookStamp(BreakLook? look)
         => HasStyle(look) ? "|" + look!.Style.ToString() + (look.Style == PlaceholderStyle.Custom ? "|" + look.MediaPath : string.Empty) : string.Empty;
 
@@ -581,7 +644,7 @@ public sealed partial class BumperService : IDisposable
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    _logger.LogWarning(ex, "Live Channels: could not write the Up Next bumper fonts to {Directory}", _fontsDir);
+                    _logger.LogWarning(ex, "Live Channels: could not write the Next up card fonts to {Directory}", _fontsDir);
                 }
             }
 
@@ -698,7 +761,7 @@ public sealed partial class BumperService : IDisposable
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _logger.LogDebug(ex, "Live Channels: could not prune the Up Next bumpers");
+                _logger.LogDebug(ex, "Live Channels: could not prune the Next up cards");
             }
         });
     }

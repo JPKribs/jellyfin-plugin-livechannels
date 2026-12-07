@@ -7,7 +7,10 @@ using Jellyfin.Plugin.LiveChannels.Models;
 using Jellyfin.Plugin.LiveChannels.Services;
 using Jellyfin.Plugin.LiveChannels.Utilities;
 using MediaBrowser.Common.Configuration;
+using MediaBrowser.Controller.IO;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
+using MediaBrowser.Model.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
@@ -15,14 +18,16 @@ using Xunit;
 namespace Jellyfin.Plugin.LiveChannels.Tests;
 
 /// <summary>
-/// Tests for breaks: where the daypart chain places transition breaks, how break looks are checked and saved, and
-/// the arguments and folder reads behind them.
+/// Tests for Next up cards and bumpers: which slots open with a card, where bumpers go and which video each plays,
+/// how both schedule paths place them, how a rebuild keeps a bumper on air, and how the settings are checked.
 /// </summary>
+[Collection(ScheduleCacheCollection.Name)]
 public sealed class BreakTests : IDisposable
 {
     private static readonly DateTime Midnight = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
-    private static readonly long Break = TimeSpan.FromSeconds(10).Ticks;
+    private static readonly TimeSpan Card = BumperService.BumperLength;
+    private static readonly TimeSpan BumperLength = TimeSpan.FromSeconds(30);
 
     // One custom window, 02:00 to 04:00, so the chain changes window twice in its first six hours.
     private static readonly ResolvedRatingBlock[] Blocks =
@@ -48,68 +53,168 @@ public sealed class BreakTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(NextUpPlacement.AfterScheduled, false, true)]
+    [InlineData(NextUpPlacement.AfterScheduled, true, false)]
+    [InlineData(NextUpPlacement.AfterBumpers, false, false)]
+    [InlineData(NextUpPlacement.AfterBumpers, true, true)]
+    [InlineData(NextUpPlacement.AfterAll, false, true)]
+    [InlineData(NextUpPlacement.AfterAll, true, true)]
+    [InlineData(NextUpPlacement.Disabled, false, false)]
+    [InlineData(NextUpPlacement.Disabled, true, false)]
+    public void NextUp_OpensTheSlotsItsPlacementNames(NextUpPlacement placement, bool afterBumper, bool opens)
+        => Assert.Equal(opens, placement.OpensAfter(afterBumper));
+
     [Fact]
-    public void Transitions_OpenTheFirstSlotInEachNewWindow()
+    public void Interleave_AfterEveryItem_PutsABumperAfterEachItem()
     {
-        var loop = Enumerable.Range(0, 8).Select(i => Item("item" + i, Hour)).ToList();
+        var items = Items(4);
+        var pool = Pool(2);
 
-        var schedule = Walk(loop, transitionTicks: Break);
+        var loop = BumperPicks.Interleave(items, pool, BumperPlacement.AfterEveryItem, VideoOrder.InOrder, "ch");
 
-        var transitions = schedule.Where(s => s.IsTransition).ToList();
-        Assert.Equal([Midnight.AddHours(2), Midnight.AddHours(4) + TimeSpan.FromTicks(Break)], transitions.Select(s => s.Start));
-        Assert.All(transitions, s => Assert.Equal(TimeSpan.FromTicks(Break), s.Lead));
-        Assert.All(schedule.Where(s => !s.IsTransition), s => Assert.Equal(TimeSpan.Zero, s.Lead));
-
-        // The transition's slot grows by its break, so the item itself still airs whole.
-        var first = transitions[0];
-        Assert.Equal(first.Start + Hour + TimeSpan.FromTicks(Break), first.Stop);
+        Assert.Equal(8, loop.Count);
+        Assert.Equal([false, true, false, true, false, true, false, true], loop.Select(e => e.IsBumper));
+        Assert.Equal([pool[0], pool[1], pool[0], pool[1]], loop.Where(e => e.IsBumper));
     }
 
     [Fact]
-    public void Transitions_Off_PlaceNoBreaks()
+    public void Interleave_Random_PutsAboutOneInThree_TheSameEveryBuild()
     {
-        var loop = Enumerable.Range(0, 8).Select(i => Item("item" + i, Hour)).ToList();
+        var items = Items(300);
+        var pool = Pool(3);
 
-        var schedule = Walk(loop, transitionTicks: 0);
+        var first = BumperPicks.Interleave(items, pool, BumperPlacement.Random, VideoOrder.Random, "ch");
+        var again = BumperPicks.Interleave(items, pool, BumperPlacement.Random, VideoOrder.Random, "ch");
 
-        Assert.DoesNotContain(schedule, s => s.IsTransition || s.Lead > TimeSpan.Zero);
+        var bumpers = first.Count(e => e.IsBumper);
+        Assert.InRange(bumpers, 60, 140);
+        Assert.Equal(first, again);
+        for (var i = 1; i < first.Count; i++)
+        {
+            Assert.False(first[i].IsBumper && first[i - 1].IsBumper);
+        }
+    }
+
+    [Theory]
+    [InlineData(BumperPlacement.Disabled)]
+    [InlineData(BumperPlacement.BetweenBlocks)]
+    public void Interleave_LeavesTheLoopAlone_WhenItPlacesNoBumpers(BumperPlacement placement)
+    {
+        var items = Items(4);
+        Assert.Same(items, BumperPicks.Interleave(items, Pool(2), placement, VideoOrder.Random, "ch"));
+        Assert.Same(items, BumperPicks.Interleave(items, Array.Empty<ProgramEntry>(), BumperPlacement.AfterEveryItem, VideoOrder.Random, "ch"));
     }
 
     [Fact]
-    public void Transitions_TakeThePlaceOfTheUpNextBreak()
+    public void Pick_InOrder_StartsOverAfterTheLast()
     {
-        var loop = new ProgramLoop(Enumerable.Range(0, 8).Select(i => Item("item" + i, Hour)).ToList(), null, Break);
-
-        var schedule = Walk(loop, transitionTicks: Break);
-
-        Assert.All(schedule, s => Assert.Equal(TimeSpan.FromTicks(Break), s.Lead));
-        Assert.Equal(2, schedule.Count(s => s.IsTransition));
+        var pool = Pool(3);
+        Assert.Equal([pool[0], pool[1], pool[2], pool[0], pool[1]], Enumerable.Range(0, 5).Select(i => BumperPicks.Pick(pool, VideoOrder.InOrder, i, "ch")));
     }
 
     [Fact]
-    public void Transitions_FollowAPlaceholderWindow()
+    public void Pick_Random_NeverPlaysTheSameVideoTwiceInARow()
     {
-        var loop = Enumerable.Range(0, 8).Select(i => Item("item" + i, Hour)).ToList();
+        var pool = Pool(3);
+        var picks = Enumerable.Range(0, 200).Select(i => BumperPicks.Pick(pool, VideoOrder.Random, i, "ch")).ToList();
+
+        for (var i = 1; i < picks.Count; i++)
+        {
+            Assert.NotSame(picks[i - 1], picks[i]);
+        }
+
+        Assert.Equal(3, picks.Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(NextUpPlacement.AfterScheduled, true, false)]
+    [InlineData(NextUpPlacement.AfterBumpers, false, true)]
+    [InlineData(NextUpPlacement.AfterAll, true, true)]
+    public void Loop_OpensEachSlotByWhatCameBefore(NextUpPlacement placement, bool cardAfterItem, bool cardAfterBumper)
+    {
+        var interleaved = BumperPicks.Interleave(Items(3), Pool(1), BumperPlacement.AfterEveryItem, VideoOrder.InOrder, "ch");
+        var loop = new ProgramLoop(interleaved, Midnight, Card.Ticks, placement);
+
+        var schedule = ScheduleCalculator.BuildSchedule(loop, Midnight, Midnight.AddHours(3), Midnight);
+
+        // A bumper follows an item, and an item follows a bumper.
+        Assert.All(schedule.Where(s => s.Program.IsBumper), s => Assert.Equal(cardAfterItem ? Card : TimeSpan.Zero, s.Lead));
+        Assert.All(schedule.Where(s => !s.Program.IsBumper), s => Assert.Equal(cardAfterBumper ? Card : TimeSpan.Zero, s.Lead));
+        for (var i = 1; i < schedule.Count; i++)
+        {
+            Assert.Equal(schedule[i - 1].Stop, schedule[i].Start);
+        }
+    }
+
+    [Fact]
+    public void Loop_WithNextUpDisabled_CarriesNoLead()
+    {
+        var loop = new ProgramLoop(Items(2), Midnight, Card.Ticks, NextUpPlacement.Disabled);
+        Assert.Equal(0, loop.LeadTicks);
+    }
+
+    [Fact]
+    public void Daypart_BetweenBlocks_PutsABumperWhereTheWindowsChange()
+    {
+        var schedule = Walk(Items(8), BumperPlacement.BetweenBlocks);
+
+        var bumpers = schedule.Where(s => s.Program.IsBumper).ToList();
+        Assert.Equal([Midnight.AddHours(2), Midnight.AddHours(4) + BumperLength], bumpers.Select(s => s.Start));
+        Assert.All(bumpers, s => Assert.Equal(s.Start + BumperLength, s.Stop));
+        for (var i = 1; i < schedule.Count; i++)
+        {
+            Assert.Equal(schedule[i - 1].Stop, schedule[i].Start);
+        }
+    }
+
+    [Fact]
+    public void Daypart_AfterEveryItem_AlternatesItemsAndBumpers()
+    {
+        var schedule = Walk(Items(8), BumperPlacement.AfterEveryItem);
+
+        Assert.Equal(schedule.Select((_, i) => i % 2 == 1), schedule.Select(s => s.Program.IsBumper));
+    }
+
+    [Fact]
+    public void Daypart_Disabled_PlacesNoBumpers()
+        => Assert.DoesNotContain(Walk(Items(8), BumperPlacement.Disabled), s => s.Program.IsBumper);
+
+    [Fact]
+    public void Daypart_CardsFollowTheNextUpPlacement()
+    {
+        var loop = new ProgramLoop(Items(8), null, Card.Ticks, NextUpPlacement.AfterBumpers, Pool(2));
+
+        var schedule = DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(6), "ch", null, out _, exactStart: true, bumperPlacement: BumperPlacement.AfterEveryItem);
+
+        Assert.All(schedule.Where(s => s.Program.IsBumper), s => Assert.Equal(TimeSpan.Zero, s.Lead));
+        Assert.All(schedule.Skip(1).Where(s => !s.Program.IsBumper), s => Assert.Equal(Card, s.Lead));
+    }
+
+    [Fact]
+    public void Daypart_LeavesOutABumperThatWouldRunIntoAPlaceholder()
+    {
+        var loop = new ProgramLoop(Items(8, TimeSpan.FromMinutes(30) - BumperLength), null, 0, NextUpPlacement.AfterAll, Pool(1));
         var windows = new PlaceholderWindows([new RatingBlock { IsPlaceholder = true, Period = RatingBlockPeriod.Custom, StartMinutes = 60, EndMinutes = 90 }], TimeZoneInfo.Utc);
 
-        var schedule = DaypartSchedule.BuildResumable(loop, [], 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(4), "ch", null, out _, exactStart: true, placeholders: windows, transitionTicks: Break);
+        var schedule = DaypartSchedule.BuildResumable(loop, [], 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(3), "ch", null, out _, exactStart: true, placeholders: windows, bumperPlacement: BumperPlacement.AfterEveryItem);
 
-        var after = schedule.Single(s => s.Start == Midnight.AddMinutes(90));
-        Assert.True(after.IsTransition);
-        Assert.Single(schedule, s => s.IsTransition);
+        var window = (Start: Midnight.AddMinutes(60), Stop: Midnight.AddMinutes(90));
+        Assert.DoesNotContain(schedule, s => s.Program.IsBumper && s.Start < window.Stop && s.Stop > window.Start);
+        Assert.Contains(schedule, s => s.Program.IsBumper);
     }
 
     [Fact]
-    public void Transitions_AResumedWalkMatchesAFreshOne()
+    public void Daypart_AResumedWalkMatchesAFreshOne()
     {
-        var loop = Enumerable.Range(0, 5).Select(i => Item("item" + i, TimeSpan.FromMinutes(50))).ToList();
-        var whole = Walk(loop, transitionTicks: Break, hours: 12);
+        var loop = new ProgramLoop(Items(5, TimeSpan.FromMinutes(50)), null, Card.Ticks, NextUpPlacement.AfterAll, Pool(3));
+        var whole = DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(12), "ch", null, out _, bumperPlacement: BumperPlacement.Random);
 
-        var first = DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(3), "ch", null, out var state, transitionTicks: Break);
-        var second = DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, state.TimeUtc, Midnight.AddHours(12), "ch", state, out _, transitionTicks: Break);
+        var first = DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(3), "ch", null, out var state, bumperPlacement: BumperPlacement.Random);
+        var second = DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, state.TimeUtc, Midnight.AddHours(12), "ch", state, out _, bumperPlacement: BumperPlacement.Random);
 
         var joined = first.Concat(second).ToList();
-        Assert.Equal(whole.Select(s => (s.Start, s.IsTransition, s.Lead)), joined.Select(s => (s.Start, s.IsTransition, s.Lead)));
+        Assert.Equal(whole.Select(s => (s.Start, s.Program.ItemId, s.Lead)), joined.Select(s => (s.Start, s.Program.ItemId, s.Lead)));
     }
 
     [Fact]
@@ -121,85 +226,182 @@ public sealed class BreakTests : IDisposable
     }
 
     [Fact]
+    public void Splice_DuringABumper_KeepsItOnAirAndTheComingItemNext()
+    {
+        var service = Create();
+        var channel = new Channel { Id = "c", Number = 51, BumperPlacement = BumperPlacement.AfterEveryItem };
+        var items = Items(3);
+        var pool = Pool(2);
+        var before = new ProgramLoop(BumperPicks.Interleave(items, pool, BumperPlacement.AfterEveryItem, VideoOrder.InOrder, "c"), Midnight, Card.Ticks, NextUpPlacement.AfterAll, pool);
+        var airing = ScheduleCalculator.BuildSchedule(before, Midnight, Midnight.AddHours(2), Midnight).First(s => s.Program.IsBumper);
+        var now = airing.Start + TimeSpan.FromSeconds(15);
+
+        var rebuilt = BumperPicks.Interleave(items, pool, BumperPlacement.AfterEveryItem, VideoOrder.Random, "other");
+        var after = service.Splice(channel, before, rebuilt, now, Card.Ticks, pool);
+
+        var schedule = ScheduleCalculator.BuildSchedule(after, now, now.AddHours(1), ScheduleCalculator.AnchorFor(after));
+        Assert.Same(airing.Program, schedule[0].Program);
+        Assert.Equal(airing.Start, schedule[0].Start);
+        Assert.Equal(airing.Stop, schedule[0].Stop);
+        Assert.Same(items[1], schedule[1].Program);
+        Assert.Equal(airing.Stop, schedule[1].Start);
+    }
+
+    [Fact]
+    public void Library_ListsVideosInNameOrder()
+    {
+        foreach (var name in new[] { "b.mkv", "A.mp4", "notes.txt", "c.MOV", "cover.jpg" })
+        {
+            File.WriteAllText(Path.Combine(_dir, name), string.Empty);
+        }
+
+        Assert.Equal(["A.mp4", "b.mkv", "c.MOV"], BumperLibrary.ListVideos(_dir).Select(Path.GetFileName));
+        Assert.Equal(["b.mkv"], BumperLibrary.ListVideos(Path.Combine(_dir, "b.mkv")).Select(Path.GetFileName));
+        Assert.Empty(BumperLibrary.ListVideos(Path.Combine(_dir, "notes.txt")));
+        Assert.Empty(BumperLibrary.ListVideos(Path.Combine(_dir, "missing")));
+    }
+
+    [Fact]
+    public void Library_ReadsWhatAVideoHolds()
+    {
+        const string Json = """
+            {
+              "streams": [
+                { "codec_type": "video", "codec_name": "mjpeg", "disposition": { "attached_pic": 1 } },
+                { "codec_type": "video", "codec_name": "h264", "height": 1080, "pix_fmt": "yuv420p", "bits_per_raw_sample": "8", "color_transfer": "bt709", "disposition": { "attached_pic": 0 } },
+                { "codec_type": "audio", "codec_name": "aac", "channels": 2 }
+              ],
+              "format": { "duration": "12.5" }
+            }
+            """;
+
+        var probe = BumperLibrary.Parse(Json);
+
+        Assert.NotNull(probe);
+        Assert.Equal(TimeSpan.FromSeconds(12.5), probe!.Duration);
+        Assert.Equal(1080, probe.Height);
+        Assert.Equal("h264", probe.VideoCodec);
+        Assert.Equal(8, probe.BitDepth);
+        Assert.False(probe.IsHdr);
+        Assert.True(probe.HasAudio);
+        Assert.Equal("aac", probe.AudioCodec);
+        Assert.Equal(2, probe.AudioChannels);
+
+        Assert.Null(BumperLibrary.Parse("""{ "streams": [ { "codec_type": "audio" } ], "format": { "duration": "3" } }"""));
+        Assert.Null(BumperLibrary.Parse("""{ "streams": [ { "codec_type": "video" } ] }"""));
+        Assert.Null(BumperLibrary.Parse("not json"));
+    }
+
+    [Fact]
+    public void Library_EntriesAreBumpers_KnownByTheirPath()
+    {
+        var probe = new BumperLibrary.Probe(BumperLength, 720, "h264", 8, "yuv420p", null, null, false, false, null, null);
+
+        var entry = BumperLibrary.Entry("/bumpers/a.mp4", "Station ID", probe);
+
+        Assert.True(entry.IsBumper);
+        Assert.Equal("Bumper", entry.ItemKind);
+        Assert.Equal("Station ID", entry.Title);
+        Assert.Equal(BumperLength.Ticks, entry.DurationTicks);
+        Assert.True(entry.IsVideoOnly);
+        Assert.Equal(BumperLibrary.IdOf("/bumpers/a.mp4"), entry.ItemId);
+        Assert.NotEqual(BumperLibrary.IdOf("/bumpers/b.mp4"), entry.ItemId);
+    }
+
+    [Fact]
+    public void Library_HasNoBumpers_WhenTheChannelPlacesNone()
+    {
+        var library = new BumperLibrary(null, NullLogger<BumperLibrary>.Instance);
+        Assert.Empty(library.PoolFor(new Channel { BumperPath = _dir }));
+        Assert.Empty(library.PoolFor(new Channel { BumperPlacement = BumperPlacement.Random }));
+    }
+
+    [Fact]
     public void Validator_AcceptsTheDefaults()
         => ConfigurationValidator.Validate(WithChannel(Channel()));
 
     [Fact]
-    public void Validator_RejectsAVideoBreakWithNoFolder()
+    public void Validator_RejectsBumpersWithNoPath()
     {
         var channel = Channel();
-        channel.TransitionLook = new BreakLook { Source = BreakSource.Videos };
+        channel.BumperPlacement = BumperPlacement.Random;
         Assert.Throws<ArgumentException>(() => ConfigurationValidator.Validate(WithChannel(channel)));
     }
 
     [Fact]
-    public void Validator_RejectsACustomCardWithNoFile()
+    public void Validator_RejectsACustomCardWithNoFile_UnlessCardsAreOff()
     {
         var channel = Channel();
-        channel.UpNextLook = new BreakLook { Style = PlaceholderStyle.Custom };
+        channel.NextUpLook = new BreakLook { Style = PlaceholderStyle.Custom };
+        Assert.Throws<ArgumentException>(() => ConfigurationValidator.Validate(WithChannel(channel)));
+
+        channel.NextUpPlacement = NextUpPlacement.Disabled;
+        ConfigurationValidator.Validate(WithChannel(channel));
+    }
+
+    [Fact]
+    public void Validator_RejectsAnUnknownPlacement()
+    {
+        var channel = Channel();
+        channel.BumperPlacement = (BumperPlacement)7;
         Assert.Throws<ArgumentException>(() => ConfigurationValidator.Validate(WithChannel(channel)));
     }
 
     [Fact]
-    public void Validator_RejectsAnUnknownSource()
+    public void Validator_FillsALookAClientLeftOut_AndTrimsThePath()
     {
         var channel = Channel();
-        channel.UpNextLook = new BreakLook { Source = (BreakSource)7 };
-        Assert.Throws<ArgumentException>(() => ConfigurationValidator.Validate(WithChannel(channel)));
-    }
-
-    [Fact]
-    public void Validator_FillsALookAClientLeftOut_AndTrimsItsPaths()
-    {
-        var channel = Channel();
-        channel.UpNextLook = null!;
-        channel.TransitionLook = new BreakLook { Source = BreakSource.Videos, VideoFolder = "  /breaks  " };
+        channel.NextUpLook = null!;
+        channel.BumperPlacement = BumperPlacement.AfterEveryItem;
+        channel.BumperPath = "  /bumpers  ";
 
         ConfigurationValidator.Validate(WithChannel(channel));
 
-        Assert.NotNull(channel.UpNextLook);
-        Assert.Equal("/breaks", channel.TransitionLook.VideoFolder);
+        Assert.NotNull(channel.NextUpLook);
+        Assert.Equal("/bumpers", channel.BumperPath);
     }
 
     [Fact]
-    public void Looks_DoNotAffectTheSchedule_ButTransitionsDo()
+    public void TheCardLook_DoesNotAffectTheSchedule_ButPlacementsDo()
     {
         var stored = WithChannel(Channel());
         var looks = WithChannel(Channel());
-        looks.Channels[0].UpNextLook.Style = PlaceholderStyle.Rain;
-        looks.Channels[0].TransitionLook = new BreakLook { Source = BreakSource.Videos, VideoFolder = "/breaks" };
+        looks.Channels[0].NextUpLook.Style = PlaceholderStyle.Rain;
         Assert.False(Plugin.AffectsSchedule(looks, stored));
 
-        var transitions = WithChannel(Channel());
-        transitions.Channels[0].ShowTransitions = true;
-        Assert.True(Plugin.AffectsSchedule(transitions, stored));
+        var nextUp = WithChannel(Channel());
+        nextUp.Channels[0].NextUpPlacement = NextUpPlacement.AfterScheduled;
+        Assert.True(Plugin.AffectsSchedule(nextUp, stored));
+
+        var bumpers = WithChannel(Channel());
+        bumpers.Channels[0].BumperPlacement = BumperPlacement.Random;
+        Assert.True(Plugin.AffectsSchedule(bumpers, stored));
     }
 
     [Fact]
-    public void LookFor_PicksTheBreaksLook()
+    public void Defaults_ShowCardsAfterAllContent_AndNoBumpers()
     {
         var channel = Channel();
-        Assert.Same(channel.UpNextLook, channel.LookFor(false));
-        Assert.Same(channel.TransitionLook, channel.LookFor(true));
-        Assert.Equal(PlaceholderStyle.Default, channel.UpNextLook.Style);
-        Assert.Equal(PlaceholderStyle.Static, channel.TransitionLook.Style);
-        Assert.False(channel.ShowTransitions);
+        Assert.Equal(NextUpPlacement.AfterAll, channel.NextUpPlacement);
+        Assert.Equal(BumperPlacement.Disabled, channel.BumperPlacement);
+        Assert.Equal("Bumper", channel.BumperName);
     }
 
     [Fact]
-    public void VideoClipArguments_FitTheFrameAndHoldTheLength()
+    public void ASavedShowBumpersOff_TurnsTheCardsOff()
     {
-        var withSound = string.Join(' ', BumperArguments.BuildVideoClipArguments("/v/a.mp4", 1280, 720, ownSound: true, "/out.mp4"));
-        Assert.Contains("-t 10 -i /v/a.mp4", withSound, StringComparison.Ordinal);
-        Assert.Contains("force_original_aspect_ratio=decrease", withSound, StringComparison.Ordinal);
-        Assert.Contains("pad=1280:720", withSound, StringComparison.Ordinal);
-        Assert.Contains("tpad=stop_mode=add:stop_duration=10", withSound, StringComparison.Ordinal);
-        Assert.Contains("[0:a:0]", withSound, StringComparison.Ordinal);
-        Assert.DoesNotContain("anullsrc", withSound, StringComparison.Ordinal);
+        var channel = new Channel { ShowBumpers = false };
+        Assert.Equal(NextUpPlacement.Disabled, channel.NextUpPlacement);
+        Assert.Equal(NextUpPlacement.AfterAll, new Channel { ShowBumpers = true }.NextUpPlacement);
+    }
 
-        var silent = string.Join(' ', BumperArguments.BuildVideoClipArguments("/v/a.mp4", 1280, 720, ownSound: false, "/out.mp4"));
-        Assert.Contains("anullsrc", silent, StringComparison.Ordinal);
-        Assert.DoesNotContain("[0:a", silent, StringComparison.Ordinal);
+    [Fact]
+    public void LeadFor_CountsCardsAfterBumpers_OnlyWhenThereAreBumpers()
+    {
+        Assert.Equal(Card.Ticks, ChannelService.LeadFor(new Channel()));
+        Assert.Equal(0, ChannelService.LeadFor(new Channel { NextUpPlacement = NextUpPlacement.Disabled }));
+        Assert.Equal(0, ChannelService.LeadFor(new Channel { NextUpPlacement = NextUpPlacement.AfterBumpers }));
+        Assert.Equal(Card.Ticks, ChannelService.LeadFor(new Channel { NextUpPlacement = NextUpPlacement.AfterBumpers, BumperPlacement = BumperPlacement.Random }));
     }
 
     [Fact]
@@ -213,31 +415,20 @@ public sealed class BreakTests : IDisposable
         Assert.DoesNotContain("color=black@0.85", bare, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void ListVideos_TakesVideosInNameOrder()
+    private static IReadOnlyList<ScheduledProgram> Walk(IReadOnlyList<ProgramEntry> items, BumperPlacement placement, int hours = 6)
     {
-        foreach (var name in new[] { "b.mkv", "A.mp4", "notes.txt", "c.MOV", "cover.jpg" })
-        {
-            File.WriteAllText(Path.Combine(_dir, name), string.Empty);
-        }
-
-        Assert.Equal(["A.mp4", "b.mkv", "c.MOV"], BumperService.ListVideos(_dir).Select(Path.GetFileName));
-        Assert.Empty(BumperService.ListVideos(Path.Combine(_dir, "missing")));
+        var loop = new ProgramLoop(items, null, 0, NextUpPlacement.AfterAll, Pool(2));
+        return DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(hours), "ch", null, out _, exactStart: true, bumperPlacement: placement);
     }
 
-    [Fact]
-    public void NextInOrder_StartsOverAfterTheLast()
+    private static List<ProgramEntry> Items(int count, TimeSpan? length = null)
+        => Enumerable.Range(0, count).Select(i => new ProgramEntry(Guid.NewGuid(), "item" + i, null, (length ?? Hour).Ticks, "/media/item" + i + ".mkv")).ToList();
+
+    private static List<ProgramEntry> Pool(int count)
     {
-        var service = Service();
-        Assert.Equal([0, 1, 2, 0, 1], Enumerable.Range(0, 5).Select(_ => service.NextInOrder("ch|transition|/breaks", 3)));
-        Assert.Equal(0, service.NextInOrder("other", 3));
+        var probe = new BumperLibrary.Probe(BumperLength, 720, "h264", 8, "yuv420p", null, null, false, true, "aac", 2);
+        return Enumerable.Range(0, count).Select(i => BumperLibrary.Entry("/bumpers/" + i + ".mp4", "Bumper", probe)).ToList();
     }
-
-    private static IReadOnlyList<ScheduledProgram> Walk(IReadOnlyList<ProgramEntry> loop, long transitionTicks, int hours = 6)
-        => DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(hours), "ch", null, out _, exactStart: true, transitionTicks: transitionTicks);
-
-    private static ProgramEntry Item(string title, TimeSpan length)
-        => new(Guid.NewGuid(), title, null, length.Ticks, "/media/" + title + ".mkv");
 
     private static Channel Channel()
         => new() { Id = "id1", Name = "Ch1", Number = 1, Sources = { new LibrarySource { LibraryId = "lib" } } };
@@ -249,11 +440,20 @@ public sealed class BreakTests : IDisposable
         return config;
     }
 
-    private BumperService Service()
+    private ChannelService Create()
     {
         var paths = Substitute.For<IApplicationPaths>();
         paths.CachePath.Returns(Path.Combine(_dir, "cache"));
         paths.DataPath.Returns(Path.Combine(_dir, "data"));
-        return new BumperService(Substitute.For<IMediaEncoder>(), paths, NullLogger<BumperService>.Instance);
+        return new(
+            Substitute.For<ILibraryManager>(),
+            Substitute.For<IMediaSourceManager>(),
+            Substitute.For<ISubtitleEncoder>(),
+            Substitute.For<IPathManager>(),
+            Substitute.For<ILocalizationManager>(),
+            Substitute.For<IUserManager>(),
+            Substitute.For<IUserDataManager>(),
+            paths,
+            NullLogger<ChannelService>.Instance);
     }
 }

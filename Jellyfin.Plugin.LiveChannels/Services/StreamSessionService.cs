@@ -68,7 +68,7 @@ public class StreamSessionService
     /// <param name="intros">The tune-in card cache, played ahead of the first item of a fresh session.</param>
     /// <param name="appPaths">The server paths; failure reports are written to its log directory.</param>
     /// <param name="logger">The logger.</param>
-    /// <param name="bumpers">The Up Next bumpers, played at the head of every slot of a channel that shows them; <c>null</c> plays black there instead.</param>
+    /// <param name="bumpers">The Next up cards, played at the head of every slot of a channel that shows them; <c>null</c> plays black there instead.</param>
     /// <param name="placeholders">The placeholder cards, looped through placeholder windows; <c>null</c> plays the message over black there instead.</param>
     public StreamSessionService(IMediaEncoder encoder, ChannelService channels, EncoderResolver encoders, IntroService intros, IApplicationPaths appPaths, ILogger<StreamSessionService> logger, BumperService? bumpers = null, PlaceholderService? placeholders = null)
     {
@@ -116,15 +116,15 @@ public class StreamSessionService
         // timeline from the card's true end exactly as every item chains from the previous one, and the
         // schedule position it seeks to is advanced by the card's length so the content still lands on the
         // wall clock the guide shows. A restarted producer (non-zero timeline) is continuing under a viewer and
-        // never replays the card. A tune-in during an item's Up Next bumper skips the card too: the slot shows black
+        // never replays the card. A tune-in during an item's Next up card skips the card too: the slot shows black
         // until the item starts, on time, rather than a card running into the item.
         var lead = TimeSpan.Zero;
         var duringBumper = timelineBase == TimeSpan.Zero && DuringBumper(channel, DateTime.UtcNow);
         var card = timelineBase == TimeSpan.Zero && !duringBumper ? _intros.TryGetCached(channel) : null;
         if (duringBumper)
         {
-            _logger.LogDebug("Live Channels: {Name}: tuned in during an Up Next bumper; showing black until the item starts", channel.Name);
-            stats?.AppendLog("Tune-in during a break: no card, black until the item starts");
+            _logger.LogDebug("Live Channels: {Name}: tuned in during a Next up card; showing black until the item starts", channel.Name);
+            stats?.AppendLog("Tune-in during a Next up card: black until the item starts");
         }
         else if (timelineBase == TimeSpan.Zero && card is null)
         {
@@ -341,7 +341,7 @@ public class StreamSessionService
             _logger.LogDebug("Live Channels: {Name}: its items differ in video codec, audio codec, audio channels, default audio track, or colour matrix (or were scanned before these were recorded), so it streams item by item", channel.Name);
         }
 
-        // A channel that shows Up Next bumpers plays every slot as bumper then item, which the one continuous concat
+        // A channel that shows Next up cards plays every slot as bumper then item, which the one continuous concat
         // playlist cannot interleave; the bumper is a deliberate break, so the concat path's seamlessness buys
         // nothing there. Its black filler is made ready up front, since a tune-in during a bumper needs it at once.
         var bumpers = ProgramLoop.LeadOf(programs) > 0;
@@ -445,7 +445,7 @@ public class StreamSessionService
     }
 
     /// <summary>
-    /// Whether the continuous concat pipeline can play these items at all: no Up Next bumpers (one playlist cannot
+    /// Whether the continuous concat pipeline can play these items at all: no Next up cards (one playlist cannot
     /// interleave them, so switching them on mid-session hands the stream to the per-item path), none above 1080p
     /// (software decode cannot keep up), none HDR (only the per-item path tone-maps), none without audio (concat
     /// has no track to give them), and all sharing their formats (see <see cref="ConcatCompatible"/>). Channel-level reasons for the
@@ -886,7 +886,7 @@ public class StreamSessionService
 
     // Streams item-by-item (one ffmpeg per item, timestamps stitched with -output_ts_offset). Used whenever the
     // concat path cannot play the channel (subtitle burn-in, high-resolution, HDR or video-only items, mixed
-    // formats, a GPU-upload encoder, time-of-day scheduling, or Up Next bumpers; see StreamScheduleAsync). Every item cold-starts at its boundary; the wall clock a cold start costs is healed by
+    // formats, a GPU-upload encoder, time-of-day scheduling, or Next up cards; see StreamScheduleAsync). Every item cold-starts at its boundary; the wall clock a cold start costs is healed by
     // that producer's deficit burst, and the viewer rides the tune-in head start well behind the live edge, so
     // boundaries stay invisible without ever running two encoders at once.
     // Returns null once the session is cancelled, or the timeline position standby should start from when item
@@ -935,7 +935,7 @@ public class StreamSessionService
                 if (resumesWith is { } coming)
                 {
                     PrepareNextItem(channel, coming.Program, span, cancellationToken);
-                    PrepareBreakAhead(channel, schedule, ContentAheadOf(schedule), span, stats, cancellationToken);
+                    PrepareCardAhead(channel, schedule, ContentAheadOf(schedule), span, cancellationToken, stats);
                 }
 
                 _logger.LogDebug("Channel {Name}: placeholder \"{Title}\" for {Seconds:F0}s", channel.Name, program.Title, span.TotalSeconds);
@@ -961,15 +961,16 @@ public class StreamSessionService
                 continue;
             }
 
-            // A slot that opens with an Up Next bumper plays it (or black) up to the item's start, then the item
-            // from its start; a slot joined past the bumper plays the item from where the clock is. The item never
-            // moves: whatever part of the bumper is not shown is black, never skipped ahead of.
+            // A slot that opens with a Next up card plays it (or black) up to the entry's start, then the entry
+            // from its start; a slot joined past the card plays the entry from where the clock is. The entry never
+            // moves: whatever part of the card is not shown is black, never skipped ahead of.
             if (!resuming && step.Lead > TimeSpan.Zero)
             {
                 var preroll = step.Lead - step.Offset;
                 if (preroll > TimeSpan.Zero)
                 {
-                    timeline = await StreamPrerollAsync(ffmpeg, channel, step, ThenFor(schedule.Following(1)), preroll, timeline, output, BurstNow, stats, cancellationToken).ConfigureAwait(false);
+                    var (announced, then) = NextUpFor(schedule, step);
+                    timeline = await StreamPrerollAsync(ffmpeg, channel, step, announced, then, preroll, timeline, output, BurstNow, stats, cancellationToken).ConfigureAwait(false);
                     if (cancellationToken.IsCancellationRequested)
                     {
                         break;
@@ -984,11 +985,11 @@ public class StreamSessionService
                 }
             }
 
-            // The next slot's break is made ready while this item plays, once the item has settled in rather than
+            // The next slot's card is made ready while this item plays, once the item has settled in rather than
             // while its own encoder is starting up.
             if (!resuming)
             {
-                PrepareBreakAhead(channel, schedule, 1, step.DurationLimit ?? (TimeSpan.FromTicks(program.DurationTicks) - step.Offset), stats, cancellationToken);
+                PrepareCardAhead(channel, schedule, 1, step.DurationLimit ?? (TimeSpan.FromTicks(program.DurationTicks) - step.Offset), cancellationToken, stats);
             }
 
             // The next item is made ready while this one plays, so its boundary costs only its encoder's start.
@@ -1096,7 +1097,7 @@ public class StreamSessionService
         };
 
     /// <summary>
-    /// The part of a slot after its Up Next bumper: the item itself, from its start when the slot was joined before
+    /// The part of a slot after its Next up card: the item itself, from its start when the slot was joined before
     /// or during the bumper, else from where the clock is, with any playback cap shortened by the bumper part it
     /// included. A step with no bumper is returned unchanged.
     /// </summary>
@@ -1119,7 +1120,7 @@ public class StreamSessionService
         };
     }
 
-    /// <summary>Whether the guide time falls in an item's Up Next bumper, the head of its slot before the item starts.</summary>
+    /// <summary>Whether the guide time falls in an item's Next up card, the head of its slot before the item starts.</summary>
     /// <param name="timeline">The channel's timeline around the time.</param>
     /// <param name="atUtc">The time.</param>
     /// <returns>Whether a bumper is on at that time.</returns>
@@ -1243,23 +1244,56 @@ public class StreamSessionService
         return ahead;
     }
 
-    // Starts making ready the break that opens the slot this far ahead, if it has one, in the look the channel gives
-    // it now, so a look saved mid-session shows from the next break.
-    private void PrepareBreakAhead(Channel channel, IStreamSchedule schedule, int ahead, TimeSpan remaining, SessionStats? stats, CancellationToken cancellationToken)
+    // Starts making ready the Next up card that opens the slot this far ahead, if it has one, in the look the channel
+    // gives it now, so a look saved mid-session shows from the next card. A card before a bumper names the item after it.
+    private void PrepareCardAhead(Channel channel, IStreamSchedule schedule, int ahead, TimeSpan remaining, CancellationToken cancellationToken, SessionStats? stats = null)
     {
-        if (_bumpers is null || schedule.Following(ahead) is not { } next || next.Program.IsPlaceholder)
+        if (_bumpers is null || schedule.LeadAhead(ahead) <= TimeSpan.Zero || ContentFrom(schedule, ahead) is not { } named || named.Program.IsPlaceholder)
         {
             return;
         }
 
-        var (lead, transition) = schedule.BreakAhead(ahead);
-        if (lead > TimeSpan.Zero)
-        {
-            _bumpers.PrepareBreak(LooksOf(channel), next.Program, transition, OutputFor(stats).Width, stats?.LogoPath, BumperService.PrepareDelayFor(remaining), cancellationToken);
-        }
+        var current = LooksOf(channel);
+        _bumpers.Prepare(current, named.Program, OutputFor(stats).Width, stats?.LogoPath, BumperService.PrepareDelayFor(remaining), current.NextUpLook, cancellationToken);
     }
 
-    // The channel as configured now, for the look of its breaks; the session's own copy when it is gone.
+    // The item a Next up card at the given step names, and the card's Then line: the step itself, or for a bumper the
+    // item after it. The Then line is the next item after that one.
+    internal static (ProgramEntry? Named, BumperThen? Then) NextUpFor(IStreamSchedule schedule, StreamStep step)
+    {
+        if (!step.Program.IsBumper)
+        {
+            return (step.Program, ThenFor(ContentFrom(schedule, 1)));
+        }
+
+        var named = ContentFrom(schedule, 1);
+        return (named is { Program.IsPlaceholder: false } n ? n.Program : null, named is { } m ? ThenFor(ContentFrom(schedule, m.Ahead + 1)) : null);
+    }
+
+    // The first slot from this far ahead that is not a bumper (looking past at most three), with how far ahead it is.
+    private static (ProgramEntry Program, DateTime StartUtc, int Ahead)? ContentFrom(IStreamSchedule schedule, int ahead)
+    {
+        for (var i = ahead; i < ahead + 4; i++)
+        {
+            if (schedule.Following(i) is not { } next)
+            {
+                return null;
+            }
+
+            if (!next.Program.IsBumper)
+            {
+                return (next.Program, next.StartUtc, i);
+            }
+        }
+
+        return null;
+    }
+
+    // The Then line for a slot ahead, from ContentFrom.
+    private static BumperThen? ThenFor((ProgramEntry Program, DateTime StartUtc, int Ahead)? following)
+        => following is { } f ? ThenFor((f.Program, f.StartUtc)) : null;
+
+    // The channel as configured now, for the look of its cards; the session's own copy when it is gone.
     private Channel LooksOf(Channel channel) => (Plugin.Instance is null ? null : _channels.FindChannel(channel.Id)) ?? channel;
 
     /// <summary>
@@ -1409,7 +1443,7 @@ public class StreamSessionService
     internal static TimeSpan PlaceholderStart(TimeSpan intoWindow, TimeSpan card)
         => intoWindow > TimeSpan.Zero && card > TimeSpan.Zero ? TimeSpan.FromTicks(intoWindow.Ticks % card.Ticks) : TimeSpan.Zero;
 
-    // Whether a tune-in now lands in an Up Next bumper. Resolving the loop here costs the tune-in nothing extra: the
+    // Whether a tune-in now lands in a Next up card. Resolving the loop here costs the tune-in nothing extra: the
     // schedule is resolved right after the card anyway, and this leaves it in memory for that.
     private bool DuringBumper(Channel channel, DateTime nowUtc)
     {
@@ -1417,7 +1451,7 @@ public class StreamSessionService
         {
             var programs = _channels.ResolvePrograms(channel);
             return programs.Count > 0
-                && (ProgramLoop.LeadOf(programs) > 0 || channel.ShowTransitions)
+                && ProgramLoop.LeadOf(programs) > 0
                 && DuringBumper(_channels.BuildTimeline(channel, programs, nowUtc, nowUtc.AddTicks(1)), nowUtc);
         }
         catch (Exception ex)
@@ -1427,11 +1461,11 @@ public class StreamSessionService
         }
     }
 
-    // Plays the head of a slot before its item: the item's Up Next bumper when the slot is played from its start and
+    // Plays the head of a slot before its item: the item's Next up card when the slot is played from its start and
     // the bumper was rendered in time, otherwise black, for exactly the time left before the item starts. Returns
     // the timeline the item chains from. Should neither play, the item follows straight on (a little early, which
     // the per-item pacing absorbs) rather than the slot stalling.
-    private async Task<TimeSpan> StreamPrerollAsync(string ffmpeg, Channel channel, StreamStep step, BumperThen? then, TimeSpan length, TimeSpan timeline, Stream output, Func<double> burstSeconds, SessionStats? stats, CancellationToken cancellationToken)
+    private async Task<TimeSpan> StreamPrerollAsync(string ffmpeg, Channel channel, StreamStep step, ProgramEntry? named, BumperThen? then, TimeSpan length, TimeSpan timeline, Stream output, Func<double> burstSeconds, SessionStats? stats, CancellationToken cancellationToken)
     {
         if (_bumpers is null)
         {
@@ -1439,15 +1473,15 @@ public class StreamSessionService
         }
 
         var width = OutputFor(stats).Width;
-        var kind = step.Transition ? "Transition" : "Up Next";
-        var card = false;
-        var bumper = step.Offset <= TimeSpan.Zero ? _bumpers.TryGetBreak(LooksOf(channel), step.Program, step.Transition, width, stats?.LogoPath, out card) : null;
-        if (bumper is not null)
+        var current = LooksOf(channel);
+        var title = named?.Title ?? step.Program.Title;
+        var card = step.Offset <= TimeSpan.Zero && named is not null ? _bumpers.TryGetCached(current, named, width, stats?.LogoPath, current.NextUpLook) : null;
+        if (card is not null)
         {
-            // A card's Then line is drawn on now, from the schedule as it stands; with nothing known after the item
-            // its room on the card simply stays empty. A video has no room for it.
-            var overlay = then is null || !card ? null : _bumpers.ThenOverlay(bumper, step.Program, width, then);
-            var (played, end, _) = await StreamItemAsync(ffmpeg, channel, BumperService.ClipEntry(bumper, kind + ": " + step.Program.Title, width, BumperService.BumperLength.TotalSeconds), TimeSpan.Zero, timeline, output, burstSeconds, cancellationToken, stats, length, softwareDecodeOnly: true, overlayFilter: overlay).ConfigureAwait(false);
+            // The Then line is drawn on now, from the schedule as it stands; with nothing known after the item its
+            // room on the card simply stays empty.
+            var overlay = then is null ? null : _bumpers.ThenOverlay(card, named!, width, then);
+            var (played, end, _) = await StreamItemAsync(ffmpeg, channel, BumperService.ClipEntry(card, "Next up: " + title, width, BumperService.BumperLength.TotalSeconds), TimeSpan.Zero, timeline, output, burstSeconds, cancellationToken, stats, length, softwareDecodeOnly: true, overlayFilter: overlay).ConfigureAwait(false);
             if (played || cancellationToken.IsCancellationRequested)
             {
                 return played ? NextTimeline(timeline, length, end) : timeline;
@@ -1455,7 +1489,7 @@ public class StreamSessionService
         }
         else
         {
-            stats?.AppendLog((step.Offset > TimeSpan.Zero ? "Joined partway into" : "No rendered") + " " + kind + " break for \"" + step.Program.Title + "\"; black for " + length.TotalSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s");
+            stats?.AppendLog((step.Offset > TimeSpan.Zero ? "Joined partway into" : "No rendered") + " Next up card for \"" + title + "\"; black for " + length.TotalSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s");
         }
 
         var black = await _bumpers.EnsureBlackAsync(width, cancellationToken).ConfigureAwait(false);
@@ -1515,27 +1549,27 @@ public class StreamSessionService
     public async Task<bool> PrepareBumperLayerAsync(Channel channel, string? logoPath, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(channel);
-        if (!(channel.ShowBumpers || channel.ShowTransitions) || _bumpers is null)
+        if (ChannelService.LeadFor(channel) == 0 || _bumpers is null)
         {
             return true;
         }
 
         var width = CurrentOutput().Width;
         await _bumpers.EnsureBlackAsync(width, cancellationToken).ConfigureAwait(false);
-        var ready = true;
-        foreach (var (shown, transition) in new[] { (channel.ShowBumpers, false), (channel.ShowTransitions, true) })
-        {
-            var look = channel.LookFor(transition);
-            if (shown && look.Source == BreakSource.Card)
-            {
-                ready &= await _bumpers.PrepareLayerAsync(channel, width, logoPath, look, cancellationToken).ConfigureAwait(false);
-            }
-        }
-
-        return ready;
+        return await _bumpers.PrepareLayerAsync(channel, width, logoPath, channel.NextUpLook, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Deletes every channel's cached Up Next layer.</summary>
+    /// <summary>A still of a Next up card for the settings page, or <c>null</c> when it cannot be rendered.</summary>
+    /// <param name="channel">The channel.</param>
+    /// <param name="program">The item the card names.</param>
+    /// <param name="look">The look.</param>
+    /// <param name="logoPath">The channel's logo, or <c>null</c>.</param>
+    /// <param name="cancellationToken">Ends the render.</param>
+    /// <returns>The JPEG, or <c>null</c>.</returns>
+    public Task<byte[]?> RenderNextUpPreviewAsync(Channel channel, ProgramEntry program, BreakLook look, string? logoPath, CancellationToken cancellationToken)
+        => _bumpers is null ? Task.FromResult<byte[]?>(null) : _bumpers.RenderPreviewAsync(channel, program, look, logoPath, cancellationToken);
+
+    /// <summary>Deletes every channel's cached Next up layer.</summary>
     public void ClearBumperLayers() => _bumpers?.ClearLayers();
 
     /// <summary>
@@ -1718,7 +1752,10 @@ public class StreamSessionService
             var metadataSeconds = TimeSpan.FromTicks(program.DurationTicks).TotalSeconds;
             if (observed is { } seconds && Math.Abs(seconds - metadataSeconds) > 2)
             {
-                _channels.RecordObservedDuration(program.ItemId, seconds, program.Title, metadataSeconds);
+                if (!program.IsBumper)
+                {
+                    _channels.RecordObservedDuration(program.ItemId, seconds, program.Title, metadataSeconds);
+                }
             }
         }
 

@@ -390,7 +390,7 @@ public partial class ChannelService
             }
 
             var cached = JsonSerializer.Deserialize<CachedLoop>(bytes, ScheduleCacheJson);
-            return cached?.Programs is null ? null : new ProgramLoop(cached.Programs, cached.AnchorUtc, cached.LeadTicks);
+            return cached?.Programs is null ? null : new ProgramLoop(cached.Programs, cached.AnchorUtc, cached.LeadTicks, cached.NextUp, cached.Bumpers);
         }
         catch (Exception ex)
         {
@@ -415,9 +415,10 @@ public partial class ChannelService
         return '\0';
     }
 
-    // The on-disk schedule: the loop and its splice anchor (null when it was not spliced onto a previous build).
-    // A schedule written before bumpers existed has no lead, which reads as none.
-    private sealed record CachedLoop(DateTime? AnchorUtc, List<ProgramEntry>? Programs, long LeadTicks = 0);
+    // The on-disk schedule: the loop and its splice anchor (null when it was not spliced onto a previous build), its
+    // Next up card and the bumper videos a daypart chain picks from. A schedule written before the cards existed has
+    // no lead, which reads as none.
+    private sealed record CachedLoop(DateTime? AnchorUtc, List<ProgramEntry>? Programs, long LeadTicks = 0, NextUpPlacement NextUp = NextUpPlacement.AfterAll, List<ProgramEntry>? Bumpers = null);
 
     // Writes the schedule unless a cache clear landed since `generation` was captured (the schedule then reflects
     // the pre-save configuration). Returns false when the write was skipped for that reason.
@@ -443,7 +444,7 @@ public partial class ChannelService
                 temp = file + "." + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".tmp";
                 using (var stream = File.Create(temp))
                 {
-                    JsonSerializer.Serialize(stream, new CachedLoop(programs.AnchorUtc, programs.ToList(), programs.LeadTicks), ScheduleCacheJson);
+                    JsonSerializer.Serialize(stream, new CachedLoop(programs.AnchorUtc, programs.ToList(), programs.LeadTicks, programs.NextUp, programs.Bumpers.ToList()), ScheduleCacheJson);
                 }
 
                 File.Move(temp, file, overwrite: true);

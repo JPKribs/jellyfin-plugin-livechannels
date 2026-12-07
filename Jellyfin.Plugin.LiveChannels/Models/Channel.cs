@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace Jellyfin.Plugin.LiveChannels.Models;
 
@@ -115,22 +116,43 @@ public class Channel
     /// </summary>
     public SubtitleBurnInMode SubtitleBurnIn { get; set; } = SubtitleBurnInMode.Never;
 
-    /// <summary>Gets or sets a value indicating whether an Up Next break opens every item: 10 seconds showing the item's artwork, title, episode and rating, or a video from <see cref="UpNextLook"/>'s folder. The break is part of the item's slot on the guide (a one-hour movie airs in a slot of one hour and ten seconds), so it never pushes the item later. On by default.</summary>
-    public bool ShowBumpers { get; set; } = true;
+    /// <summary>Gets or sets where the Next up card plays: 10 seconds naming the next scheduled item, with its artwork, title, episode and rating. The card is part of the slot it opens on the guide (a one-hour movie airs in a slot of one hour and ten seconds), so it never pushes anything later.</summary>
+    public NextUpPlacement NextUpPlacement { get; set; } = NextUpPlacement.AfterAll;
 
-    /// <summary>Gets or sets the look of the Up Next break.</summary>
-    public BreakLook UpNextLook { get; set; } = new();
+    /// <summary>
+    /// Gets or sets a value indicating whether the channel shows Next up cards. Kept so settings saved before
+    /// <see cref="NextUpPlacement"/> existed load: a saved <c>false</c> turns the cards off.
+    /// </summary>
+    [JsonIgnore]
+    public bool ShowBumpers
+    {
+        get => NextUpPlacement != NextUpPlacement.Disabled;
+        set
+        {
+            if (!value)
+            {
+                NextUpPlacement = NextUpPlacement.Disabled;
+            }
+        }
+    }
 
-    /// <summary>Gets or sets a value indicating whether a transition break opens the first item after a time window changes: when a custom rating block starts or ends, and when a placeholder block ends. It takes the place of that item's Up Next break, and like it is part of the item's slot. A channel with no custom windows never has one.</summary>
-    public bool ShowTransitions { get; set; }
+    /// <summary>Gets or sets the look of the Next up card.</summary>
+    public BreakLook NextUpLook { get; set; } = new();
 
-    /// <summary>Gets or sets the look of the transition break.</summary>
-    public BreakLook TransitionLook { get; set; } = new() { Style = PlaceholderStyle.Static };
+    /// <summary>Gets or sets where bumpers air. A bumper is a video of its own in the schedule and the guide.</summary>
+    public BumperPlacement BumperPlacement { get; set; } = BumperPlacement.Disabled;
 
-    /// <summary>The look of a break.</summary>
-    /// <param name="transition">Whether the break is a transition rather than Up Next.</param>
-    /// <returns>The look.</returns>
-    public BreakLook LookFor(bool transition) => (transition ? TransitionLook : UpNextLook) ?? new BreakLook();
+    /// <summary>Gets or sets the bumper video on the server, or a folder of them.</summary>
+    public string BumperPath { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets how bumpers are picked from a folder.</summary>
+    public VideoOrder BumperOrder { get; set; } = VideoOrder.Random;
+
+    /// <summary>Gets or sets the name the guide gives a bumper.</summary>
+    public string BumperName { get; set; } = DefaultBumperName;
+
+    /// <summary>The guide name a bumper gets when none is set.</summary>
+    public const string DefaultBumperName = "Bumper";
 
     /// <summary>Gets or sets a value indicating whether the channel is served. Disabled channels are absent from Live TV and the guide.</summary>
     public bool Enabled { get; set; } = true;

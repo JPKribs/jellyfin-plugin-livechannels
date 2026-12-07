@@ -20,7 +20,7 @@ namespace Jellyfin.Plugin.LiveChannels.Services;
 /// back for as long as the block's window lasts. The scene (the style, the channel logo, and room for the message)
 /// is rendered by the Generate Buffer Cards task and cached in the assets folder of the plugin's stream root; the
 /// message is drawn onto it while it plays, so each airing names its own resume time and content without a render.
-/// A scene is a plain intermediate video the stream plays through the channel's own encoder, like an Up Next card,
+/// A scene is a plain intermediate video the stream plays through the channel's own encoder, like a Next up card,
 /// so one render serves every output setting of that frame size.
 /// </summary>
 public sealed class PlaceholderService : IDisposable

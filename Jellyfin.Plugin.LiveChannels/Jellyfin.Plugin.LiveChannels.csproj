@@ -58,7 +58,6 @@
     <JellyfinString Include="LabelMetadata" />
     <JellyfinString Include="LabelNumber" />
     <JellyfinString Include="LabelSize" />
-    <JellyfinString Include="LabelSource" />
     <JellyfinString Include="LabelTextColor" />
     <JellyfinString Include="LabelTitle" />
     <JellyfinString Include="LabelVideoCodec" />
@@ -74,6 +73,7 @@
     <JellyfinString Include="News" />
     <JellyfinString Include="None" />
     <JellyfinString Include="OptionRandom" />
+    <JellyfinString Include="Preview" />
     <JellyfinString Include="Off" />
     <JellyfinString Include="OptionSpecialEpisode" />
     <JellyfinString Include="People" />

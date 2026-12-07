@@ -139,8 +139,10 @@ public static class ConfigurationValidator
             person.Name ??= string.Empty;
         }
 
-        channel.UpNextLook = NormalizeLook(channel.UpNextLook, new BreakLook());
-        channel.TransitionLook = NormalizeLook(channel.TransitionLook, new Channel().TransitionLook);
+        channel.NextUpLook ??= new BreakLook();
+        channel.NextUpLook.MediaPath = (channel.NextUpLook.MediaPath ?? string.Empty).Trim();
+        channel.BumperPath = (channel.BumperPath ?? string.Empty).Trim();
+        channel.BumperName = string.IsNullOrWhiteSpace(channel.BumperName) ? Channel.DefaultBumperName : channel.BumperName.Trim();
 
         channel.RatingBlocks ??= new List<RatingBlock>();
         channel.RatingBlocks.RemoveAll(block => block is null);
@@ -304,35 +306,30 @@ public static class ConfigurationValidator
     }
 
     // A break look an API client left out gets the default, and its paths lose stray spaces.
-    private static BreakLook NormalizeLook(BreakLook? look, BreakLook fallback)
-    {
-        look ??= fallback;
-        look.MediaPath = (look.MediaPath ?? string.Empty).Trim();
-        look.VideoFolder = (look.VideoFolder ?? string.Empty).Trim();
-        return look;
-    }
-
-    // Each break look names a known source, style and order, a custom card names its file and a videos break its
-    // folder. Only that they are named: a file or folder that is missing (a share offline) shows black when the
-    // break comes, and must not block saving anything else.
+    // The Next up card and the bumpers name known placements, a known style and order, a custom card names its file
+    // and bumpers name their video or folder. Only that they are named: a file or folder that is missing (a share
+    // offline) shows black or airs no bumpers, and must not block saving anything else.
     private static void ValidateBreaks(Channel channel, string? language)
     {
-        foreach (var look in new[] { channel.UpNextLook, channel.TransitionLook })
+        if (!Enum.IsDefined(channel.NextUpPlacement) || !Enum.IsDefined(channel.NextUpLook.Style)
+            || !Enum.IsDefined(channel.BumperPlacement) || !Enum.IsDefined(channel.BumperOrder))
         {
-            if (!Enum.IsDefined(look.Source) || !Enum.IsDefined(look.Style) || !Enum.IsDefined(look.VideoOrder))
-            {
-                throw Reject(language, TranslationKeys.ErrorBreakLook, Describe(channel, language));
-            }
+            throw Reject(language, TranslationKeys.ErrorBreakLook, Describe(channel, language));
+        }
 
-            if (look.Source == BreakSource.Card && look.Style == PlaceholderStyle.Custom && string.IsNullOrWhiteSpace(look.MediaPath))
-            {
-                throw Reject(language, TranslationKeys.ErrorBreakNeedsPath, Describe(channel, language));
-            }
+        if (channel.NextUpPlacement != NextUpPlacement.Disabled && channel.NextUpLook.Style == PlaceholderStyle.Custom && string.IsNullOrWhiteSpace(channel.NextUpLook.MediaPath))
+        {
+            throw Reject(language, TranslationKeys.ErrorBreakNeedsPath, Describe(channel, language));
+        }
 
-            if (look.Source == BreakSource.Videos && string.IsNullOrWhiteSpace(look.VideoFolder))
-            {
-                throw Reject(language, TranslationKeys.ErrorBreakNeedsFolder, Describe(channel, language));
-            }
+        if (channel.BumperPlacement != BumperPlacement.Disabled && string.IsNullOrWhiteSpace(channel.BumperPath))
+        {
+            throw Reject(language, TranslationKeys.ErrorBumperNeedsPath, Describe(channel, language));
+        }
+
+        if (channel.BumperName.Length > MaxPlaceholderText)
+        {
+            throw Reject(language, TranslationKeys.ErrorPlaceholderTextTooLong, MaxPlaceholderText, Describe(channel, language));
         }
     }
 

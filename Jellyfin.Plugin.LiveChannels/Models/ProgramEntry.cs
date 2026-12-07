@@ -35,6 +35,9 @@ public sealed class ProgramEntry
     [JsonIgnore]
     public RatingBlock? Placeholder { get; init; }
 
+    /// <summary>Gets a value indicating whether the entry is a bumper: a video from the channel's bumper path, aired as its own entry between scheduled items.</summary>
+    public bool IsBumper { get; init; }
+
     /// <summary>Gets a value indicating whether the entry is a placeholder window rather than content.</summary>
     [JsonIgnore]
     public bool IsPlaceholder => Placeholder is not null;
@@ -61,16 +64,16 @@ public sealed class ProgramEntry
     /// <summary>Gets the official/parental rating, used for the guide's <c>rating</c>.</summary>
     public string? OfficialRating { get; init; }
 
-    /// <summary>Gets the parent series' official/parental rating for an episode, or <c>null</c>. The Up Next bumper shows an episode's series rating (an episode's own is often missing).</summary>
+    /// <summary>Gets the parent series' official/parental rating for an episode, or <c>null</c>. The Next up card shows an episode's series rating (an episode's own is often missing).</summary>
     public string? SeriesOfficialRating { get; init; }
 
-    /// <summary>Gets the item's tagline (a movie's one-line pitch), or <c>null</c>, shown on its Up Next bumper.</summary>
+    /// <summary>Gets the item's tagline (a movie's one-line pitch), or <c>null</c>, shown on its Next up card.</summary>
     public string? Tagline { get; init; }
 
-    /// <summary>Gets a music video's artists, shown under its title on its Up Next bumper; empty for anything else, and in schedules cached before they were recorded.</summary>
+    /// <summary>Gets a music video's artists, shown under its title on its Next up card; empty for anything else, and in schedules cached before they were recorded.</summary>
     public IReadOnlyList<string> Artists { get; init; } = Array.Empty<string>();
 
-    /// <summary>Gets the library item kind (e.g. <c>Episode</c>, <c>Movie</c>, <c>MusicVideo</c>, <c>Video</c>), or <c>null</c> in schedules cached before it was recorded. Chooses the Up Next bumper's layout.</summary>
+    /// <summary>Gets the library item kind (e.g. <c>Episode</c>, <c>Movie</c>, <c>MusicVideo</c>, <c>Video</c>), or <c>null</c> in schedules cached before it was recorded. Chooses the Next up card's layout.</summary>
     public string? ItemKind { get; init; }
 
     /// <summary>Gets the item's numeric inherited parental score (<c>null</c> when unrated), cached at guide refresh so time-of-day rating blocks can be applied when the schedule is built without re-querying the library.</summary>
@@ -222,13 +225,10 @@ public sealed class ScheduledProgram
     /// <summary>Gets the UTC stop time.</summary>
     public DateTime Stop { get; }
 
-    /// <summary>Gets the Up Next bumper that opens the slot (zero when there is none). The item itself starts this long after <see cref="Start"/>.</summary>
+    /// <summary>Gets the Next up card that opens the slot (zero when there is none). The entry itself starts this long after <see cref="Start"/>.</summary>
     public TimeSpan Lead { get; init; }
 
-    /// <summary>Gets a value indicating whether the slot opens a new time window, so its lead plays the transition break rather than the Up Next break.</summary>
-    public bool IsTransition { get; init; }
-
-    /// <summary>Gets the UTC time the item itself starts: the slot start plus the bumper lead.</summary>
+    /// <summary>Gets the UTC time the entry itself starts: the slot start plus the card lead.</summary>
     public DateTime ContentStart => Start + Lead;
 
     /// <summary>
