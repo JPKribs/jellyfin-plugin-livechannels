@@ -109,6 +109,8 @@ LIVECHANNELS_TEST_FFMPEG=/usr/lib/jellyfin-ffmpeg/ffmpeg dotnet test --filter "F
 
 Run it before a release, and after any change to a filter chain, an encoder choice, or hardware acceleration.
 
+The container restores Stolon from GitHub Packages, so `GITHUB_ACTOR` and `GITHUB_TOKEN` must be set, and the token needs the `read:packages` scope. A `gh auth token` without that scope fails the restore with a 403. Then run the same steps by hand with the cached `.nupkg` from `~/.nuget/packages/siphonophore.stolon/<version>/` mounted into the container, and point the private copy's `nuget.config` at it. Never change the repository's `nuget.config` for this.
+
 ## Config Pages
 
 A page is checked twice: in the harness, then on a real server. The harness alone never makes a page done.

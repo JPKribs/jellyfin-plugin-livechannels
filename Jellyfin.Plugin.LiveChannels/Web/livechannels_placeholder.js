@@ -412,7 +412,7 @@ export function bindBreaks(page, prefix, t, channelId) {
         function render() {
             var custom = style.value === 'Custom';
             if (placement.value === 'Disabled' || (custom && !media.value.trim())) return Promise.resolve(null);
-            var query = { channelId: channelId() || '', style: style.value, tone: tone.value, language: t.language };
+            var query = { channelId: channelId() || '', style: style.value, tone: tone.value };
             if (custom) {
                 query.mediaPath = media.value.trim();
                 query.showDetails = details.checked;
@@ -535,9 +535,6 @@ export function bindBreaks(page, prefix, t, channelId) {
             channel.BumperName = field('BumperName').value.trim() || 'Bumper';
             channel.BumpersInGuide = inGuide.checked;
             delete channel.ShowBumpers;
-            delete channel.ShowTransitions;
-            delete channel.UpNextLook;
-            delete channel.TransitionLook;
         },
         isValid: function () {
             return checks.map(function (check) { return check.check(); }).every(Boolean);

@@ -65,7 +65,7 @@ public class StreamSessionService
     /// <param name="encoder">The media encoder, used to locate ffmpeg.</param>
     /// <param name="channels">The channel service, used to resolve and schedule the channel's items.</param>
     /// <param name="encoders">The encoder resolver, used to pick software/hardware encoders.</param>
-    /// <param name="intros">The tune-in card cache, played ahead of the first item of a fresh session.</param>
+    /// <param name="intros">The warm up card cache, played ahead of the first item of a fresh session.</param>
     /// <param name="appPaths">The server paths; failure reports are written to its log directory.</param>
     /// <param name="logger">The logger.</param>
     /// <param name="bumpers">The Next up cards, played at the head of every slot of a channel that shows them; <c>null</c> plays black there instead.</param>
@@ -110,7 +110,7 @@ public class StreamSessionService
         // standby or restarted producer all encode the format its viewers set up for.
         OutputFor(stats);
 
-        // A fresh session opens on the tune-in card: its bytes go into the segmenter right now, before the
+        // A fresh session opens on the warm up card: its bytes go into the segmenter right now, before the
         // schedule is even resolved, so the first segment closes (and the tune-in completes) within a fraction of
         // a second while the real content is seeked and encoded behind it. The first producer then chains its
         // timeline from the card's true end exactly as every item chains from the previous one, and the
@@ -128,7 +128,7 @@ public class StreamSessionService
         }
         else if (timelineBase == TimeSpan.Zero && card is null)
         {
-            _logger.LogDebug("Live Channels: {Name}: no tune-in card is rendered for the current output settings yet; opening straight on content", channel.Name);
+            _logger.LogDebug("Live Channels: {Name}: no warm up card is rendered for the current output settings yet; opening straight on content", channel.Name);
         }
 
         if (card is { } intro)
@@ -144,14 +144,14 @@ public class StreamSessionService
                 await output.FlushAsync(cancellationToken).ConfigureAwait(false);
                 timelineBase = NextTimeline(TimeSpan.Zero, intro.Duration, intro.EndSeconds);
                 lead = intro.Duration;
-                _logger.LogDebug("Live Channels: {Name}: opened on the tune-in card ({Seconds:F1}s, content chains at {Timeline:F3}s)", channel.Name, intro.Duration.TotalSeconds, timelineBase.TotalSeconds);
+                _logger.LogDebug("Live Channels: {Name}: opened on the warm up card ({Seconds:F1}s, content chains at {Timeline:F3}s)", channel.Name, intro.Duration.TotalSeconds, timelineBase.TotalSeconds);
                 stats?.AppendLog("Tune-in card: " + intro.Duration.TotalSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s from " + intro.Path + ", content chains at " + timelineBase.TotalSeconds.ToString("F3", CultureInfo.InvariantCulture) + "s");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // The card could not be delivered (an unreadable cache file, or the segmenter has already gone):
                 // carry on without it; a dead segmenter fails the producer the same way a moment later.
-                _logger.LogWarning(ex, "Live Channels: {Name}: could not play the tune-in card; starting on content", channel.Name);
+                _logger.LogWarning(ex, "Live Channels: {Name}: could not play the warm up card; starting on content", channel.Name);
             }
         }
 
@@ -266,7 +266,7 @@ public class StreamSessionService
     internal static TimeSpan StandbyHold(int round, TimeSpan first)
         => TimeSpan.FromSeconds(Math.Min(StandbyHoldCeiling.TotalSeconds, first.TotalSeconds * Math.Pow(2, Math.Clamp(round, 0, 16))));
 
-    // Plays the channel's schedule from the timeline position given (where the tune-in card or a previous standby
+    // Plays the channel's schedule from the timeline position given (where the warm up card or a previous standby
     // left off) until the session is cancelled, returning null, or until nothing on the schedule can be played,
     // returning the timeline position standby should start from.
     private async Task<StandbyRequest?> StreamScheduleAsync(string ffmpeg, Channel channel, Stream output, SessionStats? stats, TimeSpan timelineBase, TimeSpan lead, bool openedOnCard, CancellationToken cancellationToken)
@@ -618,7 +618,7 @@ public class StreamSessionService
                 }
 
                 // Where on the schedule this run starts, and how much it bursts. The first run starts where the
-                // tune-in card ends (or where a restarted session's output ended) and bursts the head start minus
+                // warm up card ends (or where a restarted session's output ended) and bursts the head start minus
                 // any lead it already has. A later run resumes where the previous run's output actually ended,
                 // which ran ahead of the wall clock by up to the head start, and tops that lead back up; a reading
                 // that is implausible (or missing) falls back to plain "now" with the full head start.
@@ -1248,6 +1248,13 @@ public class StreamSessionService
     // gives it now, so a look saved mid-session shows from the next card. A card before a bumper names the item after it.
     private void PrepareCardAhead(Channel channel, IStreamSchedule schedule, int ahead, TimeSpan remaining, CancellationToken cancellationToken, SessionStats? stats = null)
     {
+        // With the card after the bumper, the bumper's own slot has no card: the next card opens the slot after it,
+        // and is made ready now, while this item plays, rather than in the bumper's few seconds.
+        if (_bumpers is not null && schedule.LeadAhead(ahead) <= TimeSpan.Zero && schedule.Following(ahead) is { } next && next.Program.IsBumper)
+        {
+            ahead++;
+        }
+
         if (_bumpers is null || schedule.LeadAhead(ahead) <= TimeSpan.Zero || ContentFrom(schedule, ahead) is not { } named || named.Program.IsPlaceholder)
         {
             return;

@@ -184,13 +184,13 @@
                                         <option value="OnConnection" data-str="OptionOnConnection">On connection</option>
                                         <option value="Disabled" data-str="Disabled">Disabled</option>
                                     </select>
-                                    <div class="fieldDescription" data-str="HelpWarmUpPlacement">On channel start plays a 10 second card with the logo, a countdown and a progress bar while a cold channel starts. On connection plays it for everyone who tunes in.</div>
+                                    <div class="fieldDescription" data-str="HelpWarmUpPlacement">Plays a 10 second card with the logo and a countdown while a channel starts, or for everyone who tunes in.</div>
                                 </div>
                                 <div id="warmUpFields" class="stolon-indent">
                                     <div class="selectContainer">
                                         <label class="selectLabel" for="warmUpStyle" data-str="LabelStyle">Style</label>
                                         <select is="emby-select" id="warmUpStyle"></select>
-                                        <div class="fieldDescription" data-str="HelpWarmUpStyle">The logo, countdown and progress bar are drawn over the style. A custom image, GIF or video fills the background.</div>
+                                        <div class="fieldDescription" data-str="HelpWarmUpStyle">Draws the logo and countdown over the style or a custom image, GIF or video.</div>
                                     </div>
                                     <div class="inputContainer" id="warmUpMediaRow">
                                         <label for="warmUpMedia" data-str="LabelPlaceholderMedia">Image, GIF or video</label>
@@ -211,7 +211,7 @@
                                             <option value="Hum" data-str="OptionHum">Hum</option>
                                             <option value="Silent" data-str="OptionSilent">Silent</option>
                                         </select>
-                                        <div class="fieldDescription" data-str="HelpCardTone">The sound the card plays.</div>
+                                        <div class="fieldDescription" data-str="HelpCardTone">Sets the sound the card plays.</div>
                                     </div>
                                     <div class="selectContainer">
                                         <label class="selectLabel" data-str="Preview">Preview</label>
@@ -228,13 +228,13 @@
                                         <option value="AfterBumpers" data-str="OptionAfterBumpers">After bumpers</option>
                                         <option value="Disabled" data-str="Disabled">Disabled</option>
                                     </select>
-                                    <div class="fieldDescription" data-str="HelpNextUpPlacement">A 10 second card naming the next scheduled item, once between every two items, before or after the bumper when bumpers are on. It has its own time in the guide, so nothing starts late.</div>
+                                    <div class="fieldDescription" data-str="HelpNextUpPlacement">Plays a 10 second card naming the next item, once between two items. It is part of that item's time in the guide, so nothing starts late.</div>
                                 </div>
                                 <div id="nextUpFields" class="stolon-indent">
                                     <div class="selectContainer">
                                         <label class="selectLabel" for="nextUpStyle" data-str="LabelStyle">Style</label>
                                         <select is="emby-select" id="nextUpStyle"></select>
-                                        <div class="fieldDescription" data-str="HelpBreakCard">The item's artwork, title, episode, rating, countdown and progress bar are drawn over the style. A custom image, GIF or video fills the background.</div>
+                                        <div class="fieldDescription" data-str="HelpBreakCard">Draws the item's artwork, title, rating and countdown over the style or a custom image, GIF or video.</div>
                                     </div>
                                     <div class="inputContainer" id="nextUpMediaRow">
                                         <label for="nextUpMedia" data-str="LabelPlaceholderMedia">Image, GIF or video</label>
@@ -255,7 +255,7 @@
                                             <option value="Hum" data-str="OptionHum">Hum</option>
                                             <option value="Silent" data-str="OptionSilent">Silent</option>
                                         </select>
-                                        <div class="fieldDescription" data-str="HelpCardTone">The sound the card plays.</div>
+                                        <div class="fieldDescription" data-str="HelpCardTone">Sets the sound the card plays.</div>
                                     </div>
                                     <div class="selectContainer">
                                         <label class="selectLabel" data-str="Preview">Preview</label>
@@ -272,7 +272,7 @@
                                         <option value="Random" data-str="OptionRandom">Random</option>
                                         <option value="Disabled" data-str="Disabled">Disabled</option>
                                     </select>
-                                    <div class="fieldDescription" data-str="HelpBumperPlacement">A video of its own between scheduled items. Between scheduling blocks plays one after each block of a series, each movie and each time window change, and Random after about one item in three.</div>
+                                    <div class="fieldDescription" data-str="HelpBumperPlacement">Plays a video of your own between scheduled items, after each block, after every item, or after about one item in three.</div>
                                 </div>
                                 <div id="bumperFields" class="stolon-indent">
                                     <div class="inputContainer">
@@ -292,7 +292,7 @@
                                             <input type="checkbox" is="emby-checkbox" id="bumpersInGuide" />
                                             <span class="checkboxLabel" data-str="LabelBumpersInGuide">Show bumpers in guide</span>
                                         </label>
-                                        <div class="fieldDescription" data-str="HelpBumpersInGuide">Off folds each bumper's time into the end of the item before it.</div>
+                                        <div class="fieldDescription" data-str="HelpBumpersInGuide">Lists each bumper in the guide. Off folds its time into the end of the item before it.</div>
                                     </div>
                                     <div class="inputContainer" id="bumperNameRow">
                                         <label for="bumperName" data-str="LabelGuideName">Guide name</label>

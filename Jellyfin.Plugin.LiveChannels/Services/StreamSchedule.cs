@@ -276,7 +276,7 @@ internal sealed class DaypartStreamSchedule : IStreamSchedule
     private List<ScheduledProgram> _window = new();
     private int _pos;
 
-    // The guide time playback joins the current slot at: the tune-in moment (advanced by the tune-in card) for the
+    // The guide time playback joins the current slot at: the tune-in moment (advanced by the warm up card) for the
     // first item, or the boundary a rebuilt loop was re-anchored at. Null once playing slots from their starts.
     private DateTime? _joinUtc;
 
@@ -294,7 +294,7 @@ internal sealed class DaypartStreamSchedule : IStreamSchedule
     /// <param name="channels">The channel service that builds the daypart timeline.</param>
     /// <param name="channel">The channel.</param>
     /// <param name="pool">The channel's program loop.</param>
-    /// <param name="startUtc">The guide time to join at: now, advanced by any tune-in card so content lands on the wall clock once the card ends.</param>
+    /// <param name="startUtc">The guide time to join at: now, advanced by any warm up card so content lands on the wall clock once the card ends.</param>
     /// <param name="follower">Watches for a rebuilt loop mid-session, or <c>null</c>.</param>
     public DaypartStreamSchedule(ChannelService channels, Channel channel, IReadOnlyList<ProgramEntry> pool, DateTime? startUtc = null, ProgramsFollower? follower = null)
     {

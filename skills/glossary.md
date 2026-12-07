@@ -84,10 +84,11 @@ The agreed name for every concept in this plugin. The UI, the docs, messages, an
 | Next up card | The 10 second card naming the next scheduled item, with its artwork, title, and what airs after | `BumperService` | Up Next break, interstitial |
 | Lead | The 10 second head of a slot where its Next up card plays, before its item | `ScheduledProgram.Lead` | Pre-roll, break |
 | Placement | Where a channel's Next up cards or bumpers air | `NextUpPlacement`, `BumperPlacement` | Mode, when |
-| Bumper | A video of the channel's own between scheduled items, its own guide entry at its real length unless folded into the item before it | `BumperLibrary`, `ProgramEntry.IsBumper`, `Channel.BumpersInGuide` | Transition, ident, filler |
+| Bumper | A video of the channel's own between scheduled items, its own guide entry at its real length unless folded into the item before it | `BumperLibrary`, `ProgramEntry.IsBumper`, `Channel.BumpersInGuide` | Ident, filler |
 | Tone | The sound a warm up or Next up card plays: Chord, Chime, Hum or Silent | `CardTone`, `BreakLook.Tone` | Jingle, sting, audio |
 | Layer | What every card of a channel shares: backdrop or scene, header and tone, drawn once and reused | `BumperService.EnsureLayerAsync` | Background, base clip |
-| Look | What a break plays: a card over a style, or a video from a folder | `BreakLook` | Theme, skin |
+| Look | How a warm up or Next up card is drawn: its style or custom file, whether its details show over that file, and its tone | `BreakLook` | Theme, skin |
+| Transitions | The channel section holding the warm up card, Next up cards and bumpers | `livechannels_placeholder.js` `bindBreaks` | Breaks, interstitials |
 | Standby card | The card a channel that cannot play shows, saying why | Standby | Error screen, offline card |
 | Buffer cards | The warm up card and what every Next up card shares, rendered ahead of time | `GenerateBufferCardsTask` | Pre-renders, assets |
 | Generate Buffer Cards | The scheduled task that renders buffer cards | `GenerateBufferCardsTask` | Card task |

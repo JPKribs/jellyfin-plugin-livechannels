@@ -17,12 +17,13 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.LiveChannels.Services;
 
 /// <summary>
-/// The Next up card: 10 seconds before each item showing its artwork, title, episode, details, review score and
-/// parental rating over the tune-in card's look, with a countdown and the soft chord. A bumper is part of its item's
-/// slot on the schedule, so it never pushes the item later. Bumpers are rendered only while someone watches: when
-/// an item starts playing, the next item's bumper renders in the background, and plays when the item ends if it is
+/// The Next up card: 10 seconds naming the next item, with its artwork, title, episode, details, review score and
+/// parental rating over the channel's layer, a countdown, a progress bar and the channel's tone. A card is part of
+/// its item's slot on the schedule, so it never pushes the item later. Cards are rendered only while someone
+/// watches: while an item plays, the next card renders in the background, and plays when the item ends if it is
 /// ready by then (otherwise the slot shows black until the next item starts on time). Everything rendered is cached
-/// in the assets folder of the plugin's stream root, and what has not been used for a few days is pruned.
+/// in the assets folder of the plugin's stream root: a card is deleted once it has played, each channel keeps a few
+/// cards and layers, and what has not been used for a few days is pruned.
 /// </summary>
 /// <remarks>
 /// A bumper is rendered to a plain intermediate video, not to the channel's output format: the stream plays it
@@ -64,6 +65,9 @@ public sealed class BumperService : IDisposable
     // The most layers a channel keeps: the one its cards use now, and the one before it, so switching a look back
     // does not render it again. Older ones belong to looks, logos or sizes no longer in use.
     internal const int LayersKept = 2;
+
+    // The most preview GIFs a folder keeps: enough for every style and tone an admin tries in one sitting.
+    internal const int PreviewsKept = 24;
 
     // Anything else unused for this long is deleted; the sweep runs at most this often.
     private static readonly TimeSpan KeepUnused = TimeSpan.FromDays(3);
@@ -165,7 +169,7 @@ public sealed class BumperService : IDisposable
     }
 
     /// <summary>
-    /// Renders the channel's Up Next layer (the backdrop, animated lines, scrim, "Up Next" header, logo and chord,
+    /// Renders the channel's Next up layer (the backdrop, animated lines, scrim, "Up Next" header, logo and chord,
     /// everything that is the same on every card of the channel) for a frame width when it is missing, so a bumper
     /// render at an item boundary only has to add the item's text, artwork and ratings. Driven by the "Generate
     /// Buffer Cards" scheduled task; a bumper render still builds the layer itself if the task has not.
@@ -191,7 +195,7 @@ public sealed class BumperService : IDisposable
         return await EnsureLayerAsync(ffmpeg, ChannelDir(channel), channel, w, h, logoPath, fonts, look, NextUpCaption, _logger, stop.Token).ConfigureAwait(false) is not null;
     }
 
-    /// <summary>Deletes every channel's cached Up Next layer, so the next "Generate Buffer Cards" run renders them afresh.</summary>
+    /// <summary>Deletes every channel's cached Next up layer, so the next "Generate Buffer Cards" run renders them afresh.</summary>
     public void ClearLayers()
     {
         try
@@ -206,11 +210,11 @@ public sealed class BumperService : IDisposable
                 TryDelete(file);
             }
 
-            _logger.LogInformation("Live Channels: cleared the cached Up Next layers");
+            _logger.LogInformation("Live Channels: cleared the cached Next up layers");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning(ex, "Live Channels: could not clear the cached Up Next layers");
+            _logger.LogWarning(ex, "Live Channels: could not clear the cached Next up layers");
         }
     }
 
@@ -351,9 +355,12 @@ public sealed class BumperService : IDisposable
         if (!ShowsDetails(look))
         {
             // A custom file with no details drawn over it: the card is the layer, the file and the tone alone.
+            // Copied beside its final name and moved into place whole, so a half-copied card is never played.
             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-            File.Copy(layer, output, overwrite: true);
             await File.WriteAllTextAsync(ShapePath(output), ArtShape.None.ToString(), cancellationToken).ConfigureAwait(false);
+            var copy = output + ".tmp";
+            File.Copy(layer, copy, overwrite: true);
+            File.Move(copy, output, overwrite: true);
             return true;
         }
 
@@ -463,13 +470,25 @@ public sealed class BumperService : IDisposable
                 return null;
             }
 
-            var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, BumperArguments.BuildGifArguments(clip, still), captureOutput: false, RenderPassTimeout, background: true, linked.Token).ConfigureAwait(false);
-            if (exit != 0 || !File.Exists(still))
+            // Written beside its final name and moved into place whole, so a cut-off GIF is never served from the cache.
+            var partial = still + ".tmp";
+            try
             {
-                _logger.LogWarning("Live Channels: the Next up preview for {Name} failed (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
-                return null;
+                var (exit, _, error) = await IntroService.RunProcessAsync(ffmpeg, BumperArguments.BuildGifArguments(clip, partial), captureOutput: false, RenderPassTimeout, background: true, linked.Token).ConfigureAwait(false);
+                if (exit != 0 || !File.Exists(partial) || new FileInfo(partial).Length == 0)
+                {
+                    _logger.LogWarning("Live Channels: the Next up preview for {Name} failed (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
+                    return null;
+                }
+
+                File.Move(partial, still, overwrite: true);
+            }
+            finally
+            {
+                TryDelete(partial);
             }
 
+            TrimPreviews(directory, _logger);
             return await File.ReadAllBytesAsync(still, linked.Token).ConfigureAwait(false);
         }
         finally
@@ -676,8 +695,12 @@ public sealed class BumperService : IDisposable
             return string.Empty;
         }
 
+        // A custom look also names the style actually drawn and the file's own stamp, so a file that was missing (and
+        // drawn as Default), comes back, or is replaced in place renders the cards again.
         var style = HasStyle(look)
-            ? "|" + look.Style.ToString() + (look.Style == PlaceholderStyle.Custom ? "|" + look.MediaPath + (look.ShowDetails ? string.Empty : "|bare") : string.Empty)
+            ? "|" + look.Style.ToString() + (look.Style == PlaceholderStyle.Custom
+                ? "|" + look.MediaPath + "|" + PlaceholderArguments.EffectiveStyle(look.Style, look.MediaPath).ToString() + "|" + IntroService.LogoStamp(look.MediaPath) + (look.ShowDetails ? string.Empty : "|bare")
+                : string.Empty)
             : string.Empty;
         return style + (look.Tone == CardTone.Chord ? string.Empty : "|" + look.Tone.ToString());
     }
@@ -821,6 +844,37 @@ public sealed class BumperService : IDisposable
         }
     }
 
+    /// <summary>
+    /// Keeps a folder's newest preview GIFs, up to <see cref="PreviewsKept"/>, and deletes the rest, with any partial
+    /// GIF a cancelled preview left behind an hour ago or more.
+    /// </summary>
+    /// <param name="directory">The previews' folder.</param>
+    /// <param name="logger">Where a failure is logged.</param>
+    internal static void TrimPreviews(string directory, ILogger logger)
+    {
+        try
+        {
+            if (!Directory.Exists(directory))
+            {
+                return;
+            }
+
+            var stale = Directory.EnumerateFiles(directory, "*.gif")
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .Skip(PreviewsKept)
+                .Concat(Directory.EnumerateFiles(directory, "*.tmp").Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow - TimeSpan.FromHours(1)))
+                .ToList();
+            foreach (var file in stale)
+            {
+                TryDelete(file, logger);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogDebug(ex, "Live Channels: could not trim the card previews in {Directory}", directory);
+        }
+    }
+
     // Keeps a channel's newest layers, up to LayersKept, and deletes the rest.
     internal void TrimLayers(string directory)
     {
@@ -884,6 +938,7 @@ public sealed class BumperService : IDisposable
             {
                 TrimCards(channel);
                 TrimLayers(channel);
+                TrimPreviews(channel, _logger);
             }
 
             var cutoff = DateTime.UtcNow - KeepUnused;

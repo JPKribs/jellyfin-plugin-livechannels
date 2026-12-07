@@ -684,8 +684,8 @@ public sealed partial class RecordingService : IDisposable
                 slot.Program.Title);
         }
 
-        // A placeholder window has nothing to record.
-        return slot is null || slot.Program.IsPlaceholder ? null : new ResolvedProgram(slot);
+        // A placeholder window and a bumper have nothing to record: neither is an item of the library.
+        return slot is null || slot.Program.IsPlaceholder || slot.Program.IsBumper ? null : new ResolvedProgram(slot);
     }
 
     /// <summary>

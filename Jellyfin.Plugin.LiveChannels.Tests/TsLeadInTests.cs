@@ -102,6 +102,27 @@ public class TsLeadInTests
         Assert.Equal(0, reader.Read(new byte[188], 0, 188));
     }
 
+    [Fact]
+    public void TheLeadIn_GivesUp_WhenTheStreamsStartTakesTooLong()
+    {
+        // A stream whose start never shows a timestamp: after the wait, it is served as it is, without the card.
+        var filler = new byte[188];
+        filler[0] = 0x47;
+        filler[1] = 0x1F;
+        filler[2] = 0xFF;
+        filler[3] = 0x10;
+        var clock = new SteppedClock();
+        using var reader = new LeadInStream(new MemoryStream(filler), () => Pes(0x100, 0, pts: 3000), 10, null, clock);
+        var buffer = new byte[188];
+
+        Assert.Equal(0, reader.Read(buffer, 0, 188));
+        clock.Advance(LeadInStream.GiveUpAfter - TimeSpan.FromSeconds(1));
+        Assert.Equal(0, reader.Read(buffer, 0, 188));
+        clock.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal(188, reader.Read(buffer, 0, 188));
+        Assert.Equal(filler, buffer);
+    }
+
     private static byte[] Packets(params byte[][] packets) => packets.SelectMany(p => p).ToArray();
 
     // One 188-byte packet starting a PES packet, with an optional PCR in its adaptation field.
@@ -164,5 +185,17 @@ public class TsLeadInTests
         var at = (packet[3] & 0x20) != 0 ? 5 + packet[4] : 4;
         var pes = packet[at..];
         return (Read(pes[9..]), (pes[7] >> 6) == 0x3 ? Read(pes[14..]) : null);
+    }
+
+    // A clock that moves only when told to.
+    private sealed class SteppedClock : TimeProvider
+    {
+        private long _ticks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public void Advance(TimeSpan by) => _ticks += by.Ticks;
+
+        public override long GetTimestamp() => _ticks;
     }
 }

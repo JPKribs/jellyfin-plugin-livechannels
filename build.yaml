@@ -1,7 +1,7 @@
 ---
 name: "Live Channels"
 guid: "ac6940fb-aac6-4de8-b622-55a662e23658"
-version: "12.4.6.0"
+version: "12.4.7.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Build looping TV channels from your library."
@@ -14,14 +14,22 @@ artifacts:
 - "Jellyfin.Plugin.LiveChannels.dll"
 changelog:
   added:
-  - A Dashboard with a card for the channels, the titles in the Popular Channel, the sessions, and the live encode speed
+  - A Transitions section in each channel and in Popular, with the Warm up card, Next up cards and Bumpers
+  - Bumpers, videos of the channel's own that play in full between scheduling blocks, after every item, or after about one item in three, from a video or a folder, in random order or in order
+  - Show bumpers in guide, which lists each bumper under its Guide name, or folds its time into the item before it
+  - A Style for the warm up and Next up cards, drawn over the card's own lines, any placeholder style, or a custom image, GIF or video
+  - Show the logo and countdown over the file and Show the item's details over the file, which play a custom file alone when off
+  - A Tone for the warm up and Next up cards, Chord, Chime, Hum or Silent
+  - A looping Preview of each card, the Next up card naming a sample movie
   changed:
-  - The pages are tools in a sidebar, Dashboard, Channels, Popular, Sessions, Settings, and Troubleshooting, in place of tabs
-  - Stress test and Reset are in Troubleshooting, and Apply saves the recommended stream count
-  - The Popular Channel turns on and off with a large checkbox at the top of Popular
-  - Every page takes Stolon's look, with an icon tile on each section header
-  - A session's ffmpeg log opens in a sidecar at the side of the page
+  - The card shown while a channel starts is the Warm up card, with a Placement of On channel start, On connection, which also plays it for anyone who joins a channel already playing, or Disabled
+  - Show Up Next cards is now a Placement for Next up cards, Between items, Before bumpers, After bumpers, or Disabled, and a channel plays one card between two items
+  - The warm up and Next up cards share one look, with the same header, a countdown, and a progress bar along the bottom
+  - The artwork on a Next up card has a thin border, and the logo has more room around it
+  - A Next up card is deleted once it has played, and each channel keeps at most three cards and two backdrops
+  fixed:
+  - Card and bumper renders kept running after their stream closed or the server stopped. They stop with it
   developer:
-  - Uses Siphonophore.Stolon 12.4.33 in place of JPKribs.Jellyfin.Base, restored from GitHub Packages through nuget.config
-  - The Build and CodeQL workflows run their own jobs, and every workflow that restores passes the token the Stolon restore needs
-  - GET livechannels/popular counts the movies and episodes in the Popular Channel's loop
+  - Uses Siphonophore.Stolon 12.4.34
+  - GET livechannels/NextUpPreview and GET livechannels/WarmUpPreview return a looping GIF of a card in a style and tone, and take style, mediaPath, tone and showDetails
+  - Channels gain WarmUpPlacement, WarmUpLook, NextUpPlacement, NextUpLook, BumperPlacement, BumperPath, BumperOrder, BumperName and BumpersInGuide. A saved or imported ShowBumpers of false sets NextUpPlacement to Disabled

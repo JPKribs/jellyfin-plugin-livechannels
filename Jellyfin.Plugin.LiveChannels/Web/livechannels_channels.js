@@ -883,6 +883,10 @@ export default function (view) {
             ic.Sources = (ic.Sources || []).map(function (s) { delete s.__items; return s; });
             ic.Id = ic.Id || newId();
 
+            // An export from before Next up placements keeps its cards off: the server's JSON never reads ShowBumpers.
+            if (ic.ShowBumpers === false && !ic.NextUpPlacement) ic.NextUpPlacement = 'Disabled';
+            delete ic.ShowBumpers;
+
             var idx = indexByNumber(candidate, ic.Number);
             if (idx >= 0) {
                 ic.Id = candidate[idx].Id || ic.Id; // keep the slot's existing stable id

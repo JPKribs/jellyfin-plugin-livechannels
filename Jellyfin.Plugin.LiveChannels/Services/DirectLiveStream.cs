@@ -43,7 +43,7 @@ public sealed class DirectLiveStream : ILiveStream, IDirectStreamProvider
 
     /// <summary>
     /// How many segments behind the newest a reader joining a fresh session starts: the whole initial burst plus
-    /// the tune-in card ahead of it, so the oldest segment (the card, then the exact position the schedule asked
+    /// the warm up card ahead of it, so the oldest segment (the card, then the exact position the schedule asked
     /// for at tune-in) is where playback begins.
     /// </summary>
     public const int FreshStartBehind = (((int)StreamArguments.InitialBurstSeconds + (int)IntroService.IntroSeconds + StreamArguments.SegmentSeconds) / StreamArguments.SegmentSeconds) + 1;

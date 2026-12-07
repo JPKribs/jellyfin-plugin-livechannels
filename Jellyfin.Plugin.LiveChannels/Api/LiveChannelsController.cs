@@ -77,7 +77,6 @@ public class LiveChannelsController : ControllerBase
     /// <param name="mediaPath">The image, GIF or video on the server a Custom card is drawn over.</param>
     /// <param name="tone">The card's tone.</param>
     /// <param name="showDetails">Whether a Custom card draws its details over the file.</param>
-    /// <param name="language">The language the sample is named in.</param>
     /// <param name="cancellationToken">Ends the render when the page goes away.</param>
     /// <returns>The GIF; 400 for an unknown style or tone; 404 when it cannot be rendered. A Custom file that is missing shows the Default look, as the card itself does.</returns>
     [HttpGet("NextUpPreview")]
@@ -85,7 +84,7 @@ public class LiveChannelsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [Produces("image/gif")]
-    public async Task<ActionResult> NextUpPreview([FromQuery] string? channelId, [FromQuery] PlaceholderStyle style, [FromQuery] string? mediaPath, [FromQuery] CardTone tone, [FromQuery] bool? showDetails, [FromQuery] string? language, CancellationToken cancellationToken)
+    public async Task<ActionResult> NextUpPreview([FromQuery] string? channelId, [FromQuery] PlaceholderStyle style, [FromQuery] string? mediaPath, [FromQuery] CardTone tone, [FromQuery] bool? showDetails, CancellationToken cancellationToken)
     {
         if (!Enum.IsDefined(style) || !Enum.IsDefined(tone))
         {
@@ -93,7 +92,7 @@ public class LiveChannelsController : ControllerBase
         }
 
         var look = new BreakLook { Style = style, MediaPath = mediaPath?.Trim() ?? string.Empty, Tone = tone, ShowDetails = showDetails ?? true };
-        var gif = await _tv.RenderNextUpPreviewAsync(channelId, look, language, cancellationToken).ConfigureAwait(false);
+        var gif = await _tv.RenderNextUpPreviewAsync(channelId, look, cancellationToken).ConfigureAwait(false);
         return gif is null ? NotFound() : File(gif, "image/gif");
     }
 

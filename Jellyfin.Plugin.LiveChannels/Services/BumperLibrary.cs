@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Jellyfin.Plugin.LiveChannels.Models;
 using MediaBrowser.Controller.MediaEncoding;
 using Microsoft.Extensions.Logging;
@@ -16,7 +18,8 @@ namespace Jellyfin.Plugin.LiveChannels.Services;
 /// <summary>
 /// A channel's bumper videos as schedule entries: the video at the bumper path, or every video in that folder, each
 /// probed once (and again only when the file changes) for its length and formats, so a bumper airs and streams like
-/// any scheduled item. Read when the loop is built, never on the stream's path.
+/// any scheduled item. Read when the loop is built. A video that could not be read is tried again after
+/// <see cref="RetryFailedAfter"/>, so one starved probe on a busy server does not drop it for good.
 /// </summary>
 public sealed class BumperLibrary
 {
@@ -29,11 +32,17 @@ public sealed class BumperLibrary
         ".mp4", ".m4v", ".mkv", ".mov", ".webm", ".avi", ".ts", ".m2ts", ".mpg", ".mpeg", ".wmv"
     };
 
+    /// <summary>How long a video that could not be read is left out before it is probed again.</summary>
+    internal static readonly TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(10);
+
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(20);
+
+    // How many videos are probed at once when a folder is first read.
+    private const int ProbesAtOnce = 4;
 
     private readonly IMediaEncoder? _encoder;
     private readonly ILogger<BumperLibrary> _logger;
-    private readonly ConcurrentDictionary<string, Probe?> _probes = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (Probe? Probe, DateTime At)> _probes = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte> _warned = new(StringComparer.Ordinal);
 
     /// <summary>Initializes a new instance of the <see cref="BumperLibrary"/> class.</summary>
@@ -61,12 +70,31 @@ public sealed class BumperLibrary
 
         var path = channel.BumperPath.Trim();
         var name = string.IsNullOrWhiteSpace(channel.BumperName) ? Channel.DefaultBumperName : channel.BumperName.Trim();
-        var pool = new List<ProgramEntry>();
-        foreach (var file in ListVideos(path))
+        IReadOnlyList<string> files;
+        try
         {
-            if (ProbeOf(file) is { } probe)
+            files = ListVideos(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            if (_warned.TryAdd(path, 0))
             {
-                pool.Add(Entry(file, name, probe));
+                _logger.LogWarning(ex, "Live Channels: the bumper path {Path} for {Name} could not be read, so it airs no bumpers", path, channel.Name);
+            }
+
+            return Array.Empty<ProgramEntry>();
+        }
+
+        // Each video is probed on its own worker, a few at a time, and the pool keeps the folder's name order.
+        var probes = new Probe?[files.Count];
+        Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = ProbesAtOnce }, i => probes[i] = ProbeOf(files[i]));
+        ForgetUnlisted(files);
+        var pool = new List<ProgramEntry>();
+        for (var i = 0; i < files.Count; i++)
+        {
+            if (probes[i] is { } probe)
+            {
+                pool.Add(Entry(files[i], name, probe));
             }
         }
 
@@ -213,9 +241,34 @@ public sealed class BumperLibrary
         }
 
         var key = string.Join('|', path, info.Length.ToString(CultureInfo.InvariantCulture), info.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture));
-        return _probes.GetOrAdd(key, _ => RunProbe(path));
+        if (_probes.TryGetValue(key, out var known) && (known.Probe is not null || DateTime.UtcNow - known.At < RetryFailedAfter))
+        {
+            return known.Probe;
+        }
+
+        var probe = RunProbe(path);
+        _probes[key] = (probe, DateTime.UtcNow);
+        return probe;
     }
 
+    // Drops what is remembered about videos that were in a listed folder but are gone or have changed, so the
+    // memory follows the folders as they are.
+    private void ForgetUnlisted(IReadOnlyList<string> files)
+    {
+        var listed = new HashSet<string>(files, StringComparer.Ordinal);
+        var folders = new HashSet<string>(files.Select(f => Path.GetDirectoryName(f) ?? string.Empty), StringComparer.Ordinal);
+        foreach (var key in _probes.Keys)
+        {
+            var path = key[..key.IndexOf('|', StringComparison.Ordinal)];
+            if (folders.Contains(Path.GetDirectoryName(path) ?? string.Empty) && !listed.Contains(path))
+            {
+                _probes.TryRemove(key, out _);
+            }
+        }
+    }
+
+    // Runs ffprobe on one video at idle priority, waiting at most ProbeTimeout. The schedule build that asks is
+    // itself synchronous, so this blocks only its own worker thread and never waits on a task.
     private Probe? RunProbe(string path)
     {
         var ffprobe = _encoder?.ProbePath;
@@ -226,9 +279,46 @@ public sealed class BumperLibrary
 
         try
         {
-            var args = new[] { "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path };
-            var (exit, output, _) = IntroService.RunProcessAsync(ffprobe, args, captureOutput: true, ProbeTimeout, background: true).GetAwaiter().GetResult();
-            var probe = exit == 0 ? Parse(output) : null;
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = ffprobe,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            foreach (var arg in new[] { "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path })
+            {
+                startInfo.ArgumentList.Add(arg);
+            }
+
+            using var process = new Process { StartInfo = startInfo };
+            var output = new StringBuilder();
+            process.OutputDataReceived += (_, e) => output.AppendLine(e.Data);
+            process.ErrorDataReceived += (_, _) => { };
+            process.Start();
+            try
+            {
+                process.PriorityClass = ProcessPriorityClass.Idle;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException)
+            {
+                // It exited already, or the platform will not lower it: it still runs, just at normal priority.
+            }
+
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            if (!process.WaitForExit(ProbeTimeout))
+            {
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(IntroService.ReapTimeout);
+                _logger.LogWarning("Live Channels: the bumper {Path} took longer than {Seconds}s to read, so it is left out for now", path, ProbeTimeout.TotalSeconds);
+                return null;
+            }
+
+            // The timed wait returns before the output handlers drain; this one waits for them.
+            process.WaitForExit();
+            var probe = process.ExitCode == 0 ? Parse(output.ToString()) : null;
             if (probe is null)
             {
                 _logger.LogWarning("Live Channels: the bumper {Path} could not be read, so it is left out", path);
@@ -236,7 +326,7 @@ public sealed class BumperLibrary
 
             return probe;
         }
-        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException)
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             _logger.LogWarning(ex, "Live Channels: the bumper {Path} could not be read, so it is left out", path);
             return null;

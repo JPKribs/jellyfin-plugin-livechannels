@@ -362,7 +362,18 @@ public sealed class BumperCardTests : IDisposable
     {
         Assert.Equal(string.Empty, BumperService.LookStamp(new BreakLook()));
         Assert.Equal("|Hum", BumperService.LookStamp(new BreakLook { Tone = CardTone.Hum }));
-        Assert.Equal("|Custom|/m/a.gif|bare", BumperService.LookStamp(new BreakLook { Style = PlaceholderStyle.Custom, MediaPath = "/m/a.gif", ShowDetails = false }));
+        Assert.Equal("|Custom|/m/a.gif|Default|none|bare", BumperService.LookStamp(new BreakLook { Style = PlaceholderStyle.Custom, MediaPath = "/m/a.gif", ShowDetails = false }));
+
+        // A custom file that appears, or changes in place, changes the stamp, so its cards render again.
+        var file = Path.Combine(_dir, "card.gif");
+        var look = new BreakLook { Style = PlaceholderStyle.Custom, MediaPath = file };
+        var missing = BumperService.LookStamp(look);
+        File.WriteAllBytes(file, "GIF89a"u8.ToArray().Concat(new byte[32]).ToArray());
+        var present = BumperService.LookStamp(look);
+        Assert.NotEqual(missing, present);
+        Assert.Contains("|Custom|" + file + "|Custom|", present, StringComparison.Ordinal);
+        File.WriteAllBytes(file, "GIF89a"u8.ToArray().Concat(new byte[64]).ToArray());
+        Assert.NotEqual(present, BumperService.LookStamp(look));
 
         // Showing the details or not only matters over a custom file.
         Assert.Equal(BumperService.LookStamp(new BreakLook { Style = PlaceholderStyle.Rain }), BumperService.LookStamp(new BreakLook { Style = PlaceholderStyle.Rain, ShowDetails = false }));

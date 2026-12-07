@@ -337,7 +337,7 @@ public static class ConfigurationValidator
 
         if (channel.BumperName.Length > MaxPlaceholderText)
         {
-            throw Reject(language, TranslationKeys.ErrorPlaceholderTextTooLong, MaxPlaceholderText, Describe(channel, language));
+            throw Reject(language, TranslationKeys.ErrorBumperNameTooLong, MaxPlaceholderText, Describe(channel, language));
         }
     }
 
@@ -455,7 +455,7 @@ public static class ConfigurationValidator
             throw Reject(language, TranslationKeys.ErrorLogoTooLarge, channel.Name);
         }
 
-        // The logo is handed to ffmpeg (the tune-in card) and served to clients, so it must be an image in fact,
+        // The logo is handed to ffmpeg (the warm up card) and served to clients, so it must be an image in fact,
         // not just in name: its type is taken from its own bytes, which also keeps the stored content type (and so
         // the file extension and the type it is served as) honest.
         var type = ImageContentType(bytes);

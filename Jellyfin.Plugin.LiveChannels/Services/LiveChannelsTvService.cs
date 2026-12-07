@@ -129,7 +129,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
     /// <param name="channels">The channel service, used to resolve channels and their schedule.</param>
     /// <param name="streams">The stream session service, used to produce each channel's ffmpeg feed.</param>
     /// <param name="defaultLogo">The generated fallback-logo service.</param>
-    /// <param name="intros">The tune-in card cache, kept current at guide refresh and tune-in.</param>
+    /// <param name="intros">The warm up card cache, kept current at guide refresh and tune-in.</param>
     /// <param name="activity">The activity logger, used to record channel start/stop in Jellyfin's activity log.</param>
     /// <param name="timers">The timer store, backing the DVR timer surface.</param>
     /// <param name="recordings">The recording service, which fulfils timers by materializing their recordings.</param>
@@ -235,7 +235,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         }
     }
 
-    /// <summary>Deletes every cached tune-in card, Up Next layer and placeholder card, so the next "Generate Buffer Cards" run renders them all afresh.</summary>
+    /// <summary>Deletes every cached warm up card, Next up layer and placeholder card, so the next "Generate Buffer Cards" run renders them all afresh.</summary>
     public void ClearBufferCards()
     {
         _intros.ClearCache();
@@ -449,8 +449,11 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
 
         // A viewer joining a channel that is already playing opens on the warm up card too when the channel shows
         // it on every connection. A viewer who started the channel already has it at the head of the session.
+        // The card must be in the session's own output format: one rendered after the output settings changed would
+        // not play in front of it.
         var joinCard = joined && _channels.FindChannel(channelId) is { WarmUpPlacement: WarmUpPlacement.OnConnection } channel
-            ? _intros.TryGetCached(channel)
+            && _intros.TryGetCached(channel) is { } cached && string.Equals(cached.Profile, session.OutputProfile, StringComparison.Ordinal)
+            ? cached
             : null;
 
         // Handing Jellyfin our own ILiveStream (instead of a MediaSourceInfo it wraps itself) keeps the plugin in
@@ -593,7 +596,7 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
                 // below; the logo is usually cached, but its first-ever generation must not sit on the tune-in
                 // critical path.
                 var worker = StartProducer(channel, dir, cts, stats);
-                session = new LiveSession(liveStreamId, cts, worker, dir, channel.Name, channelId, channel.Number, DateTime.UtcNow, stats);
+                session = new LiveSession(liveStreamId, cts, worker, dir, channel.Name, channelId, channel.Number, DateTime.UtcNow, stats) { OutputProfile = _intros.CurrentProfileKey };
                 session.AddConsumer(liveStreamId);
                 _live[liveStreamId] = session;
                 _byChannel[channelId] = session;
@@ -615,8 +618,8 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
         // so the Sessions tool and the session's Next up cards can use it without re-resolving. In the background:
         // the logo's first-ever generation is an ffmpeg run, and the viewer must not wait on it (nor on a hung one)
         // before the playlist is handed over. Not tied to the request token: a client cancelling the tune must not
-        // leave the session with no logo for its whole life. Tune-in cards are not rendered here; the "Generate
-        // Buffer Cards" task does that, so a tune-in never starts a render.
+        // leave the session with no logo for its whole life. A warm up card missing for the channel's current look
+        // is queued to render in the background here too, for the next tune-in, never for this one.
         _ = AttachLogoAsync(session, channel);
 
         // Jellyfin probes the opened stream immediately, so wait until the segmenter has written the playlist and
@@ -1982,20 +1985,20 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
 
     /// <summary>
     /// A channel's Next up card in a look as a looping GIF, for the settings page. It always names a sample movie, so
-    /// the preview shows the card the same way whatever the schedule holds. <c>null</c> when it cannot be rendered.
+    /// the preview shows the card the same way whatever the schedule holds. The sample is named in English, as text
+    /// drawn into a card always is, since the card's fonts are Latin only. <c>null</c> when it cannot be rendered.
     /// </summary>
     /// <param name="channelId">The channel, or <c>null</c> for a channel not saved yet.</param>
     /// <param name="look">The look to show.</param>
-    /// <param name="language">The language the sample is named in.</param>
     /// <param name="cancellationToken">Ends the render.</param>
     /// <returns>The GIF, or <c>null</c>.</returns>
-    public async Task<byte[]?> RenderNextUpPreviewAsync(string? channelId, BreakLook look, string? language, CancellationToken cancellationToken)
+    public async Task<byte[]?> RenderNextUpPreviewAsync(string? channelId, BreakLook look, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(look);
         var saved = _channels.FindChannel(channelId);
         var channel = saved ?? new Channel { Id = "preview", Name = "Live Channels", Number = 0 };
         var logo = saved is null ? null : await EnsureLogoAsync(saved, cancellationToken).ConfigureAwait(false);
-        var program = new ProgramEntry(Guid.Empty, StolonTranslations.Format(TranslationKeys.PreviewSampleTitle, language), null, TimeSpan.FromMinutes(30).Ticks, null)
+        var program = new ProgramEntry(Guid.Empty, StolonTranslations.Format(TranslationKeys.PreviewSampleTitle, "en-us"), null, TimeSpan.FromMinutes(30).Ticks, null)
         {
             ItemKind = "Movie",
             IsMovie = true,
@@ -2122,6 +2125,9 @@ public sealed class LiveChannelsTvService : ILiveTvService, ISupportsNewTimerIds
     // consumer set and linger state are guarded by a lock so opens and closes on different threads stay consistent.
     internal sealed class LiveSession
     {
+        /// <summary>Gets the output profile the session was started with (see <see cref="IntroService.CurrentProfileKey"/>).</summary>
+        public string OutputProfile { get; init; } = string.Empty;
+
         private readonly object _gate = new();
         private readonly List<string> _consumers = new();
         private int _tornDown;

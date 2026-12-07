@@ -194,7 +194,9 @@ python3 -I server.py 8831 &
 PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core/index.mjs node shoot.mjs
 ```
 
-`node shoot.mjs "Stress Test" Sessions` retakes only the named files. Look at every PNG it writes before committing it. A new subject is one more entry in the `shots` list of `shoot.mjs`, and new sample data goes in `stub.js`.
+`node shoot.mjs "Stress Test" Sessions` retakes only the named files. Look at every PNG it writes before committing it.
+
+The card previews are looping GIFs that open on black while the card fades in, so a shot taken on load shows an empty frame. `next-up-preview.gif` and `warm-up-preview.gif` in the kit are real previews trimmed to start 5 seconds in. Make them again from the server's previews whenever the card's look changes. A new subject is one more entry in the `shots` list of `shoot.mjs`, and new sample data goes in `stub.js`.
 
 A full window shot names its tool with `tool`, which opens `harness.html?tool=<key>&chrome=1` and shows the tool inside the tool app. A section shot names one tool's registered page with `page`, which opens `harness.html?page=<name>` and shows that page alone. The **Stress Test** shot comes from the `livechannels_troubleshooting` page.
 

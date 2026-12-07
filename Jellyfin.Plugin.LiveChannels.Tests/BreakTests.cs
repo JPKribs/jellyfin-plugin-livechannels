@@ -375,6 +375,34 @@ public sealed class BreakTests : IDisposable
     }
 
     [Fact]
+    public void Library_HasNoBumpers_WhenTheFolderCannotBeRead()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var locked = Path.Combine(_dir, "locked");
+        Directory.CreateDirectory(locked);
+        File.WriteAllText(Path.Combine(locked, "a.mp4"), "x");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        try
+        {
+            if (Environment.UserName == "root")
+            {
+                return; // Root reads it anyway.
+            }
+
+            var library = new BumperLibrary(null, NullLogger<BumperLibrary>.Instance);
+            Assert.Empty(library.PoolFor(new Channel { Name = "Locked", BumperPlacement = BumperPlacement.Random, BumperPath = locked }));
+        }
+        finally
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
     public void Validator_AcceptsTheDefaults()
         => ConfigurationValidator.Validate(WithChannel(Channel()));
 

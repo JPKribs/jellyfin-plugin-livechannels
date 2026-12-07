@@ -17,20 +17,19 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.LiveChannels.Services;
 
 /// <summary>
-/// The tune-in card: a short pre-rendered clip (the channel's logo over an abstract animated backdrop, silent
-/// audio) that every fresh session plays first, so the viewer gets a picture the moment the tune-in completes while the real content
-/// is still being seeked into and encoded behind it. It is rendered once per channel in the channel's exact
-/// output format and cached; at tune-in its bytes are written straight into the segmenter as if it were the
-/// first item, and the first real producer chains its timeline from where the card ended, exactly the way
-/// every later item chains from the one before it. Nothing about the card is special to the delivery: it is
-/// just ten seconds of ordinary channel output that happen to exist before the encoder has produced any.
+/// The warm up card: a short pre-rendered clip (the Next up card's layer with "Starting Channel" beside the logo, a
+/// countdown and a progress bar, and the channel's tone) that a fresh session plays first, so the viewer gets a
+/// picture the moment the tune-in completes while the real content is still being seeked into and encoded behind
+/// it. It is rendered once per channel in the channel's exact output format and cached; at tune-in its bytes are
+/// written straight into the segmenter as if it were the first item, and the first real producer chains its
+/// timeline from where the card ended, exactly the way every later item chains from the one before it.
 /// </summary>
 /// <remarks>
-/// The card is produced in two passes so its elementary streams come out of the SAME encoder and arguments as
-/// every real item: a software pass renders the visual to a plain intermediate video, then that video is run
-/// through <see cref="StreamArguments.Build"/> like any library file. An intro encoded any other way would
-/// hand the stream its first SPS/PPS from a different encoder, and the seam into real content would be a
-/// parameter-set switch instead of a continuation.
+/// The card's visual is drawn first as a plain intermediate video, then run through
+/// <see cref="StreamArguments.Build"/> like any library file, so its elementary streams come out of the SAME
+/// encoder and arguments as every real item. A card encoded any other way would hand the stream its first SPS/PPS
+/// from a different encoder, and the seam into real content would be a parameter-set switch instead of a
+/// continuation.
 /// </remarks>
 public sealed class IntroService : IDisposable
 {
@@ -127,6 +126,9 @@ public sealed class IntroService : IDisposable
         _fontsDir = Path.Combine(PluginPaths.AssetsDir(appPaths), "fonts");
     }
 
+    /// <summary>Gets the key of the output profile cards are rendered for now: a card from another one does not fit the stream.</summary>
+    public string CurrentProfileKey => CurrentProfile().Key;
+
     /// <summary>
     /// Returns the channel's card if one is cached for the CURRENT output profile, else null. Never renders: a
     /// tune-in must not wait for a render, so a missing or stale card simply means this session plays without
@@ -152,7 +154,7 @@ public sealed class IntroService : IDisposable
                 return null;
             }
 
-            return new CachedIntro(ts, TimeSpan.FromSeconds(sidecar.DurationSeconds), sidecar.EndSeconds);
+            return new CachedIntro(ts, TimeSpan.FromSeconds(sidecar.DurationSeconds), sidecar.EndSeconds, sidecar.Profile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -228,12 +230,12 @@ public sealed class IntroService : IDisposable
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException && (cancellationToken.IsCancellationRequested || _shutdown.IsCancellationRequested))
         {
             // Stopped on purpose. The next run renders the card.
-            _logger.LogDebug("Live Channels: the tune-in card render for {Name} was stopped", channel.Name);
+            _logger.LogDebug("Live Channels: the warm up card render for {Name} was stopped", channel.Name);
         }
         catch (Exception ex)
         {
             // A card is a nicety: a failed render must never surface anywhere but the log.
-            _logger.LogWarning(ex, "Live Channels: could not render the tune-in card for {Name}", channel.Name);
+            _logger.LogWarning(ex, "Live Channels: could not render the warm up card for {Name}", channel.Name);
         }
         finally
         {
@@ -264,7 +266,7 @@ public sealed class IntroService : IDisposable
             var (exit, error) = await RunAsync(ffmpeg, args, cancellationToken).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(rendered) || new FileInfo(rendered).Length == 0)
             {
-                _logger.LogWarning("Live Channels: tune-in card encode failed for {Name} with {Encoder} (exit {Exit}): {Error}", channel.Name, profile.Video.Name, exit, error.Trim());
+                _logger.LogWarning("Live Channels: warm up card encode failed for {Name} with {Encoder} (exit {Exit}): {Error}", channel.Name, profile.Video.Name, exit, error.Trim());
                 return;
             }
 
@@ -280,7 +282,7 @@ public sealed class IntroService : IDisposable
             File.Move(sidecarTmp, SidecarPath(channel.Number), overwrite: true);
 
             _logger.LogDebug(
-                "Live Channels: rendered the tune-in card for {Name} ({Encoder}, ends at {End:F3}s) in {Seconds:F1}s",
+                "Live Channels: rendered the warm up card for {Name} ({Encoder}, ends at {End:F3}s) in {Seconds:F1}s",
                 channel.Name,
                 profile.Video.Name,
                 end,
@@ -314,6 +316,7 @@ public sealed class IntroService : IDisposable
         Directory.CreateDirectory(directory);
         var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('|', Revision.ToString(CultureInfo.InvariantCulture), LogoStamp(logoPath), BumperService.LookStamp(look)))))[..16].ToLowerInvariant();
         var still = Path.Combine(directory, key + ".gif");
+        var partial = still + ".tmp";
         if (File.Exists(still))
         {
             return await File.ReadAllBytesAsync(still, cancellationToken).ConfigureAwait(false);
@@ -330,19 +333,23 @@ public sealed class IntroService : IDisposable
                 return null;
             }
 
-            var (exit, error) = await RunAsync(ffmpeg, BumperArguments.BuildGifArguments(source, still), stop.Token).ConfigureAwait(false);
-            if (exit != 0 || !File.Exists(still))
+            // Written beside its final name and moved into place whole, so a cut-off GIF is never served from the cache.
+            var (exit, error) = await RunAsync(ffmpeg, BumperArguments.BuildGifArguments(source, partial), stop.Token).ConfigureAwait(false);
+            if (exit != 0 || !File.Exists(partial) || new FileInfo(partial).Length == 0)
             {
                 _logger.LogWarning("Live Channels: the warm up preview for {Name} failed (exit {Exit}): {Error}", channel.Name, exit, error.Trim());
                 return null;
             }
 
+            File.Move(partial, still, overwrite: true);
+            BumperService.TrimPreviews(directory, _logger);
             return await File.ReadAllBytesAsync(still, stop.Token).ConfigureAwait(false);
         }
         finally
         {
             _renderGate.Release();
             TryDelete(source);
+            TryDelete(partial);
         }
     }
 
@@ -361,6 +368,13 @@ public sealed class IntroService : IDisposable
         var (width, height) = FrameSize(frameWidth);
         var layers = Path.Combine(_root, "layers");
         Directory.CreateDirectory(layers);
+
+        // A layer lives only for one render, so anything here an hour old was left by a render that never finished.
+        foreach (var leftover in Directory.EnumerateFiles(layers).Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow - TimeSpan.FromHours(1)))
+        {
+            TryDelete(leftover);
+        }
+
         var layer = await BumperService.EnsureLayerAsync(ffmpeg, layers, channel, width, height, logoPath, fonts, look, CaptionText, _logger, cancellationToken).ConfigureAwait(false);
         if (layer is null)
         {
@@ -799,16 +813,17 @@ public sealed class IntroService : IDisposable
                 return;
             }
 
-            foreach (var file in Directory.EnumerateFiles(_root))
+            // The cards, and the previews and layers rendered for them.
+            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
             {
                 TryDelete(file);
             }
 
-            _logger.LogInformation("Live Channels: cleared the cached tune-in cards");
+            _logger.LogInformation("Live Channels: cleared the cached warm up cards");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning(ex, "Live Channels: could not clear the cached tune-in cards");
+            _logger.LogWarning(ex, "Live Channels: could not clear the cached warm up cards");
         }
     }
 
@@ -840,12 +855,12 @@ public sealed class IntroService : IDisposable
 }
 
 /// <summary>
-/// A cached tune-in card ready to be played.
+/// A cached warm up card ready to be played.
 /// </summary>
 /// <param name="Path">The MPEG-TS file holding the card.</param>
 /// <param name="Duration">The card's nominal length.</param>
 /// <param name="EndSeconds">The card's true end on its own timeline (the latest packet end across both streams), which the first real producer chains from.</param>
-public sealed record CachedIntro(string Path, TimeSpan Duration, double EndSeconds);
+public sealed record CachedIntro(string Path, TimeSpan Duration, double EndSeconds, string Profile = "");
 
 /// <summary>One of the card's lines: a sine wave described relative to the frame.</summary>
 /// <param name="Baseline">Vertical centre as a fraction of the frame height.</param>

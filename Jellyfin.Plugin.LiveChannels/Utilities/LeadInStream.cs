@@ -20,7 +20,13 @@ internal sealed class LeadInStream : Stream
     // Past this much without a timestamp the clip is left out and the stream is served as it is.
     private const int GiveUpBytes = 188 * 65536;
 
+    // Past this long waiting on the stream's start the clip is left out too, well inside the 30 seconds a player
+    // waits on a stream that returns nothing.
+    internal static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(10);
+
     private readonly Stream _inner;
+    private readonly TimeProvider _time;
+    private long? _waitingSince;
     private readonly Func<byte[]?> _clip;
     private readonly double _clipEndSeconds;
     private readonly Action<string>? _log;
@@ -38,11 +44,13 @@ internal sealed class LeadInStream : Stream
     /// <param name="clip">Reads the clip's bytes, or returns <c>null</c> when it cannot be read.</param>
     /// <param name="clipEndSeconds">Where the clip ends on its own timeline.</param>
     /// <param name="log">Optional sink for what was fitted.</param>
-    public LeadInStream(Stream inner, Func<byte[]?> clip, double clipEndSeconds, Action<string>? log = null)
+    /// <param name="time">The clock the wait is timed on, or <c>null</c> for the system's.</param>
+    public LeadInStream(Stream inner, Func<byte[]?> clip, double clipEndSeconds, Action<string>? log = null, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(inner);
         ArgumentNullException.ThrowIfNull(clip);
         _inner = inner;
+        _time = time ?? TimeProvider.System;
         _clip = clip;
         _clipEndSeconds = clipEndSeconds;
         _log = log;
@@ -181,7 +189,16 @@ internal sealed class LeadInStream : Stream
 
             if (_headLength < _head.Length)
             {
-                return false; // The stream has nothing more ready yet.
+                // The stream has nothing more ready yet: wait, but not past the point a player gives up on it.
+                _waitingSince ??= _time.GetTimestamp();
+                if (_time.GetElapsedTime(_waitingSince.Value) < GiveUpAfter)
+                {
+                    return false;
+                }
+
+                _log?.Invoke("the stream's start took too long to show its picture and sound; serving it without the warm up card");
+                Serve(null);
+                return true;
             }
 
             if (_head.Length >= GiveUpBytes)
