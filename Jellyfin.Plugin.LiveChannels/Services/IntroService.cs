@@ -48,7 +48,8 @@ public sealed class IntroService : IDisposable
     // the first thing Jellyfin probes on tune-in and the colour description it reads there is kept for the stream.
     // 7: the card plays the soft chord instead of silence.
     // 8: ten seconds, a "Starting in" countdown, and images read once per render.
-    private const int Revision = 8;
+    // 9: the progress bar along the bottom, under the countdown.
+    private const int Revision = 9;
 
     // The look: the logo sits top-leading inside a thin bordered frame with an inner gutter, over a slowly
     // drifting dark gradient on which two pairs of coloured lines draw in from the left and keep flowing.
@@ -348,7 +349,7 @@ public sealed class IntroService : IDisposable
     }
 
     // The card's visual as an ordinary video file: the backdrop and lines (or a style's scene), the logo and its
-    // caption, and the countdown.
+    // caption, the countdown and the progress bar.
     private async Task<bool> RenderSourceAsync(string ffmpeg, Channel channel, BreakLook? look, string? logoPath, int frameWidth, string prefix, string source, CancellationToken cancellationToken)
     {
         var labelFile = prefix + ".countdown-label.txt";
@@ -599,8 +600,8 @@ public sealed class IntroService : IDisposable
 
     /// <summary>
     /// The card's visual (see the overload above), with the "Starting in" countdown to the channel's content in the
-    /// bottom right when <paramref name="countdown"/> is given: the same placement, fonts and count as an Up Next
-    /// card's, each text read from a file.
+    /// bottom right and the progress bar along the bottom when <paramref name="countdown"/> is given: the same
+    /// placement, fonts, count and bar as a Next up card's, each text read from a file.
     /// </summary>
     /// <param name="logoPath">The channel logo, or <c>null</c>.</param>
     /// <param name="strips">The rendered strips and mask.</param>
@@ -710,7 +711,12 @@ public sealed class IntroService : IDisposable
         {
             filter += "[bg3]" + Countdown(count.Label, count.LabelFile, expand: false, x: count.Label.X.ToString(CultureInfo.InvariantCulture))
                 + "," + Countdown(BumperArguments.CountdownNumber(count.Number, IntroSeconds), count.NumberFile, expand: true, x: count.Number.X.ToString(CultureInfo.InvariantCulture) + "-tw")
-                + "[bg3c];";
+                + "[bg3t];";
+
+            // The progress bar under the countdown, as on the Next up card.
+            var barHeight = BumperLayout.BarHeightFor(height);
+            filter += BumperArguments.BarSource(width, barHeight, IntroSeconds) + "[bar];"
+                + "[bg3t][bar]overlay=x=" + BumperArguments.BarX(IntroSeconds) + ":y=" + (height - barHeight).ToString(CultureInfo.InvariantCulture) + ":format=auto[bg3c];";
         }
         else
         {

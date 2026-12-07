@@ -23,7 +23,7 @@ namespace Jellyfin.Plugin.LiveChannels.Tests;
 public class IntroCardTests
 {
     [Fact]
-    public void TheCardCountsDownToTheChannel_LikeAnUpNextCard()
+    public void TheCardCountsDownToTheChannel_WithTheBar_LikeANextUpCard()
     {
         var dir = Path.Combine(Path.GetTempPath(), "lc-card-" + Guid.NewGuid().ToString("N")[..8]);
         try
@@ -40,8 +40,15 @@ public class IntroCardTests
             Assert.Equal("%{eif:max(1,ceil(10-t)):d}", BumperArguments.CountdownNumber(number, IntroService.IntroSeconds).Text);
             Assert.Equal(1920 - 108, number.X);
 
+            // The bar along the bottom is the Next up card's.
+            var bar = BumperLayout.BarHeightFor(1080);
+            Assert.Contains(BumperArguments.BarSource(1920, bar, IntroService.IntroSeconds) + "[bar]", filter, StringComparison.Ordinal);
+            Assert.Contains("overlay=x=" + BumperArguments.BarX(IntroService.IntroSeconds) + ":y=" + (1080 - bar), filter, StringComparison.Ordinal);
+
             // Without one, the card is as before.
-            Assert.DoesNotContain("number.txt", string.Join(" ", IntroService.BuildSourceArguments(null, strips, "/tmp/out.mp4", null)), StringComparison.Ordinal);
+            var plain = string.Join(" ", IntroService.BuildSourceArguments(null, strips, "/tmp/out.mp4", null));
+            Assert.DoesNotContain("number.txt", plain, StringComparison.Ordinal);
+            Assert.DoesNotContain("[bar]", plain, StringComparison.Ordinal);
         }
         finally
         {

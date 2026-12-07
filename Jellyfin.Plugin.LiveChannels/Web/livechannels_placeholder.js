@@ -379,10 +379,12 @@ export function bindBreaks(page, prefix, t, channelId) {
     // name [string]: The card's field and setting name, 'WarmUp' or 'NextUp'.
     // fallback [string]: The placement a channel without one has.
     // endpoint [string]: The preview route.
+    // side [HTMLSelectElement]: Optional. Holds the saved placement while the placement select reads only
+    // Between items or Disabled.
     //
     // Output
     // [Object]: setValue(channel), apply(channel) and check.
-    function card(name, fallback, endpoint) {
+    function card(name, fallback, endpoint, side) {
         var placement = field(name + 'Placement');
         var style = field(name + 'Style');
         var media = field(name + 'Media');
@@ -426,21 +428,27 @@ export function bindBreaks(page, prefix, t, channelId) {
             check: needed(media),
             setValue: function (channel) {
                 var look = channel[name + 'Look'] || {};
-                placement.value = channel[name + 'Placement'] || fallback;
+                var value = channel[name + 'Placement'] || fallback;
+                if (side) {
+                    side.value = value === 'Disabled' ? fallback : value;
+                    value = value === 'Disabled' ? 'Disabled' : 'BetweenItems';
+                }
+
+                placement.value = value;
                 style.value = look.Style || 'Default';
                 media.value = look.MediaPath || '';
                 sync();
                 preview.update();
             },
             apply: function (channel) {
-                channel[name + 'Placement'] = placement.value;
+                channel[name + 'Placement'] = side && placement.value !== 'Disabled' ? side.value : placement.value;
                 channel[name + 'Look'] = { Style: style.value, MediaPath: media.value.trim() };
             }
         };
     }
 
     var warmUp = card('WarmUp', 'OnTuneIn', 'livechannels/WarmUpPreview');
-    var nextUp = card('NextUp', 'AfterAll', 'livechannels/NextUpPreview');
+    var nextUp = card('NextUp', 'BeforeBumpers', 'livechannels/NextUpPreview', field('NextUpBumpers'));
     var bumpers = field('BumperPlacement');
     var path = createFolderPicker({
         label: t.tr('LabelBumperPath'),
@@ -452,6 +460,7 @@ export function bindBreaks(page, prefix, t, channelId) {
 
     function syncBumpers() {
         field('BumperFields').classList.toggle('stolon-hidden', bumpers.value === 'Disabled');
+        field('NextUpBumpersRow').classList.toggle('stolon-hidden', bumpers.value === 'Disabled');
     }
 
     bumpers.addEventListener('change', syncBumpers);

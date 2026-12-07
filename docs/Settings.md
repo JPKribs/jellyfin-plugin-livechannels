@@ -138,7 +138,7 @@ The cards render with the other buffer cards (**Generate Buffer Cards** in Sched
 
 ### Transitions
 
-The **Transitions** section holds the **Warm up** card, **Next up** cards and **Bumpers**. Here Next up cards use the Rain style after all content, and bumpers play at random from a folder.
+The **Transitions** section holds the **Warm up** card, **Next up** cards and **Bumpers**. Here Next up cards use the Rain style and play before each bumper, and bumpers play at random from a folder.
 
 ![Channel Transitions](screenshots/Channel%20Transitions.png)
 
@@ -146,9 +146,9 @@ The **Transitions** section holds the **Warm up** card, **Next up** cards and **
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Placement** | **When tuning in** plays a 10 second card with the channel's logo and a "Starting in" countdown while the stream starts. **Disabled** opens straight on the channel's content. | When tuning in |
+| **Placement** | **When tuning in** plays a 10 second card with the channel's logo, a "Starting in" countdown and a progress bar along the bottom while the stream starts. **Disabled** opens straight on the channel's content. | When tuning in |
 | **Style** | What the card is drawn over: **Default** (the card's own flowing lines), or any placeholder style, **Static**, **Error**, **Ocean**, **Night sky**, **Lava lamp**, **Rain**, **Embers**, **Aurora**, or **Custom**. Busy styles and custom files are darkened so the logo and countdown read. | Default |
-| **Image, GIF or video** | For **Custom**, a path on the server, shown once Custom is picked. A GIF or video plays for 10 seconds, cut there if it is longer, and its sound is not played. | none |
+| **Image, GIF or video** | For **Custom**, a path on the server, shown once Custom is picked. It fills the background under the logo, countdown and bar. A GIF or video plays for 10 seconds, cut there if it is longer, and its sound is not played. | none |
 | **Preview** | A still of the card in the chosen style, with the channel's logo, or a sample before the channel is saved. | |
 
 The card renders with the other buffer cards, and again in the background the first time someone tunes in after its look changes. Until then a tune-in opens without it.
@@ -157,12 +157,13 @@ The card renders with the other buffer cards, and again in the background the fi
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Placement** | Where a 10 second card naming the next scheduled item plays: **After scheduled content**, **After bumper content**, **After all content**, or **Disabled**. The card is part of the following item's slot in the guide (a one hour movie airs in a slot of one hour and ten seconds), so nothing starts late. It always names the next scheduled item, never a bumper. Changing it moves the guide by 10 seconds per card from then on but never moves what is airing. | After all content |
+| **Placement** | **Between items** plays a 10 second card naming the next scheduled item, once between every two items. **Disabled** plays none. The card is part of the following slot in the guide (a one hour movie airs in a slot of one hour and ten seconds), so nothing starts late. It always names the next scheduled item, never a bumper. Changing it moves the guide by 10 seconds per card from then on but never moves what is airing. | Between items |
+| **With bumpers** | Where the card plays when a bumper comes between two items: **Before the bumper** or **After the bumper**. It plays once either way. Shown when **Bumpers** are on. | Before the bumper |
 | **Style** | What the card is drawn over: **Default** (the card's own flowing lines), or any placeholder style, **Static**, **Error**, **Ocean**, **Night sky**, **Lava lamp**, **Rain**, **Embers**, **Aurora**, or **Custom**. Busy styles and custom files are darkened so the card reads. | Default |
-| **Image, GIF or video** | For **Custom**, a path on the server, shown once Custom is picked. A GIF or video plays for 10 seconds, cut there if it is longer, and its sound is not played. A file that is missing when the card renders falls back to the Default look. | none |
+| **Image, GIF or video** | For **Custom**, a path on the server, shown once Custom is picked. It fills the background under the card's text, countdown and bar. A GIF or video plays for 10 seconds, cut there if it is longer, and its sound is not played. A file that is missing when the card renders falls back to the Default look. | none |
 | **Preview** | A still of the card in the chosen style, naming the channel's next item, or a sample title before the channel is saved. | |
 
-The card shows the item's artwork (a movie's poster; for anything else a landscape image, the episode's thumbnail or else the series backdrop, falling back to the series poster; each in a frame shaped like the image, or none), its title, season and episode (season 0 shows **Special**, a double episode shows its first number), episode name or tagline, year, genres, runtime and review score, with the parental rating in the top right (an episode shows its series' rating), a countdown, and a smaller **Then** line naming what airs after it and when. Cards are made ready while the previous item plays and are cached in the [Stream File Location](#session-limits). A card that was not ready in time shows black until its item starts. Changing only the style keeps every channel's schedule as it is.
+The card shows the item's artwork (a movie's poster; for anything else a landscape image, the episode's thumbnail or else the series backdrop, falling back to the series poster; each in a frame shaped like the image, or none), its title, season and episode (season 0 shows **Special**, a double episode shows its first number), episode name or tagline, year, genres, runtime and review score, with the parental rating in the top right (an episode shows its series' rating), a countdown with a progress bar along the bottom, and a smaller **Then** line naming what airs after it and when. Cards are made ready while the previous item plays and are cached in the [Stream File Location](#session-limits). A card that was not ready in time shows black until its item starts. Changing only the style keeps every channel's schedule as it is.
 
 #### Bumpers
 
@@ -217,7 +218,7 @@ The Popular tool with its Channel section open.
 | **Icon** | A Material Symbols name for the generated logo (this channel always uses the Symbol style). | diversity_1 |
 | **Show channel name on the generated logo** | As in **Channels**. | on |
 | **Subtitle burn in** | As in **Channels**. | Never |
-| **Warm up**, **Next up** and **Bumpers** | Placement, style, video or folder, video order and guide name, as in **Channels**. | Warm up when tuning in, Next up after all content, bumpers off |
+| **Warm up**, **Next up** and **Bumpers** | Placement, style, video or folder, video order and guide name, as in **Channels**. | Warm up when tuning in, Next up between items and before bumpers, bumpers off |
 | **Age ratings**, **Placeholder blocks**, and **Scheduling buffer** | As in **Channels**. Rating blocks select the population, so the channel keeps the top titles that are valid for the cap. | none |
 | **Category** | News or Sports tag. | None |
 | **Episodes per block**, **Episode order**, **Keep multipart episodes together** | As in **Channels**. | 4, Air order, on |
@@ -348,7 +349,7 @@ The test refuses to start while channel streams are active, and a viewer tuning 
 
 **Reset schedule.** A row led by a red icon tile, with a **Reset** button. Rebuilds everything from the current settings: it clears the cached schedules and buffer cards, then runs Jellyfin's Refresh Guide task (which rebuilds every schedule and the guide) and the **Generate Buffer Cards** task. The program on air keeps its slot. Use it to clear a stale schedule, like after changing a channel's filters.
 
-**Generate Buffer Cards.** A scheduled task in the Live TV section of **Dashboard > Scheduled Tasks**. For every enabled channel that does not have current ones, it renders the 10 second warm up card (the channel's logo and a "Starting in" countdown over its style, shown while the stream starts) and, on channels with Next up cards, everything those cards share: the animated backdrop, the "Up Next" header, the logo and the chord. The card before each item then only adds the item's text, artwork and ratings. It works from your channel settings rather than the guide. It runs at start-up and after **Reset schedule**, and you can run it by hand after changing a logo or the output settings. Tuning in never renders a card: a channel without one opens straight on its content.
+**Generate Buffer Cards.** A scheduled task in the Live TV section of **Dashboard > Scheduled Tasks**. For every enabled channel that does not have current ones, it renders the 10 second warm up card (the channel's logo, a "Starting in" countdown and a progress bar over its style, shown while the stream starts) and, on channels with Next up cards, everything those cards share: the animated backdrop, the "Up Next" header, the logo and the chord. The card before each item then only adds the item's text, artwork and ratings. It works from your channel settings rather than the guide. It runs at start-up and after **Reset schedule**, and you can run it by hand after changing a logo or the output settings. Tuning in never renders a card: a channel without one opens straight on its content.
 
 **Missing media files.** The guide still lists an item whose file was deleted or sits on storage that is offline. When a channel is tuned (or its encoder restarts), it starts on the program the guide shows, steps past a missing item to the next one, and leaves missing files out of the next 24 hours of its playlist. Skipping an item starts the next one early, so the picture can run ahead of the guide by up to the skipped item's length. A file that goes missing more than 24 hours ahead of a viewer who keeps watching can also put the stream out of step until the encoder restarts. A **Reset schedule** after removing or restoring media puts everything back in line.
 

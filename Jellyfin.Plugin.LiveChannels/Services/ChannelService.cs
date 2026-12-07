@@ -369,16 +369,12 @@ public partial class ChannelService
     }
 
     /// <summary>
-    /// The card lead a channel's loop carries: the Next up card's length when the channel shows it somewhere, else
-    /// none. Cards placed only after bumpers count as none on a channel without bumpers.
+    /// The card lead a channel's loop carries: the Next up card's length when the channel shows it, else none.
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <returns>The lead in ticks.</returns>
     internal static long LeadFor(Channel channel)
-        => channel.NextUpPlacement == NextUpPlacement.Disabled
-            || (channel.NextUpPlacement == NextUpPlacement.AfterBumpers && channel.BumperPlacement == BumperPlacement.Disabled)
-            ? 0
-            : BumperService.BumperLength.Ticks;
+        => channel.NextUpPlacement == NextUpPlacement.Disabled ? 0 : BumperService.BumperLength.Ticks;
 
     /// <summary>
     /// Releases a channel's in-memory schedule once it has no more active sessions, so an unwatched channel holds

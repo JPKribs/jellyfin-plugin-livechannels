@@ -306,7 +306,6 @@ internal static class BumperArguments
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(textFile);
-        var fps = Fps.ToString(CultureInfo.InvariantCulture);
         var seconds = F(Seconds);
         // The shape images and a still artwork are read once and held for the clip.
         var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y", "-i", layer };
@@ -413,8 +412,8 @@ internal static class BumperArguments
         Draw(CountdownNumber(layout.CountdownNumber, Seconds), I(layout.CountdownNumber.X) + "-tw", null, expand: true);
 
         // The progress bar slides across the bottom edge over the whole clip.
-        filter.Append("color=c=0x").Append(BumperLayout.Accent).Append(":s=").Append(I(layout.Width)).Append('x').Append(I(layout.BarHeight)).Append(":r=").Append(fps).Append(":d=").Append(seconds).Append(",format=rgba[bar];");
-        Overlay("[bar]", "'-W+W*clip(t/" + F(Seconds) + ",0,1)'", I(layout.Height - layout.BarHeight));
+        filter.Append(BarSource(layout.Width, layout.BarHeight, Seconds)).Append("[bar];");
+        Overlay("[bar]", BarX(Seconds), I(layout.Height - layout.BarHeight));
 
         filter.Append(Stage()).Append("fade=t=in:st=0:d=").Append(F(SceneFadeIn)).Append(",fade=t=out:st=").Append(F(Seconds - SceneFadeOut)).Append(":d=").Append(F(SceneFadeOut)).Append(',').Append(ToBt709).Append("[v]");
 
@@ -487,6 +486,19 @@ internal static class BumperArguments
         args.AddRange(Intermediate(output));
         return args;
     }
+
+    /// <summary>The progress bar along a card's bottom edge, as a filter source: the accent colour, as wide as the frame.</summary>
+    /// <param name="width">The frame width.</param>
+    /// <param name="barHeight">The bar's height (see <see cref="BumperLayout.BarHeightFor"/>).</param>
+    /// <param name="seconds">How long the card runs.</param>
+    /// <returns>The source, without an output pad.</returns>
+    internal static string BarSource(int width, int barHeight, double seconds)
+        => "color=c=0x" + BumperLayout.Accent + ":s=" + I(width) + "x" + I(barHeight) + ":r=" + I(Fps) + ":d=" + F(seconds) + ",format=rgba";
+
+    /// <summary>The bar's x position over time: it slides in from the left and fills the edge as the card ends.</summary>
+    /// <param name="seconds">How long the card runs.</param>
+    /// <returns>The overlay's x expression.</returns>
+    internal static string BarX(double seconds) => "'-W+W*clip(t/" + F(seconds) + ",0,1)'";
 
     /// <summary>The countdown number as a drawtext expansion: the whole seconds left of a clip, never zero.</summary>
     /// <param name="number">The number's placement.</param>

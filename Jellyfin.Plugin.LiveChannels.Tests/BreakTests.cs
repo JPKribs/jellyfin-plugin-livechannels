@@ -54,16 +54,16 @@ public sealed class BreakTests : IDisposable
     }
 
     [Theory]
-    [InlineData(NextUpPlacement.AfterScheduled, false, true)]
-    [InlineData(NextUpPlacement.AfterScheduled, true, false)]
-    [InlineData(NextUpPlacement.AfterBumpers, false, false)]
-    [InlineData(NextUpPlacement.AfterBumpers, true, true)]
-    [InlineData(NextUpPlacement.AfterAll, false, true)]
-    [InlineData(NextUpPlacement.AfterAll, true, true)]
-    [InlineData(NextUpPlacement.Disabled, false, false)]
-    [InlineData(NextUpPlacement.Disabled, true, false)]
-    public void NextUp_OpensTheSlotsItsPlacementNames(NextUpPlacement placement, bool afterBumper, bool opens)
-        => Assert.Equal(opens, placement.OpensAfter(afterBumper));
+    [InlineData(NextUpPlacement.BeforeBumpers, false, false, true)]
+    [InlineData(NextUpPlacement.BeforeBumpers, false, true, true)]
+    [InlineData(NextUpPlacement.BeforeBumpers, true, false, false)]
+    [InlineData(NextUpPlacement.AfterBumpers, false, false, true)]
+    [InlineData(NextUpPlacement.AfterBumpers, false, true, false)]
+    [InlineData(NextUpPlacement.AfterBumpers, true, false, true)]
+    [InlineData(NextUpPlacement.Disabled, false, false, false)]
+    [InlineData(NextUpPlacement.Disabled, true, false, false)]
+    public void NextUp_OpensTheSlotsItsPlacementNames(NextUpPlacement placement, bool afterBumper, bool isBumper, bool opens)
+        => Assert.Equal(opens, placement.Opens(afterBumper, isBumper));
 
     [Fact]
     public void Interleave_AfterEveryItem_PutsABumperAfterEachItem()
@@ -150,9 +150,8 @@ public sealed class BreakTests : IDisposable
     }
 
     [Theory]
-    [InlineData(NextUpPlacement.AfterScheduled, true, false)]
+    [InlineData(NextUpPlacement.BeforeBumpers, true, false)]
     [InlineData(NextUpPlacement.AfterBumpers, false, true)]
-    [InlineData(NextUpPlacement.AfterAll, true, true)]
     public void Loop_OpensEachSlotByWhatCameBefore(NextUpPlacement placement, bool cardAfterItem, bool cardAfterBumper)
     {
         var interleaved = BumperPicks.Interleave(Items(3), Pool(1), BumperPlacement.AfterEveryItem, VideoOrder.InOrder, "ch");
@@ -169,6 +168,34 @@ public sealed class BreakTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(NextUpPlacement.BeforeBumpers)]
+    [InlineData(NextUpPlacement.AfterBumpers)]
+    public void Loop_PlaysOneCardBetweenTwoItems_WithOrWithoutABumper(NextUpPlacement placement)
+    {
+        var interleaved = BumperPicks.Interleave(Items(12), Pool(2), BumperPlacement.Random, VideoOrder.InOrder, "ch");
+        var loop = new ProgramLoop(interleaved, Midnight, Card.Ticks, placement);
+
+        var schedule = ScheduleCalculator.BuildSchedule(loop, Midnight, Midnight.AddHours(24), Midnight);
+
+        // Every stretch from one item to the next (a bumper in between or not) holds exactly one card.
+        var cards = 0;
+        var gaps = 0;
+        foreach (var slot in schedule.Skip(1))
+        {
+            cards += slot.Lead > TimeSpan.Zero ? 1 : 0;
+            if (!slot.Program.IsBumper)
+            {
+                Assert.Equal(1, cards);
+                cards = 0;
+                gaps++;
+            }
+        }
+
+        Assert.Contains(schedule, s => s.Program.IsBumper);
+        Assert.True(gaps > 10);
+    }
+
     [Fact]
     public void Loop_WithNextUpDisabled_CarriesNoLead()
     {
@@ -181,7 +208,7 @@ public sealed class BreakTests : IDisposable
     {
         var series = Guid.NewGuid();
         var items = Enumerable.Range(0, 8).Select(i => new ProgramEntry(Guid.NewGuid(), "ep" + i, null, Hour.Ticks, "/media/ep" + i + ".mkv") { SeriesId = series, SeasonNumber = 1, EpisodeNumber = i + 1 }).ToList();
-        var loop = new ProgramLoop(items, null, 0, NextUpPlacement.AfterAll, Pool(2));
+        var loop = new ProgramLoop(items, null, 0, NextUpPlacement.BeforeBumpers, Pool(2));
 
         var schedule = DaypartSchedule.BuildResumable(loop, [], 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(6), "ch", null, out _, maxBlock: 2, exactStart: true, bumperPlacement: BumperPlacement.BetweenBlocks);
 
@@ -206,21 +233,23 @@ public sealed class BreakTests : IDisposable
     public void Daypart_Disabled_PlacesNoBumpers()
         => Assert.DoesNotContain(Walk(Items(8), BumperPlacement.Disabled), s => s.Program.IsBumper);
 
-    [Fact]
-    public void Daypart_CardsFollowTheNextUpPlacement()
+    [Theory]
+    [InlineData(NextUpPlacement.BeforeBumpers, true, false)]
+    [InlineData(NextUpPlacement.AfterBumpers, false, true)]
+    public void Daypart_CardsFollowTheNextUpPlacement(NextUpPlacement placement, bool cardOnBumper, bool cardOnItem)
     {
-        var loop = new ProgramLoop(Items(8), null, Card.Ticks, NextUpPlacement.AfterBumpers, Pool(2));
+        var loop = new ProgramLoop(Items(8), null, Card.Ticks, placement, Pool(2));
 
         var schedule = DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(6), "ch", null, out _, exactStart: true, bumperPlacement: BumperPlacement.AfterEveryItem);
 
-        Assert.All(schedule.Where(s => s.Program.IsBumper), s => Assert.Equal(TimeSpan.Zero, s.Lead));
-        Assert.All(schedule.Skip(1).Where(s => !s.Program.IsBumper), s => Assert.Equal(Card, s.Lead));
+        Assert.All(schedule.Where(s => s.Program.IsBumper), s => Assert.Equal(cardOnBumper ? Card : TimeSpan.Zero, s.Lead));
+        Assert.All(schedule.Skip(1).Where(s => !s.Program.IsBumper), s => Assert.Equal(cardOnItem ? Card : TimeSpan.Zero, s.Lead));
     }
 
     [Fact]
     public void Daypart_LeavesOutABumperThatWouldRunIntoAPlaceholder()
     {
-        var loop = new ProgramLoop(Items(8, TimeSpan.FromMinutes(30) - BumperLength), null, 0, NextUpPlacement.AfterAll, Pool(1));
+        var loop = new ProgramLoop(Items(8, TimeSpan.FromMinutes(30) - BumperLength), null, 0, NextUpPlacement.BeforeBumpers, Pool(1));
         var windows = new PlaceholderWindows([new RatingBlock { IsPlaceholder = true, Period = RatingBlockPeriod.Custom, StartMinutes = 60, EndMinutes = 90 }], TimeZoneInfo.Utc);
 
         var schedule = DaypartSchedule.BuildResumable(loop, [], 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(3), "ch", null, out _, exactStart: true, placeholders: windows, bumperPlacement: BumperPlacement.AfterEveryItem);
@@ -233,7 +262,7 @@ public sealed class BreakTests : IDisposable
     [Fact]
     public void Daypart_AResumedWalkMatchesAFreshOne()
     {
-        var loop = new ProgramLoop(Items(5, TimeSpan.FromMinutes(50)), null, Card.Ticks, NextUpPlacement.AfterAll, Pool(3));
+        var loop = new ProgramLoop(Items(5, TimeSpan.FromMinutes(50)), null, Card.Ticks, NextUpPlacement.BeforeBumpers, Pool(3));
         var whole = DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(12), "ch", null, out _, bumperPlacement: BumperPlacement.Random);
 
         var first = DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(3), "ch", null, out var state, bumperPlacement: BumperPlacement.Random);
@@ -258,7 +287,7 @@ public sealed class BreakTests : IDisposable
         var channel = new Channel { Id = "c", Number = 51, BumperPlacement = BumperPlacement.AfterEveryItem };
         var items = Items(3);
         var pool = Pool(2);
-        var before = new ProgramLoop(BumperPicks.Interleave(items, pool, BumperPlacement.AfterEveryItem, VideoOrder.InOrder, "c"), Midnight, Card.Ticks, NextUpPlacement.AfterAll, pool);
+        var before = new ProgramLoop(BumperPicks.Interleave(items, pool, BumperPlacement.AfterEveryItem, VideoOrder.InOrder, "c"), Midnight, Card.Ticks, NextUpPlacement.BeforeBumpers, pool);
         var airing = ScheduleCalculator.BuildSchedule(before, Midnight, Midnight.AddHours(2), Midnight).First(s => s.Program.IsBumper);
         var now = airing.Start + TimeSpan.FromSeconds(15);
 
@@ -399,7 +428,7 @@ public sealed class BreakTests : IDisposable
         Assert.False(Plugin.AffectsSchedule(looks, stored));
 
         var nextUp = WithChannel(Channel());
-        nextUp.Channels[0].NextUpPlacement = NextUpPlacement.AfterScheduled;
+        nextUp.Channels[0].NextUpPlacement = NextUpPlacement.AfterBumpers;
         Assert.True(Plugin.AffectsSchedule(nextUp, stored));
 
         var bumpers = WithChannel(Channel());
@@ -428,11 +457,11 @@ public sealed class BreakTests : IDisposable
     }
 
     [Fact]
-    public void Defaults_ShowCardsAfterAllContent_AndNoBumpers()
+    public void Defaults_ShowCardsBeforeBumpers_AndNoBumpers()
     {
         var channel = Channel();
         Assert.Equal(WarmUpPlacement.OnTuneIn, channel.WarmUpPlacement);
-        Assert.Equal(NextUpPlacement.AfterAll, channel.NextUpPlacement);
+        Assert.Equal(NextUpPlacement.BeforeBumpers, channel.NextUpPlacement);
         Assert.Equal(BumperPlacement.Disabled, channel.BumperPlacement);
         Assert.Equal("Bumper", channel.BumperName);
     }
@@ -442,16 +471,15 @@ public sealed class BreakTests : IDisposable
     {
         var channel = new Channel { ShowBumpers = false };
         Assert.Equal(NextUpPlacement.Disabled, channel.NextUpPlacement);
-        Assert.Equal(NextUpPlacement.AfterAll, new Channel { ShowBumpers = true }.NextUpPlacement);
+        Assert.Equal(NextUpPlacement.BeforeBumpers, new Channel { ShowBumpers = true }.NextUpPlacement);
     }
 
     [Fact]
-    public void LeadFor_CountsCardsAfterBumpers_OnlyWhenThereAreBumpers()
+    public void LeadFor_CountsTheCard_UnlessItIsOff()
     {
         Assert.Equal(Card.Ticks, ChannelService.LeadFor(new Channel()));
+        Assert.Equal(Card.Ticks, ChannelService.LeadFor(new Channel { NextUpPlacement = NextUpPlacement.AfterBumpers }));
         Assert.Equal(0, ChannelService.LeadFor(new Channel { NextUpPlacement = NextUpPlacement.Disabled }));
-        Assert.Equal(0, ChannelService.LeadFor(new Channel { NextUpPlacement = NextUpPlacement.AfterBumpers }));
-        Assert.Equal(Card.Ticks, ChannelService.LeadFor(new Channel { NextUpPlacement = NextUpPlacement.AfterBumpers, BumperPlacement = BumperPlacement.Random }));
     }
 
     [Fact]
@@ -467,7 +495,7 @@ public sealed class BreakTests : IDisposable
 
     private static IReadOnlyList<ScheduledProgram> Walk(IReadOnlyList<ProgramEntry> items, BumperPlacement placement, int hours = 6)
     {
-        var loop = new ProgramLoop(items, null, 0, NextUpPlacement.AfterAll, Pool(2));
+        var loop = new ProgramLoop(items, null, 0, NextUpPlacement.BeforeBumpers, Pool(2));
         return DaypartSchedule.BuildResumable(loop, Blocks, 0, TimeZoneInfo.Utc, Midnight, Midnight, Midnight.AddHours(hours), "ch", null, out _, exactStart: true, bumperPlacement: placement);
     }
 

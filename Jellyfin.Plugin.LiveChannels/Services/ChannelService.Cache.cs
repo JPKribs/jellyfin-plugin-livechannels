@@ -418,7 +418,7 @@ public partial class ChannelService
     // The on-disk schedule: the loop and its splice anchor (null when it was not spliced onto a previous build), its
     // Next up card and the bumper videos a daypart chain picks from. A schedule written before the cards existed has
     // no lead, which reads as none.
-    private sealed record CachedLoop(DateTime? AnchorUtc, List<ProgramEntry>? Programs, long LeadTicks = 0, NextUpPlacement NextUp = NextUpPlacement.AfterAll, List<ProgramEntry>? Bumpers = null);
+    private sealed record CachedLoop(DateTime? AnchorUtc, List<ProgramEntry>? Programs, long LeadTicks = 0, NextUpPlacement NextUp = NextUpPlacement.BeforeBumpers, List<ProgramEntry>? Bumpers = null);
 
     // Writes the schedule unless a cache clear landed since `generation` was captured (the schedule then reflects
     // the pre-save configuration). Returns false when the write was skipped for that reason.

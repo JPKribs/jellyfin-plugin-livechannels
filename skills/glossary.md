@@ -80,7 +80,7 @@ The agreed name for every concept in this plugin. The UI, the docs, messages, an
 
 | Term | Meaning | In Code | Not |
 | :--- | :--- | :--- | :--- |
-| Warm up card | The 10 second card with the logo and a countdown while a stream starts | `IntroService`, `Channel.WarmUpPlacement` | Tune-in card, intro, splash, start-up card |
+| Warm up card | The 10 second card with the logo, a countdown and a progress bar while a stream starts | `IntroService`, `Channel.WarmUpPlacement` | Tune-in card, intro, splash, start-up card |
 | Next up card | The 10 second card naming the next scheduled item, with its artwork, title, and what airs after | `BumperService` | Up Next break, interstitial |
 | Lead | The 10 second head of a slot where its Next up card plays, before its item | `ScheduledProgram.Lead` | Pre-roll, break |
 | Placement | Where a channel's Next up cards or bumpers air | `NextUpPlacement`, `BumperPlacement` | Mode, when |

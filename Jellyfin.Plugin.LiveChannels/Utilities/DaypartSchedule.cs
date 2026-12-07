@@ -251,7 +251,7 @@ public static class DaypartSchedule
             {
                 bumperDue = false;
                 var video = BumperPicks.Pick(pool, bumperOrder, placed, seed);
-                var cardTicks = ProgramLoop.LeadAfter(loop, afterBumper: false);
+                var cardTicks = ProgramLoop.LeadAfter(loop, afterBumper: false, isBumper: true);
                 var bumperStop = t + TimeSpan.FromTicks(video.DurationTicks + cardTicks);
                 if (video.DurationTicks > 0 && !(placeholders?.NextStartAfter(t) is { } blocked && blocked < bumperStop))
                 {
@@ -304,8 +304,8 @@ public static class DaypartSchedule
                 }
             }
 
-            // The slot opens with the Next up card when the channel shows it after what came before.
-            var leadTicks = ProgramLoop.LeadAfter(loop, afterBumper);
+            // The slot opens with the Next up card unless the card already played before the bumper ahead of it.
+            var leadTicks = ProgramLoop.LeadAfter(loop, afterBumper, isBumper: false);
 
             var stop = t + TimeSpan.FromTicks(item.DurationTicks + leadTicks);
             if (stop <= t)

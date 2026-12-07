@@ -114,7 +114,7 @@ function source(kind, lib, selection, genres, exclude, ids, collection) {
 function channel(o) {
     var base = { LogoData: '', LogoContentType: '', LogoStyle: 'Number', LogoSymbol: '', LogoShowName: true, AudioLanguage: '', RatingBlocks: [],
         TransitionWindowMinutes: 0, MinOfficialRating: '', MaxOfficialRating: '', IncludeUnrated: true, Category: 'None', Years: [], MinCommunityRating: 0,
-        MinCriticRating: 0, Studios: [], People: [], EpisodesPerBlock: 1, KeepMultiPartTogether: true, WarmUpPlacement: 'OnTuneIn', WarmUpLook: { Style: 'Default', MediaPath: '' }, NextUpPlacement: 'AfterAll', NextUpLook: { Style: 'Default', MediaPath: '' }, BumperPlacement: 'Disabled', BumperPath: '', BumperOrder: 'Random', BumperName: 'Bumper', IncludeEpisodes: true,
+        MinCriticRating: 0, Studios: [], People: [], EpisodesPerBlock: 1, KeepMultiPartTogether: true, WarmUpPlacement: 'OnTuneIn', WarmUpLook: { Style: 'Default', MediaPath: '' }, NextUpPlacement: 'BeforeBumpers', NextUpLook: { Style: 'Default', MediaPath: '' }, BumperPlacement: 'Disabled', BumperPath: '', BumperOrder: 'Random', BumperName: 'Bumper', IncludeEpisodes: true,
         IncludeMovies: true, IncludeSpecials: false, IncludeMusicVideos: true, IncludeHomeVideos: false, Shuffle: true, LoopMode: 'Shuffle',
         ShuffleEpisodes: false, FavorKind: 'None', FavorStrength: 'Moderate', SubtitleBurnIn: 'Never', Enabled: true };
     Object.keys(o).forEach(function (k) { base[k] = o[k]; });

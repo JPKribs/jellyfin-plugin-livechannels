@@ -338,9 +338,14 @@ internal sealed class BumperLayout
             BadgeRadius = P(8),
             CountdownLabel = label,
             CountdownNumber = number,
-            BarHeight = Math.Max(2, P(4)),
+            BarHeight = BarHeightFor(height),
         };
     }
+
+    /// <summary>The height of the progress bar along a card's bottom edge, the same on every card.</summary>
+    /// <param name="height">The frame height.</param>
+    /// <returns>The bar's height in pixels.</returns>
+    internal static int BarHeightFor(int height) => Math.Max(2, (int)Math.Round(4 * height / 720.0));
 
     /// <summary>
     /// The countdown, bottom right ("Starting in 7"), shared by the Next up card and the tune-in card: the number

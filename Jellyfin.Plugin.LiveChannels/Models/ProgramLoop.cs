@@ -11,8 +11,8 @@ namespace Jellyfin.Plugin.LiveChannels.Models;
 /// loop with no anchor is the legacy, unspliced form: free-running from the fixed epoch, or for a daypart
 /// channel the chain from the configuration-save anchor. A loop may also carry a lead: the Next up card that
 /// opens a slot, so that slot on the schedule is the card plus the entry, and the entry itself starts the card's
-/// length after its slot does. Which slots open with the card depends on <see cref="NextUp"/> and on whether the
-/// entry before is a bumper. A loop for a channel without time-of-day windows carries its bumpers as entries of
+/// length after its slot does. Which slots open with the card depends on <see cref="NextUp"/>, on whether the slot
+/// is a bumper and on whether the entry before is one: there is one card between two items either way. A loop for a channel without time-of-day windows carries its bumpers as entries of
 /// their own; a daypart channel's loop carries only content, and its chain places bumpers from <see cref="Bumpers"/>.
 /// </summary>
 public sealed class ProgramLoop : IReadOnlyList<ProgramEntry>
@@ -25,7 +25,7 @@ public sealed class ProgramLoop : IReadOnlyList<ProgramEntry>
     /// <param name="leadTicks">The length of the Next up card, in ticks (0 for none).</param>
     /// <param name="nextUp">Which slots open with the card.</param>
     /// <param name="bumpers">The bumper videos a daypart chain picks from, or <c>null</c> for none.</param>
-    public ProgramLoop(IReadOnlyList<ProgramEntry> items, DateTime? anchorUtc, long leadTicks = 0, NextUpPlacement nextUp = NextUpPlacement.AfterAll, IReadOnlyList<ProgramEntry>? bumpers = null)
+    public ProgramLoop(IReadOnlyList<ProgramEntry> items, DateTime? anchorUtc, long leadTicks = 0, NextUpPlacement nextUp = NextUpPlacement.BeforeBumpers, IReadOnlyList<ProgramEntry>? bumpers = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         _items = items;
@@ -80,7 +80,7 @@ public sealed class ProgramLoop : IReadOnlyList<ProgramEntry>
     /// <param name="programs">The loop.</param>
     /// <returns>The placement.</returns>
     public static NextUpPlacement NextUpOf(IReadOnlyList<ProgramEntry> programs)
-        => programs is ProgramLoop loop ? loop.NextUp : NextUpPlacement.AfterAll;
+        => programs is ProgramLoop loop ? loop.NextUp : NextUpPlacement.BeforeBumpers;
 
     /// <summary>The bumper videos of a loop (empty when it is not a <see cref="ProgramLoop"/> or has none).</summary>
     /// <param name="programs">The loop.</param>
@@ -88,14 +88,15 @@ public sealed class ProgramLoop : IReadOnlyList<ProgramEntry>
     public static IReadOnlyList<ProgramEntry> BumpersOf(IReadOnlyList<ProgramEntry> programs)
         => programs is ProgramLoop loop ? loop.Bumpers : Array.Empty<ProgramEntry>();
 
-    /// <summary>The card lead that opens a slot, given the kind of entry before it.</summary>
+    /// <summary>The card lead that opens a slot, given its kind and the kind of entry before it.</summary>
     /// <param name="programs">The loop.</param>
     /// <param name="afterBumper">Whether the entry before the slot is a bumper.</param>
+    /// <param name="isBumper">Whether the slot is a bumper.</param>
     /// <returns>The lead in ticks.</returns>
-    public static long LeadAfter(IReadOnlyList<ProgramEntry> programs, bool afterBumper)
+    public static long LeadAfter(IReadOnlyList<ProgramEntry> programs, bool afterBumper, bool isBumper)
     {
         var lead = LeadOf(programs);
-        return lead > 0 && NextUpOf(programs).OpensAfter(afterBumper) ? lead : 0;
+        return lead > 0 && NextUpOf(programs).Opens(afterBumper, isBumper) ? lead : 0;
     }
 
     /// <summary>The card lead that opens one item's slot, by the entry before it in the loop.</summary>
@@ -103,7 +104,7 @@ public sealed class ProgramLoop : IReadOnlyList<ProgramEntry>
     /// <param name="index">The item.</param>
     /// <returns>The lead in ticks.</returns>
     public static long LeadAt(IReadOnlyList<ProgramEntry> programs, int index)
-        => LeadOf(programs) == 0 ? 0 : LeadAfter(programs, programs[(index - 1 + programs.Count) % programs.Count].IsBumper);
+        => LeadOf(programs) == 0 ? 0 : LeadAfter(programs, programs[(index - 1 + programs.Count) % programs.Count].IsBumper, programs[index].IsBumper);
 
     /// <summary>The length of one item's slot on the schedule: its card lead plus the item itself.</summary>
     /// <param name="programs">The loop.</param>

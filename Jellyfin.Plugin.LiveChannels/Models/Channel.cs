@@ -123,7 +123,7 @@ public class Channel
     public BreakLook WarmUpLook { get; set; } = new();
 
     /// <summary>Gets or sets where the Next up card plays: 10 seconds naming the next scheduled item, with its artwork, title, episode and rating. The card is part of the slot it opens on the guide (a one-hour movie airs in a slot of one hour and ten seconds), so it never pushes anything later.</summary>
-    public NextUpPlacement NextUpPlacement { get; set; } = NextUpPlacement.AfterAll;
+    public NextUpPlacement NextUpPlacement { get; set; } = NextUpPlacement.BeforeBumpers;
 
     /// <summary>
     /// Gets or sets a value indicating whether the channel shows Next up cards. Kept so settings saved before

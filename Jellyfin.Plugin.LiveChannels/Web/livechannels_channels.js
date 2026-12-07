@@ -927,7 +927,7 @@ export default function (view) {
             Id: newId(), Name: '', Number: nextNumber(), LogoData: '', LogoContentType: '',
             LogoStyle: 'Number', LogoSymbol: '', LogoShowName: true,
             Sources: [], AudioLanguage: '', RatingBlocks: [], TransitionWindowMinutes: 0, MinOfficialRating: '', MaxOfficialRating: '', IncludeUnrated: true, Category: 'None',
-            EpisodesPerBlock: 1, KeepMultiPartTogether: true, WarmUpPlacement: 'OnTuneIn', NextUpPlacement: 'AfterAll', BumperPlacement: 'Disabled', BumperOrder: 'Random', BumperName: 'Bumper',
+            EpisodesPerBlock: 1, KeepMultiPartTogether: true, WarmUpPlacement: 'OnTuneIn', NextUpPlacement: 'BeforeBumpers', BumperPlacement: 'Disabled', BumperOrder: 'Random', BumperName: 'Bumper',
             IncludeEpisodes: true, IncludeMovies: true, IncludeSpecials: false, IncludeMusicVideos: true, IncludeHomeVideos: false, Shuffle: true, LoopMode: 'Shuffle', ShuffleEpisodes: false,
             FavorKind: 'None', FavorStrength: 'Moderate', SubtitleBurnIn: 'Never', Enabled: true
         });
