@@ -76,7 +76,7 @@ public sealed class BreakRenderTests : IDisposable
         var program = Episode();
         service.Prepare(Channel(), program, 1280, null);
         string? plain = null;
-        for (var i = 0; i < 600 && plain is null; i++)
+        for (var i = 0; i < 2400 && plain is null; i++)
         {
             Thread.Sleep(100);
             plain = service.TryGetCached(Channel(), program, 1280, null);

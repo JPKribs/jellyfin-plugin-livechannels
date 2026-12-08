@@ -212,7 +212,7 @@ public sealed class BumperRenderTests : IDisposable
 
         service.Prepare(Channel(), program, 1280, null);
         string? cached = null;
-        for (var i = 0; i < 600 && cached is null; i++)
+        for (var i = 0; i < 2400 && cached is null; i++)
         {
             await Task.Delay(100);
             cached = service.TryGetCached(Channel(), program, 1280, null);

@@ -67,7 +67,7 @@ public sealed class BumperStreamTests : IClassFixture<MediaFixtures>
         });
     }
 
-    [Fact(Timeout = 240000)]
+    [Fact(Timeout = 420000)]
     public async Task ASlotReachedFromThePreviousItem_PlaysItsBumper_ThenTheItem()
     {
         if (FfmpegHarness.Instance is not { } ff)
@@ -85,7 +85,7 @@ public sealed class BumperStreamTests : IClassFixture<MediaFixtures>
             var service = NewService(ff, out var bumpers);
             var width = StreamSessionService.OutputFor(null).Width;
             bumpers.Prepare(channel, second, width, null);
-            for (var i = 0; i < 1200 && bumpers.TryGetCached(channel, second, width, null) is null; i++)
+            for (var i = 0; i < 2400 && bumpers.TryGetCached(channel, second, width, null) is null; i++)
             {
                 await Task.Delay(100).ConfigureAwait(false);
             }

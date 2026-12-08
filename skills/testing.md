@@ -98,6 +98,7 @@ LIVECHANNELS_TEST_FFMPEG=/usr/lib/jellyfin-ffmpeg/ffmpeg dotnet test --filter "F
 
 * Report whether jellyfin-ffmpeg was found. A run without it proves nothing about the pipeline.
 * Keep each clip short, a few seconds, so the suite stays in minutes.
+* A test that waits on a background render allows four minutes. The suite renders in parallel, so on a two-core CI runner a card that takes ten seconds alone can take over a minute.
 
 ## The Jellyfin Image
 
