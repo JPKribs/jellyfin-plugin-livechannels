@@ -62,6 +62,9 @@ internal sealed class ProgramsFollower
 {
     private static readonly TimeSpan MinPollInterval = TimeSpan.FromSeconds(30);
 
+    // How long a schedule waits at an item boundary for a background re-resolve of the loop.
+    private static readonly TimeSpan DefaultBoundaryWait = TimeSpan.FromMilliseconds(200);
+
     private readonly Func<(Channel Channel, IReadOnlyList<ProgramEntry> Programs)?> _resolve;
     private readonly object _gate = new();
     private Task<(Channel Channel, IReadOnlyList<ProgramEntry> Programs)?>? _pending;
@@ -73,12 +76,17 @@ internal sealed class ProgramsFollower
     /// <param name="channel">The channel the session started with.</param>
     /// <param name="programs">The loop the session started with.</param>
     /// <param name="resolve">Resolves the channel's current configuration and loop, or <c>null</c> when the channel is gone.</param>
-    public ProgramsFollower(Channel channel, IReadOnlyList<ProgramEntry> programs, Func<(Channel Channel, IReadOnlyList<ProgramEntry> Programs)?> resolve)
+    /// <param name="boundaryWait">How long a schedule waits at an item boundary for a re-resolve, 200 ms when <c>null</c>.</param>
+    public ProgramsFollower(Channel channel, IReadOnlyList<ProgramEntry> programs, Func<(Channel Channel, IReadOnlyList<ProgramEntry> Programs)?> resolve, TimeSpan? boundaryWait = null)
     {
         Channel = channel;
         Programs = programs;
         _resolve = resolve;
+        BoundaryWait = boundaryWait ?? DefaultBoundaryWait;
     }
+
+    /// <summary>Gets how long a schedule waits at an item boundary for a re-resolve.</summary>
+    public TimeSpan BoundaryWait { get; }
 
     /// <summary>Gets the channel configuration the current loop was resolved for.</summary>
     public Channel Channel { get; private set; }
@@ -152,9 +160,6 @@ internal sealed class ProgramsFollower
 /// </summary>
 internal sealed class LoopStreamSchedule : IStreamSchedule
 {
-    // How long to wait at an item boundary for a background re-resolve of the loop.
-    private static readonly TimeSpan RefreshWait = TimeSpan.FromMilliseconds(200);
-
     private readonly ProgramsFollower? _follower;
     private IReadOnlyList<ProgramEntry> _programs;
     private int _index;
@@ -193,7 +198,7 @@ internal sealed class LoopStreamSchedule : IStreamSchedule
     {
         // The guide time the slot just played ends at, per the loop it was scheduled from.
         var boundary = _itemStartUtc + TimeSpan.FromTicks(ProgramLoop.SlotTicks(_programs, _index));
-        if (_follower?.TryTakeNewer(RefreshWait) is { } fresh)
+        if (_follower?.TryTakeNewer(_follower.BoundaryWait) is { } fresh)
         {
             _programs = fresh;
             (_index, _offset) = StreamScheduleMath.AtBoundary(fresh, boundary);
@@ -265,9 +270,6 @@ internal static class StreamScheduleMath
 internal sealed class DaypartStreamSchedule : IStreamSchedule
 {
     private static readonly TimeSpan Horizon = TimeSpan.FromHours(6);
-
-    // How long to wait at an item boundary for a background re-resolve of the loop.
-    private static readonly TimeSpan RefreshWait = TimeSpan.FromMilliseconds(200);
 
     private readonly ChannelService _channels;
     private readonly ProgramsFollower? _follower;
@@ -374,7 +376,7 @@ internal sealed class DaypartStreamSchedule : IStreamSchedule
     public void RejoinAfter(TimeSpan intoSlot, Channel? current)
     {
         var at = _window[_pos].Start + intoSlot;
-        if (_follower?.TryTakeNewer(RefreshWait) is { } fresh)
+        if (_follower?.TryTakeNewer(_follower.BoundaryWait) is { } fresh)
         {
             _pool = fresh;
         }
@@ -389,7 +391,7 @@ internal sealed class DaypartStreamSchedule : IStreamSchedule
     {
         _joinUtc = null;
         var end = _window[_pos].Stop;
-        if (_follower?.TryTakeNewer(RefreshWait) is { } fresh)
+        if (_follower?.TryTakeNewer(_follower.BoundaryWait) is { } fresh)
         {
             // The loop was rebuilt: walk the new chain from scratch and join it at this boundary, partway into
             // a slot if the rebuilt timeline does not happen to have a boundary here too.

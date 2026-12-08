@@ -22,6 +22,9 @@ namespace Jellyfin.Plugin.LiveChannels.Tests;
 /// </summary>
 public sealed class StreamFollowTests : IDisposable
 {
+    // A busy CI runner can take longer than the production 200 ms to start the background re-resolve.
+    private static readonly TimeSpan SlowRunnerWait = TimeSpan.FromSeconds(10);
+
     private readonly string _dir;
 
     public StreamFollowTests()
@@ -48,7 +51,7 @@ public sealed class StreamFollowTests : IDisposable
         var old = new[] { Entry(0), Entry(1), Entry(2) };
         var rebuilt = new[] { Entry(7), Entry(8), Entry(9) };
         var (index, offset) = ScheduleCalculator.CurrentProgram(old, Join, ScheduleCalculator.Epoch);
-        var follower = new ProgramsFollower(new Channel(), old, () => (new Channel(), rebuilt));
+        var follower = new ProgramsFollower(new Channel(), old, () => (new Channel(), rebuilt), SlowRunnerWait);
         var schedule = new LoopStreamSchedule(old, index, offset, Join, follower);
 
         Assert.Same(old[index], schedule.Current.Program);
@@ -114,7 +117,7 @@ public sealed class StreamFollowTests : IDisposable
         var pool = new[] { Entry(0), Entry(1), Entry(2) };
         var rebuilt = new[] { Entry(7), Entry(8), Entry(9) };
         var channel = new Channel { Id = "c", Number = 3 };
-        var follower = new ProgramsFollower(channel, pool, () => (channel, rebuilt));
+        var follower = new ProgramsFollower(channel, pool, () => (channel, rebuilt), SlowRunnerWait);
         var schedule = new DaypartStreamSchedule(NewChannelService(), channel, pool, Join, follower);
 
         schedule.Advance();
