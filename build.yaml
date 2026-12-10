@@ -1,7 +1,7 @@
 ---
 name: "Live Channels"
 guid: "ac6940fb-aac6-4de8-b622-55a662e23658"
-version: "12.4.7.1"
+version: "12.4.7.2"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "Build looping TV channels from your library."
@@ -13,5 +13,8 @@ owner: "JPKribs"
 artifacts:
 - "Jellyfin.Plugin.LiveChannels.dll"
 changelog:
+  fixed:
+  - Choosing an image with Upload on the Channels page did nothing. The chosen image is uploaded as the channel's logo
   developer:
-  - Uses Siphonophore.Stolon 12.4.37
+  - Uses Siphonophore.Stolon 12.4.38, whose file intake reads the chosen files before it clears the input
+  - The stream follow tests give the background re-resolve longer to finish, so slow CI runners pass
