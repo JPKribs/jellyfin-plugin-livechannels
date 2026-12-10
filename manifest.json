@@ -9,6 +9,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "12.4.7.2",
+        "changelog": "\n## Fixed\n- Choosing an image with Upload on the Channels page did nothing. The chosen image is uploaded as the channel's logo\n\n## Developer\n- Uses Siphonophore.Stolon 12.4.38, whose file intake reads the chosen files before it clears the input\n- The stream follow tests give the background re-resolve longer to finish, so slow CI runners pass",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/JPKribs/jellyfin-plugin-livechannels/releases/download/v12.4.7.2/jellyfin-plugin-livechannels-12.4.7.2.zip",
+        "checksum": "ba77fbdf6f70ef4b3e76fa469cef0b50",
+        "timestamp": "2026-12-10T03:22:09Z"
+      },
+      {
         "version": "12.4.7.1",
         "changelog": "\n## Developer\n- Uses Siphonophore.Stolon 12.4.37",
         "targetAbi": "12.4.0.0",
