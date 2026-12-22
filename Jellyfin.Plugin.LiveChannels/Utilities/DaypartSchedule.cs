@@ -220,7 +220,7 @@ public static class DaypartSchedule
             }
 
             t = TimeZoneInfo.ConvertTimeToUtc(anchorDayLocal, timeZone);
-            cursor = SeededStart(seed, anchorDayLocal, loop.Count);
+            cursor = SeededStart(seed, anchorDayLocal, FirstRoundLength(loop));
         }
 
         for (var walked = 0; walked < MaxWalk && t < toUtc && schedule.Count < MaxPrograms; walked++)
@@ -396,7 +396,7 @@ public static class DaypartSchedule
         return false;
     }
 
-    // How many consecutive items from start belong to the same series (capped), or 1 for a standalone item. With
+    // How many consecutive items from start belong to the same series and shuffled round (capped), or 1 for a standalone item. With
     // keepMultiPart a block that reaches the cap still runs on through the rest of a multi-part story, so (1)...(4)
     // air together; limit (the items left to scan) is never exceeded.
     private static int BlockLength(IReadOnlyList<ProgramEntry> loop, int start, int cap, int limit, bool keepMultiPart)
@@ -409,7 +409,7 @@ public static class DaypartSchedule
 
         cap = Math.Min(cap, limit);
         var length = 1;
-        while (length < cap && loop[(start + length) % loop.Count].SeriesId == series)
+        while (length < cap && loop[(start + length) % loop.Count].SeriesId == series && loop[(start + length) % loop.Count].Round == loop[start].Round)
         {
             length++;
         }
@@ -452,6 +452,19 @@ public static class DaypartSchedule
     }
 
     private static int Score(ProgramEntry entry) => entry.ParentalRatingValue ?? int.MaxValue;
+
+    // How many items the loop's first round holds: all of them unless the loop is shuffled over several rounds. The chain
+    // leads with one of these, so it has the whole loop ahead of it before it wraps.
+    private static int FirstRoundLength(IReadOnlyList<ProgramEntry> loop)
+    {
+        var length = 1;
+        while (length < loop.Count && loop[length].Round == loop[0].Round)
+        {
+            length++;
+        }
+
+        return length;
+    }
 
     // A stable start index into the loop for the chain's first pick, so different channels (and different anchor
     // days) lead with different content while the guide and stream still agree. FNV-1a of the channel seed and

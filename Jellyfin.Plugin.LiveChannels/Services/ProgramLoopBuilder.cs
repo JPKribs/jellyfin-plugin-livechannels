@@ -17,9 +17,10 @@ namespace Jellyfin.Plugin.LiveChannels.Services;
 /// <param name="ChannelId">Channel id, seeding the deterministic shuffle so the guide and stream agree.</param>
 /// <param name="FavorKind">A content type to weight more heavily in the shuffled loop, or <see cref="Models.FavorKind.None"/>.</param>
 /// <param name="FavorStrength">How strongly <paramref name="FavorKind"/> is favoured.</param>
-/// <param name="Rotation">A counter (e.g. days since an epoch) that advances which single block each series
-/// contributes in a shuffled loop, so the channel walks through a series over time. Stable within a built
-/// schedule (guide and stream agree); the caller bumps it each refresh.</param>
+/// <param name="Resume">Where the channel's previous loop had reached, so each series in a shuffled loop goes on with
+/// its next episode, or <c>null</c> to start afresh.</param>
+/// <param name="MinimumAirtime">How long a shuffled loop runs before it repeats when a series has more than one block,
+/// or <c>null</c> for <see cref="ProgramLoopBuilder.DefaultAirtime"/>.</param>
 public readonly record struct ChannelLoopOptions(
     int EpisodesPerBlock,
     bool KeepMultiPartTogether,
@@ -28,7 +29,8 @@ public readonly record struct ChannelLoopOptions(
     string ChannelId,
     FavorKind FavorKind = FavorKind.None,
     FavorStrength FavorStrength = FavorStrength.Moderate,
-    int Rotation = 0);
+    LoopResume? Resume = null,
+    TimeSpan? MinimumAirtime = null);
 
 /// <summary>
 /// Turns a channel's resolved items into the ordered loop it cycles through: episodes are grouped by series
@@ -37,6 +39,15 @@ public readonly record struct ChannelLoopOptions(
 /// </summary>
 public static class ProgramLoopBuilder
 {
+    /// <summary>
+    /// How long a shuffled loop runs before it repeats. It covers Jellyfin's longest guide (14 days) with a week to
+    /// spare for missed refreshes, and every guide refresh moves the loop on.
+    /// </summary>
+    public static readonly TimeSpan DefaultAirtime = TimeSpan.FromDays(21);
+
+    // Stops a channel of very short items from dealing rounds without end to reach its airtime.
+    private const int MaxEntries = 10000;
+
     // Trailing part markers: "Title (2)", "Title [2]", "Title - Part 2", "Title Pt. 2". Non-backtracking, so the
     // match runs in time linear in the title however it is written (a backtracking match of this pattern grows with
     // the square of the title's length).
@@ -60,6 +71,7 @@ public static class ProgramLoopBuilder
 
         var blockSize = Math.Max(1, options.EpisodesPerBlock);
         var blocks = new List<Block>();
+        var seriesUnits = new Dictionary<string, List<List<ProgramEntry>>>(StringComparer.Ordinal);
 
         // Standalone items (movies, videos) each become a one-item block.
         foreach (var item in items.Where(i => i.SeriesId is null))
@@ -87,7 +99,8 @@ public static class ProgramLoopBuilder
             }
 
             var name = ordered[0].SeriesName ?? ordered[0].Title ?? string.Empty;
-            var groupKey = "series:" + series.Key.ToString("N");
+            var groupKey = SeriesKey(series.Key);
+            seriesUnits[groupKey] = units;
             var seq = 0;
             var current = new List<ProgramEntry>();
             foreach (var unit in units)
@@ -102,27 +115,6 @@ public static class ProgramLoopBuilder
 
             if (current.Count > 0)
             {
-                // A shuffled loop airs ONE block per series, so a short tail block (nine episodes at four per
-                // block leave a lone ninth) would air as a single episode whenever the rotation lands on it. Fill
-                // it backwards with the units just before it (six to nine), whole units only and never past the
-                // block size, so the batch stays in air order and a multi-part story is never split. The
-                // ordered modes play the series straight through, where the tail is simply its last episodes.
-                if (options.Mode == LoopMode.Shuffle && seq > 0)
-                {
-                    var tailStart = units.Count - 1;
-                    var tailUnits = 0;
-                    for (var size = 0; tailStart >= 0 && size < current.Count; tailStart--)
-                    {
-                        size += units[tailStart].Count;
-                        tailUnits++;
-                    }
-
-                    for (var u = units.Count - 1 - tailUnits; u >= 0 && current.Count + units[u].Count <= blockSize; u--)
-                    {
-                        current.InsertRange(0, units[u]);
-                    }
-                }
-
                 blocks.Add(new Block(groupKey, name, seq, current));
             }
         }
@@ -138,70 +130,129 @@ public static class ProgramLoopBuilder
             return ordered.SelectMany(b => b.Items).ToList();
         }
 
-        // Each series contributes ONE block per loop, so One Piece and a twelve-episode show get equal footing and
-        // no series can dominate. Which block is the series' "current" one rotates with options.Rotation (a per-
-        // series offset keeps series from syncing), so the loop walks through each series over successive refreshes.
-        // A favoured content type is the one exception: its groups contribute a few blocks (a rotating window) so
-        // that type fills more of the loop. The chosen blocks are then ordered round-robin -- one block from each
-        // series per round, dealt in a stable per-channel order so a series never straddles a round boundary and the
-        // same show never plays twice in a row. Standalone items (movies, videos) are single blocks scattered across
-        // the rounds by their phase. Deterministic (seeded by channel id) so the guide projection and stream agree.
+        return Shuffle(blocks, seriesUnits, blockSize, options);
+    }
+
+    // Deals the shuffled loop in rounds. Every series airs one block a round and every movie or video airs once, so
+    // One Piece and a twelve-episode show get equal footing and no series can dominate. Each series goes on where its
+    // last block ended, so it airs all of its episodes before any repeats. A favoured content type is the one
+    // exception to the equal footing: a pass is then several rounds, the favoured groups air in all of them, and every
+    // other group airs in the one its phase picks. A rebuild starts from the round on air (see LoopResume) and
+    // deals the same rounds again, so an unchanged library gives an unchanged schedule.
+    private static List<ProgramEntry> Shuffle(List<Block> blocks, Dictionary<string, List<List<ProgramEntry>>> seriesUnits, int blockSize, ChannelLoopOptions options)
+    {
         var favorMultiplier = FavorMultiplier(blocks, options);
+        var roundsPerPass = options.FavorKind != FavorKind.None && blocks.Exists(b => KindOf(b) == options.FavorKind)
+            ? Math.Max(1, (int)Math.Round(favorMultiplier))
+            : 1;
 
-        var groups = blocks
-            .GroupBy(b => b.GroupKey, StringComparer.Ordinal)
-            .Select(g =>
-            {
-                var all = g.OrderBy(b => b.Seq).ToList();
-                var favored = options.FavorKind != FavorKind.None && KindOf(all[0]) == options.FavorKind;
-                // One block per series; a favoured type takes more (a rotating window, repeating its blocks if
-                // needed) so that type fills more of the loop.
-                var take = favored ? Math.Max(1, (int)Math.Round(favorMultiplier)) : 1;
-                var offset = (int)((uint)ShuffleKey(options.ChannelId, "rot:" + g.Key) % (uint)all.Count);
-                var start = (((options.Rotation + offset) % all.Count) + all.Count) % all.Count;
-                var window = new List<Block>(take);
-                for (var k = 0; k < take; k++)
-                {
-                    window.Add(all[(start + k) % all.Count]);
-                }
-
-                var phase = (uint)ShuffleKey(options.ChannelId, "phase:" + g.Key) / (double)uint.MaxValue;
-                return (Ordered: window, Slots: take, Phase: phase);
-            })
-            .ToList();
-
-        var maxRounds = groups.Max(g => g.Slots);
-        var placements = new List<(int Round, int Order, Block Block)>();
-        foreach (var g in groups)
+        var groups = new List<ShuffleGroup>();
+        foreach (var g in blocks.GroupBy(b => b.GroupKey, StringComparer.Ordinal))
         {
-            // A stable per-series order used in EVERY round, so each round deals the series in the same sequence.
-            // That keeps the same series from straddling a round boundary (round N ends on a different series than
-            // round N+1 begins) -- the only same-series run is the legitimate tail once all other series run out.
-            var order = ShuffleKey(options.ChannelId, "order:" + g.Ordered[0].GroupKey);
-            if (g.Slots <= 1)
+            var all = g.OrderBy(b => b.Seq).ToList();
+            var phase = (uint)ShuffleKey(options.ChannelId, "phase:" + g.Key) / (double)uint.MaxValue;
+            var group = new ShuffleGroup(
+                g.Key,
+                seriesUnits.TryGetValue(g.Key, out var units) ? units : new List<List<ProgramEntry>> { all[0].Items },
+                ShuffleKey(options.ChannelId, "order:" + g.Key),
+                KindOf(all[0]) == options.FavorKind ? null : Math.Min(roundsPerPass - 1, (int)(phase * roundsPerPass)));
+
+            // Series with nothing to resume start at different points, so they do not all open on episode one.
+            var first = all[(int)((uint)ShuffleKey(options.ChannelId, "rot:" + g.Key) % (uint)all.Count)].Items[0];
+            group.MoveTo(first.ItemId);
+            groups.Add(group);
+        }
+
+        groups = groups.OrderBy(g => g.Order).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+
+        var firstRound = Math.Max(0, options.Resume?.Round ?? 0);
+        if (options.Resume is { } resume)
+        {
+            ResumeSeries(groups, resume, firstRound, roundsPerPass, blockSize);
+        }
+
+        // Items that all fit in one pass need no more: the loop is the whole channel. Otherwise the loop holds at
+        // least two passes, so a rebuild always finds itself in a later round before the loop wraps.
+        var needsMore = blocks.Exists(b => b.Seq > 0);
+        var airtime = (options.MinimumAirtime ?? DefaultAirtime).Ticks;
+        var loop = new List<ProgramEntry>();
+        long aired = 0;
+        for (var pass = 0; pass == 0 || (needsMore && (pass == 1 || (aired < airtime && loop.Count < MaxEntries))); pass++)
+        {
+            for (var r = 0; r < roundsPerPass; r++)
             {
-                // A group with a single slot (a movie or video, or any series outside a favoured type): drop it into
-                // a round chosen by its phase so these scatter through the loop instead of all landing in the first
-                // round.
-                var round = Math.Min(maxRounds - 1, (int)(g.Phase * maxRounds));
-                placements.Add((round, order, g.Ordered[0]));
-            }
-            else
-            {
-                for (var r = 0; r < g.Slots; r++)
+                var round = firstRound + (pass * roundsPerPass) + r;
+                foreach (var group in DealOrder(groups, round, roundsPerPass, options.ChannelId))
                 {
-                    placements.Add((r, order, g.Ordered[r % g.Ordered.Count]));
+                    foreach (var item in group.Take(blockSize))
+                    {
+                        loop.Add(item.InRound(round));
+                        aired += item.DurationTicks;
+                    }
                 }
             }
         }
 
-        return placements
-            .OrderBy(p => p.Round)
-            .ThenBy(p => p.Order)
-            .ThenBy(p => p.Block.GroupKey, StringComparer.Ordinal)
-            .SelectMany(p => p.Block.Items)
-            .ToList();
+        return loop;
     }
+
+    // Puts each series at the episode the previous loop would have aired next. An episode that has left the library is
+    // passed over for the one after it. A series whose next block belongs to a later round has already aired in the
+    // round on air, so it steps back one block to fill its place in that round.
+    private static void ResumeSeries(List<ShuffleGroup> groups, LoopResume resume, int firstRound, int roundsPerPass, int blockSize)
+    {
+        var byKey = groups.ToDictionary(g => g.Key, StringComparer.Ordinal);
+        var placed = new HashSet<Guid>();
+        foreach (var next in resume.Upcoming)
+        {
+            if (next.SeriesId is not { } series || placed.Contains(series)
+                || !byKey.TryGetValue(SeriesKey(series), out var group) || !group.MoveTo(next.ItemId))
+            {
+                continue;
+            }
+
+            placed.Add(series);
+            if (next.Round > firstRound && group.AirsIn(firstRound, roundsPerPass))
+            {
+                group.StepBack(blockSize);
+            }
+        }
+    }
+
+    // The groups that air in a round, in order. Each half of the channel is shuffled on its own every round, so the
+    // order keeps changing and still at least half the channel airs between two airings of the same movie or series.
+    // The first round, and every round of a favoured loop (whose rounds hold different groups), keep the base order.
+    private static IEnumerable<ShuffleGroup> DealOrder(List<ShuffleGroup> groups, int round, int roundsPerPass, string channelId)
+    {
+        if (roundsPerPass > 1)
+        {
+            return groups.Where(g => g.AirsIn(round, roundsPerPass));
+        }
+
+        if (round == 0 || groups.Count < 3)
+        {
+            return groups;
+        }
+
+        var salt = "round:" + round.ToString(CultureInfo.InvariantCulture) + ":";
+        var half = groups.Count / 2;
+        return groups.Take(half).OrderBy(g => Mix(ShuffleKey(channelId, salt + g.Key)))
+            .Concat(groups.Skip(half).OrderBy(g => Mix(ShuffleKey(channelId, salt + g.Key))));
+    }
+
+    // Spreads a hash over all of its bits, since keys that share most of their text hash alike in the high ones.
+    private static uint Mix(int hash)
+    {
+        unchecked
+        {
+            var h = (uint)hash;
+            h = (h ^ (h >> 16)) * 0x85ebca6bu;
+            h = (h ^ (h >> 13)) * 0xc2b2ae35u;
+            return h ^ (h >> 16);
+        }
+    }
+
+    private static string SeriesKey(Guid series) => "series:" + series.ToString("N");
 
     // Groups a multi-part story into one unit, however many parts it has: (1)(2)(3)(4) stay together, and the block
     // holding them extends as far as the story needs. A part joins the run only when it directly follows the previous
@@ -262,7 +313,7 @@ public static class ProgramLoopBuilder
     {
         baseTitle = string.Empty;
         part = 0;
-        if (string.IsNullOrWhiteSpace(name))
+        if (string.IsNullOrWhiteSpace(name) || !MayEndInPart(name))
         {
             return false;
         }
@@ -276,6 +327,13 @@ public static class ProgramLoopBuilder
         var number = match.Groups["n1"].Success ? match.Groups["n1"] : match.Groups["n2"].Success ? match.Groups["n2"] : match.Groups["n3"];
         baseTitle = match.Groups["base"].Value.Trim();
         return baseTitle.Length >= 2 && int.TryParse(number.Value, NumberStyles.None, CultureInfo.InvariantCulture, out part);
+    }
+
+    // Whether a title ends the way every part marker does. It spares most titles the pattern match.
+    private static bool MayEndInPart(string name)
+    {
+        var last = name.AsSpan().TrimEnd()[^1];
+        return last is ')' or ']' || char.IsDigit(last);
     }
 
     // The content type of a block, from its first item: an episode (has a series), a movie, or otherwise a
@@ -359,4 +417,64 @@ public static class ProgramLoopBuilder
     }
 
     private sealed record Block(string GroupKey, string SortName, int Seq, List<ProgramEntry> Items);
+
+    // One series, movie or video in a shuffled loop, and the unit it airs next. OnlyIn is the one round of a pass it
+    // airs in, or null for every round.
+    private sealed class ShuffleGroup(string key, List<List<ProgramEntry>> units, int order, int? onlyIn)
+    {
+        private readonly Dictionary<Guid, int> _unitOf = units
+            .SelectMany((unit, index) => unit.Select(item => (item.ItemId, index)))
+            .DistinctBy(p => p.ItemId)
+            .ToDictionary(p => p.ItemId, p => p.index);
+
+        private int _next;
+
+        // Where the group goes on after a block it stepped back for.
+        private int? _resumeAt;
+
+        public string Key { get; } = key;
+
+        public int Order { get; } = order;
+
+        public bool AirsIn(int round, int roundsPerPass) => onlyIn is not { } only || round % roundsPerPass == only;
+
+        // Makes the unit holding an item the next to air. False when the group does not have the item.
+        public bool MoveTo(Guid itemId)
+        {
+            if (!_unitOf.TryGetValue(itemId, out var unit))
+            {
+                return false;
+            }
+
+            _next = unit;
+            return true;
+        }
+
+        // The next block: whole units until the block is full, never the same unit twice.
+        public List<ProgramEntry> Take(int blockSize)
+        {
+            var block = new List<ProgramEntry>();
+            for (var taken = 0; taken < units.Count && block.Count < blockSize; taken++)
+            {
+                block.AddRange(units[_next]);
+                _next = (_next + 1) % units.Count;
+            }
+
+            _next = _resumeAt ?? _next;
+            _resumeAt = null;
+            return block;
+        }
+
+        // Moves back over one block for the next Take only. The one after it goes on from where the group stands now.
+        public void StepBack(int blockSize)
+        {
+            _resumeAt = _next;
+            var size = 0;
+            for (var stepped = 0; stepped < units.Count && size < blockSize; stepped++)
+            {
+                _next = (_next - 1 + units.Count) % units.Count;
+                size += units[_next].Count;
+            }
+        }
+    }
 }

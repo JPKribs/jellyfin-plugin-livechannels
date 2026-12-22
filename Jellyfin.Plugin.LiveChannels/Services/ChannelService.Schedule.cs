@@ -61,7 +61,7 @@ public partial class ChannelService
     }
 
     // The longest same-series run the daypart chain places as one block. A shuffled loop deals one block per series
-    // per round, so each run already is exactly one block; an ordered loop plays a series straight through, so it
+    // per round, so each run within a round already is exactly one block; an ordered loop plays a series straight through, so it
     // is cut into the channel's episodes-per-block batches.
     private static int MaxDaypartBlock(Channel channel)
         => channel.EffectiveLoopMode() == LoopMode.Shuffle ? int.MaxValue : Math.Max(1, channel.EpisodesPerBlock);

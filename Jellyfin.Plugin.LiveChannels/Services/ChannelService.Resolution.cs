@@ -231,12 +231,13 @@ public partial class ChannelService
     /// cannot be placed on the timeline.
     /// </summary>
     /// <param name="channel">The channel to resolve.</param>
+    /// <param name="resume">Where the channel's previous loop had reached, or <c>null</c>.</param>
     /// <returns>The ordered program loop.</returns>
-    private IReadOnlyList<ProgramEntry> BuildPrograms(Channel channel)
+    private IReadOnlyList<ProgramEntry> BuildPrograms(Channel channel, LoopResume? resume)
     {
         if (string.Equals(channel.Id, PopularChannelId, StringComparison.Ordinal))
         {
-            return ResolvePopularPrograms(channel);
+            return ResolvePopularPrograms(channel, resume);
         }
 
         // Rating limits: a channel with time-of-day blocks defers rating to the daypart schedule (so the pool holds
@@ -343,15 +344,16 @@ public partial class ChannelService
             channel.Id,
             channel.FavorKind,
             channel.FavorStrength,
-            LoopRotation());
+            resume,
+            LoopAirtime(channel));
 
         return ProgramLoopBuilder.Build(entries, options);
     }
 
-    // A rotation counter (days since the Unix epoch) that advances which single block each series contributes to a
-    // shuffled loop. It is captured into the cached schedule when the schedule is built, so the guide and the live
-    // stream always agree, and it advances day over day so a channel works through each series across refreshes.
-    private static int LoopRotation() => (int)(DateTime.UtcNow - DateTime.UnixEpoch).TotalDays;
+    // How long a shuffled loop runs before it repeats. A time-of-day channel passes over everything the window on air
+    // does not allow, which uses its loop up several times faster.
+    private TimeSpan LoopAirtime(Channel channel)
+        => IsTimeOfDayChannel(channel) ? ProgramLoopBuilder.DefaultAirtime * 4 : ProgramLoopBuilder.DefaultAirtime;
 
     // Resolves one library source to its matching items (before specials/ordering are applied). The
     // selection mode picks exactly one narrowing: all content, a genre filter, a whitelist, or a blacklist.

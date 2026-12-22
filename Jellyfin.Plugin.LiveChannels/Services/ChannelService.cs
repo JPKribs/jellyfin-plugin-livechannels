@@ -225,7 +225,7 @@ public partial class ChannelService
             ? hotPrevious
             : (IReadOnlyList<ProgramEntry>?)TryReadScheduleCache(channel) ?? SupersededLoop(channel);
         var pool = _bumperLibrary?.PoolFor(channel) ?? Array.Empty<ProgramEntry>();
-        var built = BuildPrograms(channel);
+        var built = BuildPrograms(channel, ResumePoint(channel, previous, DateTime.UtcNow));
         if (!IsTimeOfDayChannel(channel))
         {
             // A channel that schedules from its loop carries its bumpers as entries of their own; a daypart chain
@@ -259,7 +259,7 @@ public partial class ChannelService
     }
 
     /// <summary>
-    /// Splices a rebuilt loop onto the previous one. Every build changes the loop (the daily series rotation, newly
+    /// Splices a rebuilt loop onto the previous one. A build can change the loop (newly
     /// added or removed items, learned durations), and every schedule is measured from a fixed anchor, so an
     /// unspliced rebuild rewrites the whole timeline -- including the program on now -- the moment it lands: the
     /// stream jumps mid-show, and the guide ends up holding the old timeline and the new one side by side
@@ -288,46 +288,15 @@ public partial class ChannelService
         ProgramLoop Loop(IReadOnlyList<ProgramEntry> items, DateTime? anchor) => new(items, anchor, leadTicks, channel.NextUpPlacement, bumpers);
         if (previous is null || previous.Count == 0 || built.Count == 0)
         {
-            return Loop(built, null);
+            return Loop(built, FreshAnchor(channel, built, nowUtc));
         }
 
-        ScheduledProgram? airing = null;
-        foreach (var slot in BuildTimeline(channel, previous, nowUtc, nowUtc.AddTicks(1)))
+        if (OnAir(channel, previous, nowUtc) is not var (airing, content))
         {
-            if (slot.Start <= nowUtc && nowUtc < slot.Stop)
-            {
-                airing = slot;
-                break;
-            }
+            return Loop(built, FreshAnchor(channel, built, nowUtc));
         }
 
-        if (airing is null)
-        {
-            return Loop(built, null);
-        }
-
-        // During a placeholder window or a bumper the new loop carries on with the item that was due after it.
-        var content = airing;
-        if (airing.Program.IsPlaceholder || airing.Program.IsBumper)
-        {
-            content = BuildTimeline(channel, previous, airing.Stop, airing.Stop.AddDays(2)).FirstOrDefault(s => !s.Program.IsPlaceholder && !s.Program.IsBumper && s.Start >= airing.Stop);
-            if (content is null)
-            {
-                return Loop(built, null);
-            }
-        }
-
-        // An item the rebuild dropped (deleted, or filtered out) cannot continue; the new loop then simply starts
-        // at the old program's slot, which still keeps every later program on the new loop's own boundaries.
-        var index = 0;
-        for (var i = 0; i < built.Count; i++)
-        {
-            if (!built[i].IsBumper && built[i].ItemId == content.Program.ItemId)
-            {
-                index = i;
-                break;
-            }
-        }
+        var index = PositionIn(built, previous, content);
 
         // The new loop's items, without whatever lead the built list carried: the lead is the new loop's own.
         var items = built.ToList();
@@ -366,6 +335,70 @@ public partial class ChannelService
         }
 
         return loop;
+    }
+
+    // Where a loop with nothing to continue is measured from. The fixed epoch would land at any point of a loop of many
+    // rounds, whose end could then be days away, so such a loop opens today at its first round. A time-of-day chain
+    // starts at its first round by itself.
+    private DateTime? FreshAnchor(Channel channel, IReadOnlyList<ProgramEntry> built, DateTime nowUtc)
+        => built.Any(p => !p.IsBumper && p.Round != built[0].Round) && !IsTimeOfDayChannel(channel) ? nowUtc.Date : null;
+
+    // The slot a loop has on air, and the item it is on: the slot's own, or the one due next during a placeholder window
+    // or a bumper.
+    private (ScheduledProgram Airing, ProgramEntry Content)? OnAir(Channel channel, IReadOnlyList<ProgramEntry> programs, DateTime nowUtc)
+    {
+        var airing = BuildTimeline(channel, programs, nowUtc, nowUtc.AddTicks(1)).FirstOrDefault(s => s.Start <= nowUtc && nowUtc < s.Stop);
+        if (airing is null || !(airing.Program.IsPlaceholder || airing.Program.IsBumper))
+        {
+            return airing is null ? null : (airing, airing.Program);
+        }
+
+        var next = BuildTimeline(channel, programs, airing.Stop, airing.Stop.AddDays(2)).FirstOrDefault(s => !s.Program.IsPlaceholder && !s.Program.IsBumper && s.Start >= airing.Stop);
+        return next is null ? null : (airing, next.Program);
+    }
+
+    /// <summary>Where the previous loop had reached, for the rebuild to carry on from.</summary>
+    /// <param name="channel">The channel.</param>
+    /// <param name="previous">The previous loop, or <c>null</c>.</param>
+    /// <param name="nowUtc">The rebuild instant.</param>
+    /// <returns>The position, or <c>null</c> when there is none to carry on from.</returns>
+    internal LoopResume? ResumePoint(Channel channel, IReadOnlyList<ProgramEntry>? previous, DateTime nowUtc)
+        => previous is { Count: > 0 } && OnAir(channel, previous, nowUtc) is var (_, content)
+            ? LoopResume.From(previous, content, channel.EpisodesPerBlock)
+            : null;
+
+    // The index in a rebuilt loop of the item on air. An item repeats across the rounds of a shuffled loop, so the airing
+    // in the same round is wanted first. When the rebuild dropped the item (deleted, or filtered out) the loop goes on
+    // with the first item due after it that is still there.
+    private static int PositionIn(IReadOnlyList<ProgramEntry> built, IReadOnlyList<ProgramEntry> previous, ProgramEntry content)
+    {
+        var anyRound = new Dictionary<Guid, int>();
+        var sameRound = new Dictionary<(Guid, int), int>();
+        for (var i = 0; i < built.Count; i++)
+        {
+            if (!built[i].IsBumper)
+            {
+                anyRound.TryAdd(built[i].ItemId, i);
+                sameRound.TryAdd((built[i].ItemId, built[i].Round), i);
+            }
+        }
+
+        var start = 0;
+        while (start < previous.Count && !ReferenceEquals(previous[start], content))
+        {
+            start++;
+        }
+
+        for (var i = 0; i < previous.Count; i++)
+        {
+            var item = previous[(start + i) % previous.Count];
+            if (!item.IsBumper && (sameRound.TryGetValue((item.ItemId, item.Round), out var index) || anyRound.TryGetValue(item.ItemId, out index)))
+            {
+                return index;
+            }
+        }
+
+        return 0;
     }
 
     /// <summary>

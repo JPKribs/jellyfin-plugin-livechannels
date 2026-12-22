@@ -390,7 +390,7 @@ public partial class ChannelService
             }
 
             var cached = JsonSerializer.Deserialize<CachedLoop>(bytes, ScheduleCacheJson);
-            return cached?.Programs is null ? null : new ProgramLoop(cached.Programs, cached.AnchorUtc, cached.LeadTicks, cached.NextUp, cached.Bumpers);
+            return cached?.Programs is null ? null : new ProgramLoop(Unpack(cached), cached.AnchorUtc, cached.LeadTicks, cached.NextUp, cached.Bumpers);
         }
         catch (Exception ex)
         {
@@ -417,8 +417,38 @@ public partial class ChannelService
 
     // The on-disk schedule: the loop and its splice anchor (null when it was not spliced onto a previous build), its
     // Next up card and the bumper videos a daypart chain picks from. A schedule written before the cards existed has
-    // no lead, which reads as none.
-    private sealed record CachedLoop(DateTime? AnchorUtc, List<ProgramEntry>? Programs, long LeadTicks = 0, NextUpPlacement NextUp = NextUpPlacement.BeforeBumpers, List<ProgramEntry>? Bumpers = null);
+    // no lead, which reads as none. A loop that repeats its items stores each one once, with the order they air in as
+    // positions in that list and the round of each airing.
+    private sealed record CachedLoop(DateTime? AnchorUtc, List<ProgramEntry>? Programs, long LeadTicks = 0, NextUpPlacement NextUp = NextUpPlacement.BeforeBumpers, List<ProgramEntry>? Bumpers = null, List<int>? Order = null, List<int>? Rounds = null);
+
+    private static CachedLoop Pack(ProgramLoop loop)
+    {
+        var items = new List<ProgramEntry>();
+        var order = new List<int>(loop.Count);
+        var positions = new Dictionary<(Guid, string?, long, bool), int>();
+        foreach (var entry in loop)
+        {
+            var key = (entry.ItemId, entry.Path, entry.DurationTicks, entry.IsBumper);
+            if (!positions.TryGetValue(key, out var position))
+            {
+                position = items.Count;
+                positions[key] = position;
+                items.Add(entry);
+            }
+
+            order.Add(position);
+        }
+
+        return items.Count == loop.Count
+            ? new CachedLoop(loop.AnchorUtc, items, loop.LeadTicks, loop.NextUp, loop.Bumpers.ToList())
+            : new CachedLoop(loop.AnchorUtc, items, loop.LeadTicks, loop.NextUp, loop.Bumpers.ToList(), order, loop.Select(p => p.Round).ToList());
+    }
+
+    // Every airing is an entry of its own, since a rebuild finds its place in the loop by the entry on air.
+    private static List<ProgramEntry> Unpack(CachedLoop cached)
+        => cached is { Programs: { } items, Order: { } order, Rounds: { } rounds }
+            ? order.Zip(rounds, (position, round) => items[position].InRound(round)).ToList()
+            : cached.Programs!;
 
     // Writes the schedule unless a cache clear landed since `generation` was captured (the schedule then reflects
     // the pre-save configuration). Returns false when the write was skipped for that reason.
@@ -444,7 +474,7 @@ public partial class ChannelService
                 temp = file + "." + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".tmp";
                 using (var stream = File.Create(temp))
                 {
-                    JsonSerializer.Serialize(stream, new CachedLoop(programs.AnchorUtc, programs.ToList(), programs.LeadTicks, programs.NextUp, programs.Bumpers.ToList()), ScheduleCacheJson);
+                    JsonSerializer.Serialize(stream, Pack(programs), ScheduleCacheJson);
                 }
 
                 File.Move(temp, file, overwrite: true);

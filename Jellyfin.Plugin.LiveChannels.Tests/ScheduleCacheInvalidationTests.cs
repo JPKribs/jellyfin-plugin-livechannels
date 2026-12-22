@@ -138,6 +138,30 @@ public sealed class ScheduleCacheInvalidationTests : IDisposable
         Assert.True(Plugin.InvalidatesSchedules(edited, Base()));
     }
 
+    [Fact]
+    public void ALoopThatRepeats_StoresEachItemOnce_AndLoadsAsItWas()
+    {
+        var paths = PathsAt(Path.Combine(_root, "packed"));
+        var service = Create(paths);
+        var channel = new Channel { Number = 5, Name = "Five" };
+        var a = Entry("A");
+        var b = Entry("B");
+        var bumper = new ProgramEntry(Guid.NewGuid(), "Bumper", null, TimeSpan.FromSeconds(9).Ticks, "/b.mkv") { IsBumper = true };
+        var anchor = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var loop = new ProgramLoop(new List<ProgramEntry> { a.InRound(4), bumper, b.InRound(4), bumper, a.InRound(5), b.InRound(5) }, anchor, 7, NextUpPlacement.AfterBumpers, new[] { bumper });
+
+        Assert.True(service.WriteScheduleCache(channel, loop, ChannelService.CacheGeneration));
+        var loaded = service.TryReadScheduleCache(channel);
+
+        Assert.NotNull(loaded);
+        Assert.Equal(loop.Select(p => (p.ItemId, p.Round, p.IsBumper, p.Title, p.DurationTicks)), loaded.Select(p => (p.ItemId, p.Round, p.IsBumper, p.Title, p.DurationTicks)));
+        Assert.Equal(loaded.Count, loaded.Distinct().Count());
+        Assert.Equal((anchor, 7L, NextUpPlacement.AfterBumpers), (loaded.AnchorUtc, loaded.LeadTicks, loaded.NextUp));
+
+        var json = File.ReadAllText(Path.Combine(ChannelService.ScheduleDir(paths), "5.json"));
+        Assert.Equal(2, json.Split("/A.mkv").Length);
+    }
+
     private static ProgramEntry Entry(string title)
         => new(Guid.NewGuid(), title, null, TimeSpan.FromHours(1).Ticks, "/" + title + ".mkv");
 

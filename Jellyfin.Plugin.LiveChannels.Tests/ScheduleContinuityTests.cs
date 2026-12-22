@@ -9,7 +9,7 @@ using Xunit;
 namespace Jellyfin.Plugin.LiveChannels.Tests;
 
 /// <summary>
-/// Tests that series batches air whole (a shuffled tail block is topped up, a daypart border skips a block rather
+/// Tests that series batches air whole (a shuffled tail block runs on into the first episodes, a daypart border skips a block rather
 /// than cutting it), and that a spliced loop keeps the program on air across a rebuild.
 /// </summary>
 public class ScheduleContinuityTests
@@ -34,19 +34,16 @@ public class ScheduleContinuityTests
         => new(Guid.NewGuid(), title, null, Hour, "/m.mkv") { IsMovie = true, ParentalRatingValue = rating };
 
     [Fact]
-    public void Shuffle_EveryRotationAirsAFullBatch()
+    public void Shuffle_EveryRoundAirsAFullBatch()
     {
-        // Nine episodes at four per block leave a one-episode tail; whichever block the rotation lands on, the
-        // series must still air four episodes.
+        // Nine episodes at four per block leave a one-episode tail; the round that reaches it runs on into the first
+        // episodes, so the series still airs four different ones.
         var s = Guid.NewGuid();
         var items = Enumerable.Range(1, 9).Select(i => Ep(s, i)).ToList();
 
-        for (var rotation = 0; rotation < 6; rotation++)
-        {
-            var loop = ProgramLoopBuilder.Build(items, new ChannelLoopOptions(4, true, LoopMode.Shuffle, false, "ch1", Rotation: rotation));
-            Assert.Equal(4, loop.Count(e => e.SeriesId == s));
-            Assert.Equal(4, loop.Where(e => e.SeriesId == s).Select(e => e.ItemId).Distinct().Count());
-        }
+        var loop = ProgramLoopBuilder.Build(items, new ChannelLoopOptions(4, true, LoopMode.Shuffle, false, "ch1"));
+
+        Assert.All(loop.GroupBy(e => e.Round), round => Assert.Equal(4, round.Select(e => e.ItemId).Distinct().Count()));
     }
 
     [Fact]

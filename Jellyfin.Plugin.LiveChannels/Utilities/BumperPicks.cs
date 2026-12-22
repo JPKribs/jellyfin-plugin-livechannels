@@ -58,7 +58,7 @@ public static class BumperPicks
         return result;
     }
 
-    /// <summary>Whether a block ends between two items: the next is from another series, or either is not an episode of one.</summary>
+    /// <summary>Whether a block ends between two items: the next is from another series or another round of a shuffled loop, or either is not an episode of one.</summary>
     /// <param name="item">The item.</param>
     /// <param name="next">The item after it.</param>
     /// <returns><c>true</c> when the block ends after <paramref name="item"/>.</returns>
@@ -66,7 +66,7 @@ public static class BumperPicks
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(next);
-        return item.SeriesId is not { } series || next.SeriesId != series;
+        return item.SeriesId is not { } series || next.SeriesId != series || next.Round != item.Round;
     }
 
     /// <summary>Whether a bumper follows a scheduled item under <see cref="BumperPlacement.AfterEveryItem"/> or <see cref="BumperPlacement.Random"/>.</summary>

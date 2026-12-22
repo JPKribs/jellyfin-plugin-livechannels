@@ -133,8 +133,8 @@ public partial class ChannelService
     // Resolves the Popular channel's loop. Movies and shows are each drawn from three buckets (most recently played
     // across all users, recent additions, top community rating) up to their per-bucket caps, de-duplicated so a
     // title that qualifies in two buckets is counted once and the next candidate backfills it. Series then expand
-    // to their episodes, and the loop builder caps each series to one block per loop.
-    private IReadOnlyList<ProgramEntry> ResolvePopularPrograms(Channel channel)
+    // to their episodes, and the loop builder deals each series one block a round.
+    private IReadOnlyList<ProgramEntry> ResolvePopularPrograms(Channel channel, LoopResume? resume)
     {
         // Rating windows drive the population: a candidate is kept when some window admits it, so the top titles
         // selected are valid for the rating (and a time-of-day channel still has content for every daypart, which
@@ -271,7 +271,8 @@ public partial class ChannelService
             PopularChannelId,
             channel.FavorKind,
             channel.FavorStrength,
-            LoopRotation());
+            resume,
+            LoopAirtime(channel));
 
         return ProgramLoopBuilder.Build(entries, options);
     }

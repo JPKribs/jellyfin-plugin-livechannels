@@ -195,7 +195,7 @@ The **Channel settings** section covers playback, guide tags, episode grouping, 
 | **Episode order** | Within a series, **Air order** or **Random**. | Air order |
 | **Keep multipart episodes together** | Holds every part of a multipart story ("The Trap (1)", "(2)", "(3)", and so on) in the same block so it never splits, even when that runs past the episodes per block. | on |
 | **Content types** | What airs: **Episodes** (on), **Movies** (on), **Specials** (season 0, off), **Music videos** (on), **Home videos** (off). | see left |
-| **Loop order** | **Shuffle** is deterministic and repeatable, so the guide and the stream always agree, and each series contributes one block per loop pass so nothing dominates. **Alphabetical** plays by name. **Chronological** plays oldest to newest by release date. | Shuffle |
+| **Loop order** | **Shuffle** is deterministic and repeatable, so the guide and the stream always agree, and deals the channel in rounds. Each series airs one block a round and each movie airs once, so nothing dominates. A series goes on with its next block every round and airs all of its episodes before any repeats, and the order changes from round to round. **Alphabetical** plays by name. **Chronological** plays oldest to newest by release date. | Shuffle |
 | **Favor content type** | Shown while **Loop order** is **Shuffle**. Weights **Movies**, **Shows**, or **Music videos** more heavily by repeating them toward a target share. | No preference |
 | **Favor strength** | How strong that weighting is: **Slight**, **Moderate**, or **Heavy**. Shown once a content type is favored. | Moderate |
 
