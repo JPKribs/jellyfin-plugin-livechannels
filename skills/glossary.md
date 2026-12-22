@@ -68,6 +68,7 @@ The agreed name for every concept in this plugin. The UI, the docs, messages, an
 | :--- | :--- | :--- | :--- |
 | Loop | The ordered list of items a channel plays forever | `ProgramLoop`, `ProgramLoopBuilder` | Playlist, queue |
 | Loop order | How the loop is arranged, **Shuffle**, **Alphabetical**, or **Chronological** | `LoopMode` | Sort, order mode |
+| Round | One turn of a shuffled loop, where every series airs one block and every movie airs once. Used in code, not the UI | `ProgramEntry.Round` | Pass, cycle |
 | Episodes per block | How many episodes of one series play in a row | `EpisodesPerBlock` | Run length, chunk |
 | Favor content type | Weights one kind of item more in a shuffled loop | `FavorKind` | Bias, boost |
 | Favor strength | How strong that weighting is | `FavorStrength` | Weight |

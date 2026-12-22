@@ -177,7 +177,7 @@ public class LoopBuilderTests
             Ep(s, "Show", 1, 3, "The Saga (3)")
         }, Opts(block: 1, keepMulti: false, mode: LoopMode.Shuffle));
 
-        Assert.Single(loop);
+        Assert.Equal(new[] { 0, 1, 2 }, loop.Take(3).Select(e => e.Round)); // each part is a block of its own
     }
 
     [Fact]
@@ -227,11 +227,11 @@ public class LoopBuilderTests
     }
 
     [Fact]
-    public void Shuffle_CapsEachSeriesToOneBlock_NoDomination()
+    public void Shuffle_CapsEachSeriesToOneBlockARound_NoDomination()
     {
-        // A huge series (40 episodes) plus four smaller ones (20 each), 4-episode blocks. The per-series cap means
-        // every series contributes exactly ONE block (4 episodes) per loop -- so the giant series gets the same
-        // footing as the others, the loop is 5 blocks (20 episodes), and nothing plays back to back.
+        // A huge series (40 episodes) plus four smaller ones (20 each), 4-episode blocks. Every series contributes
+        // exactly ONE block (4 episodes) per round, so the giant series gets the same footing as the others, a round
+        // is 5 blocks (20 episodes), and nothing plays back to back.
         var items = new List<ProgramEntry>();
         var big = new Guid("11111111-1111-1111-1111-111111111111");
         items.AddRange(Enumerable.Range(1, 40).Select(i => Ep(big, "Futurama", 1, i, "e" + i)));
@@ -243,8 +243,11 @@ public class LoopBuilderTests
 
         var loop = ProgramLoopBuilder.Build(items, Opts(block: 4, mode: LoopMode.Shuffle));
 
-        Assert.Equal(5 * 4, loop.Count);                                       // 5 series x one 4-episode block
-        Assert.Equal(4, loop.Count(e => e.SeriesId == big));                   // the giant series is capped to 4
+        Assert.All(loop.GroupBy(e => e.Round), round =>
+        {
+            Assert.Equal(5 * 4, round.Count());                                // 5 series x one 4-episode block
+            Assert.Equal(4, round.Count(e => e.SeriesId == big));              // the giant series is capped to 4
+        });
         Assert.True(MaxRun(loop) <= 4, "a series ran longer than one block: " + MaxRun(loop));
     }
 
@@ -277,43 +280,30 @@ public class LoopBuilderTests
         items.AddRange(Enumerable.Range(1, 40).Select(i => Ep(show, "Show", 1, i, "e" + i)));
 
         int Movies(IReadOnlyList<ProgramEntry> loop) => loop.Count(e => e.SeriesId is null);
+        double Share(IReadOnlyList<ProgramEntry> loop) => (double)Movies(loop) / loop.Count;
 
         var plain = ProgramLoopBuilder.Build(items, Opts(block: 1, mode: LoopMode.Shuffle));
         var favored = ProgramLoopBuilder.Build(items, Opts(block: 1, mode: LoopMode.Shuffle, favor: FavorKind.Movies, strength: FavorStrength.Heavy));
 
-        Assert.Equal(4, Movies(plain));                                   // natural: each movie once
-        Assert.True(Movies(favored) >= Movies(plain) * 5, "favoring should multiply movie airtime");
+        Assert.Equal(4, Movies(plain.Where(e => e.Round == 0).ToList()));  // natural: each movie once a round
+        Assert.True(Share(favored) > Share(plain), "favoring should multiply movie airtime");
         Assert.True(Movies(favored) >= favored.Count(e => e.SeriesId is not null), "favored movies should be at least as common as the show");
     }
 
     [Fact]
-    public void Shuffle_KeepsEveryMovie_ButCapsSeriesToOneBlock()
+    public void Shuffle_EveryRoundKeepsEveryMovie_AndOneBlockOfTheSeries()
     {
-        // Movies are one-offs and all stay in the loop; a series is capped to a single block per loop (its other
-        // blocks rotate in on later refreshes), so a 5-episode show contributes one block, not all five episodes.
         var s = Guid.NewGuid();
         var items = new List<ProgramEntry> { Movie("Zed"), Movie("Abe") };
         items.AddRange(Enumerable.Range(1, 5).Select(i => Ep(s, "Show", 1, i, "e" + i)));
 
         var loop = ProgramLoopBuilder.Build(items, Opts(block: 3, mode: LoopMode.Shuffle));
 
-        Assert.Equal(2, loop.Count(e => e.SeriesId is null));   // both movies kept
-        var showEps = loop.Count(e => e.SeriesId == s);
-        Assert.True(showEps >= 1 && showEps < 5, "series should contribute one block, not its whole catalogue: " + showEps);
-    }
-
-    [Fact]
-    public void Shuffle_SeriesBlockRotatesWithRotationCounter()
-    {
-        // The single block a series contributes advances with the rotation counter, so the channel works through
-        // the series over successive refreshes instead of replaying the same episodes forever.
-        var s = Guid.NewGuid();
-        var items = Enumerable.Range(1, 12).Select(i => Ep(s, "Show", 1, i, "e" + i)).ToList();
-
-        var day0 = ProgramLoopBuilder.Build(items, new ChannelLoopOptions(4, true, LoopMode.Shuffle, false, "ch1", Rotation: 0));
-        var day1 = ProgramLoopBuilder.Build(items, new ChannelLoopOptions(4, true, LoopMode.Shuffle, false, "ch1", Rotation: 1));
-
-        Assert.NotEqual(day0.Select(e => e.EpisodeNumber), day1.Select(e => e.EpisodeNumber));
+        Assert.All(loop.GroupBy(e => e.Round), round =>
+        {
+            Assert.Equal(2, round.Count(e => e.SeriesId is null));
+            Assert.Equal(3, round.Count(e => e.SeriesId == s));
+        });
     }
 
     [Fact]

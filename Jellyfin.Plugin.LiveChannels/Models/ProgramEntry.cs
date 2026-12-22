@@ -10,6 +10,8 @@ namespace Jellyfin.Plugin.LiveChannels.Models;
 /// </summary>
 public sealed class ProgramEntry
 {
+    private int _round;
+
     /// <summary>Initializes a new instance of the <see cref="ProgramEntry"/> class.</summary>
     /// <param name="itemId">The Jellyfin item id.</param>
     /// <param name="title">The program title shown in the guide.</param>
@@ -37,6 +39,26 @@ public sealed class ProgramEntry
 
     /// <summary>Gets a value indicating whether the entry is a bumper: a video from the channel's bumper path, aired as its own entry between scheduled items.</summary>
     public bool IsBumper { get; init; }
+
+    /// <summary>
+    /// Gets the shuffled round the entry was dealt in. A shuffled loop repeats its items over many rounds, and the
+    /// round tells those airings apart. Zero in an ordered loop, and in schedules cached before it was recorded.
+    /// </summary>
+    public int Round
+    {
+        get => _round;
+        init => _round = value;
+    }
+
+    /// <summary>Copies the entry into a round of a shuffled loop.</summary>
+    /// <param name="round">The round.</param>
+    /// <returns>The copy.</returns>
+    public ProgramEntry InRound(int round)
+    {
+        var copy = (ProgramEntry)MemberwiseClone();
+        copy._round = round;
+        return copy;
+    }
 
     /// <summary>Gets a value indicating whether the entry is a placeholder window rather than content.</summary>
     [JsonIgnore]

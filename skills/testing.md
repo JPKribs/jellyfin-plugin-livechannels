@@ -21,6 +21,7 @@ Test each behavior at the lowest layer that can prove it. Go up a layer only for
 | A change to | Needs |
 | :--- | :--- |
 | A utility, model, or schedule math | Unit |
+| How a loop is ordered, rebuilt, or spliced | Unit, and `ShuffleRebuildTests`, which rebuilds a channel daily for weeks and checks that the guide holds |
 | A service, a scheduled task, or the controller | Service |
 | An ffmpeg argument list, a filter chain, a card, or the stream pipeline | ffmpeg integration |
 | Anything that depends on the jellyfin-ffmpeg build | Jellyfin image |

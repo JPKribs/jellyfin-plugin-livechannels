@@ -18,6 +18,7 @@ namespace Jellyfin.Plugin.LiveChannels.Models;
 public sealed class ProgramLoop : IReadOnlyList<ProgramEntry>
 {
     private readonly IReadOnlyList<ProgramEntry> _items;
+    private readonly Lazy<long[]?> _slotStarts;
 
     /// <summary>Initializes a new instance of the <see cref="ProgramLoop"/> class.</summary>
     /// <param name="items">The ordered items.</param>
@@ -29,6 +30,7 @@ public sealed class ProgramLoop : IReadOnlyList<ProgramEntry>
     {
         ArgumentNullException.ThrowIfNull(items);
         _items = items;
+        _slotStarts = new Lazy<long[]?>(MeasureSlots);
         AnchorUtc = anchorUtc;
         LeadTicks = nextUp == NextUpPlacement.Disabled ? 0 : Math.Max(0, leadTicks);
         NextUp = nextUp;
@@ -112,6 +114,47 @@ public sealed class ProgramLoop : IReadOnlyList<ProgramEntry>
     /// <returns>The slot length in ticks.</returns>
     public static long SlotTicks(IReadOnlyList<ProgramEntry> programs, int index)
         => programs[index].DurationTicks + LeadAt(programs, index);
+
+    /// <summary>
+    /// Finds the slot at a position in the loop without walking it.
+    /// </summary>
+    /// <param name="elapsedTicks">The time since the loop's anchor, of any sign.</param>
+    /// <param name="index">The slot's item.</param>
+    /// <param name="offsetTicks">How far into the slot the position is.</param>
+    /// <returns><c>false</c> when an item has no length, so the loop cannot be measured this way.</returns>
+    internal bool TryFindSlot(long elapsedTicks, out int index, out long offsetTicks)
+    {
+        index = 0;
+        offsetTicks = 0;
+        if (_slotStarts.Value is not { } starts)
+        {
+            return false;
+        }
+
+        var cycle = starts[^1];
+        var position = ((elapsedTicks % cycle) + cycle) % cycle;
+        var found = Array.BinarySearch(starts, position);
+        index = found >= 0 ? found : ~found - 1;
+        offsetTicks = position - starts[index];
+        return true;
+    }
+
+    // When each slot starts, with the length of the whole loop last, or null when an item has no length.
+    private long[]? MeasureSlots()
+    {
+        var starts = new long[_items.Count + 1];
+        for (var i = 0; i < _items.Count; i++)
+        {
+            if (_items[i].DurationTicks <= 0)
+            {
+                return null;
+            }
+
+            starts[i + 1] = starts[i] + SlotTicks(this, i);
+        }
+
+        return _items.Count == 0 ? null : starts;
+    }
 
     /// <inheritdoc />
     public IEnumerator<ProgramEntry> GetEnumerator() => _items.GetEnumerator();

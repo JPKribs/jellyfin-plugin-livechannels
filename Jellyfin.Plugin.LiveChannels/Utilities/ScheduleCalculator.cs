@@ -42,6 +42,11 @@ public static class ScheduleCalculator
             return (0, TimeSpan.Zero);
         }
 
+        if (programs is ProgramLoop loop && loop.TryFindSlot((nowUtc - epochUtc).Ticks, out var slot, out var into))
+        {
+            return (slot, TimeSpan.FromTicks(into));
+        }
+
         long cycle = 0;
         for (var i = 0; i < programs.Count; i++)
         {
