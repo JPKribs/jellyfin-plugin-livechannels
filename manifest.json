@@ -9,6 +9,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "12.4.7.3",
+        "changelog": "\n## Changed\n- The order of shows and movies in a shuffled channel changes from round to round\n- Upcoming guide entries of shuffled channels change once, at the first guide refresh after the update. The program on air keeps its slot\n\n## Fixed\n- A shuffled channel looped one block of each series forever, so a channel with one show repeated a single episode. Each series goes on with its next episodes every round and airs all of them before any repeats\n- The daily guide refresh rewrote the upcoming schedule of shuffled channels. A refresh keeps the published schedule while the library is unchanged\n\n## Developer\n- Loop entries carry the round they were dealt in, and a rebuild resumes each series from the previous loop\n- The schedule cache stores each item once with the order it airs in. Files from earlier versions still load\n- Finding the program on air is a binary search instead of a walk over the whole loop",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/JPKribs/jellyfin-plugin-livechannels/releases/download/v12.4.7.3/jellyfin-plugin-livechannels-12.4.7.3.zip",
+        "checksum": "1de02ab0a3e4a70f198b7b4b26f4788d",
+        "timestamp": "2026-12-22T17:15:18Z"
+      },
+      {
         "version": "12.4.7.2",
         "changelog": "\n## Fixed\n- Choosing an image with Upload on the Channels page did nothing. The chosen image is uploaded as the channel's logo\n\n## Developer\n- Uses Siphonophore.Stolon 12.4.38, whose file intake reads the chosen files before it clears the input\n- The stream follow tests give the background re-resolve longer to finish, so slow CI runners pass",
         "targetAbi": "12.4.0.0",
