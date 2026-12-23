@@ -9,6 +9,14 @@
     "category": "LiveTV",
     "versions": [
       {
+        "version": "12.4.8.0",
+        "changelog": "\n## Fixed\n- A damaged timers file was replaced by an empty one at the next save, which lost every scheduled recording in it. The damaged file is kept beside the new one, and the newest three such copies stay\n- Devices opening the guide at the same time each drew the same generated logo. Each logo is drawn once and shared\n- Generated logos of renamed and deleted channels stayed in memory until the server restarted. They are dropped after a week\n\n## Developer\n- Uses Siphonophore.Stolon 12.4.39. SingleFlight replaces the local tracking of running warm up card renders, and ExpiringMap replaces the logo cache\n- Raises mkdocs-material to 9.8.3 and the CodeQL actions to 4.39.7",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/JPKribs/jellyfin-plugin-livechannels/releases/download/v12.4.8.0/jellyfin-plugin-livechannels-12.4.8.0.zip",
+        "checksum": "902604e9c7683e82bf763ca639c0e44c",
+        "timestamp": "2026-12-23T08:03:31Z"
+      },
+      {
         "version": "12.4.7.3",
         "changelog": "\n## Changed\n- The order of shows and movies in a shuffled channel changes from round to round\n- Upcoming guide entries of shuffled channels change once, at the first guide refresh after the update. The program on air keeps its slot\n\n## Fixed\n- A shuffled channel looped one block of each series forever, so a channel with one show repeated a single episode. Each series goes on with its next episodes every round and airs all of them before any repeats\n- The daily guide refresh rewrote the upcoming schedule of shuffled channels. A refresh keeps the published schedule while the library is unchanged\n\n## Developer\n- Loop entries carry the round they were dealt in, and a rebuild resumes each series from the previous loop\n- The schedule cache stores each item once with the order it airs in. Files from earlier versions still load\n- Finding the program on air is a binary search instead of a walk over the whole loop",
         "targetAbi": "12.4.0.0",
