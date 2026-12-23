@@ -173,7 +173,9 @@ public sealed class BreakTests : IDisposable
     [InlineData(NextUpPlacement.AfterBumpers)]
     public void Loop_PlaysOneCardBetweenTwoItems_WithOrWithoutABumper(NextUpPlacement placement)
     {
-        var interleaved = BumperPicks.Interleave(Items(12), Pool(2), BumperPlacement.Random, VideoOrder.InOrder, "ch");
+        // An item's id decides whether a bumper follows it, so fixed ids keep some bumpers in every run.
+        var items = Items(12).Select((item, i) => item with { ItemId = new Guid(i + 1, 0, 0, new byte[8]) }).ToList();
+        var interleaved = BumperPicks.Interleave(items, Pool(2), BumperPlacement.Random, VideoOrder.InOrder, "ch");
         var loop = new ProgramLoop(interleaved, Midnight, Card.Ticks, placement);
 
         var schedule = ScheduleCalculator.BuildSchedule(loop, Midnight, Midnight.AddHours(24), Midnight);
