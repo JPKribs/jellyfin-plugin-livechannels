@@ -44,6 +44,12 @@ Development tools that never ship live in `tools/`. The tests sit flat in `Jelly
 | Addresses another server or a user supplied | `SsrfGuard`, with `requireHttpsForPublic: true` |
 | Retry and backoff | `RetryPolicy`, `BackoffPolicy`, `CircuitBreaker` |
 | Parallel work | `ConcurrentTaskRunner` |
+| One run shared by everyone asking for the same thing | `SingleFlight` |
+| Answers remembered for a while | `ExpiringMap`, never a dictionary that only grows |
+| A background loop | `StolonWorker` |
+| Limiting how often a caller may do something | `SlidingWindowLimiter`, keyed through `IpAddresses` |
+| Telling a timeout from a caller that gave up | `CancellationChecks` |
+| Running a program that writes text | `ProcessRunner`. It cannot lower the priority or read binary output |
 | Secrets | `SecretProtector`, `AddPluginSecretProtector` |
 | Comparing a presented secret | `SecretCompare.FixedTimeEquals` |
 | Writing a file whole or not at all | `AtomicFile`, with `ownerOnly: true` for a key or secret |
@@ -53,7 +59,7 @@ Development tools that never ship live in `tools/`. The tests sit flat in `Jelly
 | The clock | `TimeProvider`, and `UtcTime` for stored times |
 | Activity log | `ActivityLogger`, `ActivitySummary`, `ActivityText` |
 | Paged lists | `PagedResult<T>`, `PagedQuery` |
-| SQLite versioning | `DatabaseSchema` |
+| SQLite versioning | `DatabaseSchema`. `SetAside` leaves the file in place when it cannot move it, so check before opening the path again |
 | JSON state file | `JsonFileStore<T>` |
 | Formatting and names | `FormatUtilities`, `ItemTitles`, `RateUtilities`, `FileNameSanitizer` |
 | Config page lifecycle | `createConfigPage`, called by each page script |

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -12,20 +11,28 @@ using Jellyfin.Plugin.LiveChannels.Utilities;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.MediaEncoding;
 using Microsoft.Extensions.Logging;
+using Siphonophore.Stolon;
 
 namespace Jellyfin.Plugin.LiveChannels.Services;
 
 /// <summary>
 /// Generates a fallback channel logo when a channel has no uploaded image: a 1080x1080 square in a colour
 /// derived deterministically from the channel name, with either the channel number or a Material Icons symbol
-/// centred and, optionally, the channel name along the bottom. Rendered with ffmpeg and cached in memory.
+/// centred and, optionally, the channel name along the bottom. Rendered with ffmpeg once for everyone asking at the
+/// same time, and cached in memory.
 /// </summary>
 public class DefaultLogoService
 {
     private const int Size = 1080;
 
+    // The most logos kept in memory. Past it, the one rendered longest ago is dropped and drawn again when asked for.
+    internal const int MaxCachedLogos = 500;
+
     // Maximum characters per title line; a line wider than this is wrapped, abbreviated, or dropped.
     private const int TitleMaxCharsPerLine = 15;
+
+    // How long a logo is kept, so those of renamed and deleted channels do not stay until the server restarts.
+    private static readonly TimeSpan CacheLifetime = TimeSpan.FromDays(7);
 
     private static readonly char[] TitleSeparators = { ' ', '\t', '-', '_', '.', ':', '/' };
 
@@ -40,7 +47,8 @@ public class DefaultLogoService
     private readonly IMediaEncoder _encoder;
     private readonly ILogger<DefaultLogoService> _logger;
     private readonly string _assetsDir;
-    private readonly ConcurrentDictionary<string, byte[]> _cache = new(StringComparer.Ordinal);
+    private readonly ExpiringMap<string, byte[]> _cache = new(MaxCachedLogos, CacheLifetime, comparer: StringComparer.Ordinal);
+    private readonly SingleFlight<string, byte[]?> _rendering = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DefaultLogoService"/> class.
@@ -74,19 +82,25 @@ public class DefaultLogoService
         name ??= string.Empty;
         symbol ??= string.Empty;
         var key = string.Join('|', number.ToString(CultureInfo.InvariantCulture), name, (int)style, symbol, showName ? "1" : "0");
-        if (_cache.TryGetValue(key, out var cached))
+        if (_cache.TryGet(key, out var cached))
         {
             return cached;
         }
 
-        var bytes = await GenerateAsync(number, name, style, symbol, showName, cancellationToken).ConfigureAwait(false);
-        if (bytes is { Length: > 0 })
-        {
-            _cache[key] = bytes;
-            return bytes;
-        }
+        return await _rendering.RunAsync(
+            key,
+            async token =>
+            {
+                var bytes = await GenerateAsync(number, name, style, symbol, showName, token).ConfigureAwait(false);
+                if (bytes is not { Length: > 0 })
+                {
+                    return null;
+                }
 
-        return null;
+                _cache.Set(key, bytes);
+                return bytes;
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<byte[]?> GenerateAsync(int number, string name, LogoStyle style, string symbol, bool showName, CancellationToken cancellationToken)

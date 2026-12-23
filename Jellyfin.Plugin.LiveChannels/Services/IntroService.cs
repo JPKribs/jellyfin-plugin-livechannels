@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -13,6 +12,7 @@ using Jellyfin.Plugin.LiveChannels.Utilities;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.MediaEncoding;
 using Microsoft.Extensions.Logging;
+using Siphonophore.Stolon;
 
 namespace Jellyfin.Plugin.LiveChannels.Services;
 
@@ -104,7 +104,7 @@ public sealed class IntroService : IDisposable
     // One render at a time: a guide refresh asks for every channel's card in one sweep, and thirty concurrent
     // ffmpegs would starve any live session running alongside.
     private readonly SemaphoreSlim _renderGate = new(1, 1);
-    private readonly ConcurrentDictionary<int, Task> _inFlight = new();
+    private readonly SingleFlight<int, bool> _rendering = new();
 
     // Cancelled when the plugin stops, so a render still running ends with it.
     private readonly CancellationTokenSource _shutdown = new();
@@ -200,19 +200,18 @@ public sealed class IntroService : IDisposable
             _logger.LogDebug(ex, "Live Channels: intro cache for channel {Number} is unreadable; re-rendering", channel.Number);
         }
 
-        // A render that fails before its first real await completes synchronously, so its own finally runs before
-        // GetOrAdd stores it and the completed task would sit in the map forever, blocking every later re-render
-        // of this channel. Drop it here in that case (only if it is still the stored entry).
-        var task = _inFlight.GetOrAdd(channel.Number, _ => RenderAndForgetAsync(channel, logoPath, logoStamp, profile, cancellationToken));
-        if (task.IsCompleted)
-        {
-            _inFlight.TryRemove(new KeyValuePair<int, Task>(channel.Number, task));
-        }
-
-        return task;
+        // The render watches this caller's token itself and ends without a fault, so the wait takes none.
+        return _rendering.RunAsync(
+            channel.Number,
+            async _ =>
+            {
+                await RenderQuietlyAsync(channel, logoPath, logoStamp, profile, cancellationToken).ConfigureAwait(false);
+                return true;
+            },
+            CancellationToken.None);
     }
 
-    private async Task RenderAndForgetAsync(Channel channel, string? logoPath, string logoStamp, (string Key, int Width, int Bitrate, VideoEncoderProfile Video, string AudioEncoder, int AudioBitrate) profile, CancellationToken cancellationToken)
+    private async Task RenderQuietlyAsync(Channel channel, string? logoPath, string logoStamp, (string Key, int Width, int Bitrate, VideoEncoderProfile Video, string AudioEncoder, int AudioBitrate) profile, CancellationToken cancellationToken)
     {
         try
         {
@@ -236,10 +235,6 @@ public sealed class IntroService : IDisposable
         {
             // A card is a nicety: a failed render must never surface anywhere but the log.
             _logger.LogWarning(ex, "Live Channels: could not render the warm up card for {Name}", channel.Name);
-        }
-        finally
-        {
-            _inFlight.TryRemove(channel.Number, out _);
         }
     }
 

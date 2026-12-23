@@ -53,6 +53,20 @@ public sealed class TimerServiceTests : IDisposable
         Assert.Equal(RecordingStatus.New, timer.Status);
     }
 
+    /// <summary>A damaged file is kept beside the new one, so the timers in it can still be recovered.</summary>
+    [Fact]
+    public void DamagedFile_IsKeptWhenANewTimerIsSaved()
+    {
+        NewService().SaveTimer(Timer("prog-1", InHours(1), InHours(2)));
+        var file = Assert.Single(Directory.GetFiles(_dir, "*.json", SearchOption.AllDirectories));
+        File.WriteAllText(file, "{ damaged");
+
+        NewService().SaveTimer(Timer("prog-2", InHours(1), InHours(2)));
+
+        Assert.Equal("prog-2", Assert.Single(NewService().GetTimers()).ProgramId);
+        Assert.Equal("{ damaged", File.ReadAllText(Assert.Single(Directory.GetFiles(Path.GetDirectoryName(file)!, Path.GetFileName(file) + ".unreadable-*"))));
+    }
+
     [Fact]
     public void SaveTimer_ForSameProgram_ReplacesInsteadOfStacking()
     {
